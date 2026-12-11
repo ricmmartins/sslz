@@ -24,14 +24,24 @@ if (args[0] === "account" && args[1] === "show") {
 } else if (args[0] === "group" && args[1] === "delete") {
   const name = args[args.indexOf("--name") + 1];
   if (!["rg-acme-nonprod-monitoring", "rg-acme-nonprod-networking"].includes(name)) process.exit(8);
+} else if (args[0] === "security" && args[1] === "pricing" && args[2] === "show") {
+  console.log("Free");
+} else if (args[0] === "rest" && args.includes("get")) {
+  const url = args[args.indexOf("--url") + 1];
+  if (url !== "/subscriptions/isolated-mock-subscription/providers/Microsoft.Security/workspaceSettings/default?api-version=2017-08-01-preview") process.exit(10);
+  if (!process.env.SSLZ_TEST_WORKSPACE) process.exit(3);
+  console.log(process.env.SSLZ_TEST_WORKSPACE);
+} else if (args[0] === "rest" && args.includes("delete")) {
+  const url = args[args.indexOf("--url") + 1];
+  if (url !== "/subscriptions/isolated-mock-subscription/providers/Microsoft.Security/workspaceSettings/default?api-version=2017-08-01-preview") process.exit(11);
 } else { process.exit(9); }
 `);
   chmodSync(mock, 0o700);
-  function run(args) {
+  function run(args, workspace = "") {
     writeFileSync(log, "");
     const result = spawnSync("bash", [script, ...args], {
       encoding: "utf8", timeout: 30000,
-      env: { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}`, SSLZ_TEST_LOG: log },
+      env: { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}`, SSLZ_TEST_LOG: log, SSLZ_TEST_WORKSPACE: workspace },
     });
     assert.ifError(result.error);
     return { ...result, calls: readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) };
@@ -48,7 +58,32 @@ if (args[0] === "account" && args[1] === "show") {
   assert(!result.stdout.includes("az role assignment list --all"));
   assert(!result.stdout.includes("--tier Free"));
   assert(result.stdout.includes("pre-deployment inventory"));
-  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI. No Azure writes.");
+  assert(!result.calls.some(a => a[0] === "rest"), "Without --reset-defender-plans the Defender workspace setting is not touched.");
+
+  // --reset-defender-plans deletes workspaceSettings/default only when it points to this project's workspace.
+  const reset = ["--tool", "bicep", "--env", "nonprod", "--company", "acme", "--yes", "--reset-defender-plans"];
+  const restDeletes = r => r.calls.filter(a => a[0] === "rest" && a.includes("delete"));
+  const own = "/subscriptions/isolated-mock-subscription/resourceGroups/rg-acme-nonprod-monitoring/providers/Microsoft.OperationalInsights/workspaces/law-acme-nonprod";
+  for (const workspace of [own, own.toLowerCase()]) {
+    const r = run(reset, workspace);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(restDeletes(r).length, 1, "The project's own workspace setting must be deleted once.");
+    assert(r.stdout.includes("Defender workspace setting: deleted"));
+  }
+  for (const workspace of [
+    "/subscriptions/isolated-mock-subscription/resourceGroups/rg-shared-monitoring/providers/Microsoft.OperationalInsights/workspaces/law-central",
+    own.replace("law-acme-nonprod", "law-acme-prod").replace("rg-acme-nonprod-", "rg-acme-prod-"),
+  ]) {
+    const r = run(reset, workspace);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(restDeletes(r).length, 0, "A workspace setting that points elsewhere must stay.");
+    assert(r.stdout.includes("left in place"));
+  }
+  const none = run(reset);
+  assert.equal(none.status, 0, none.stderr);
+  assert.equal(restDeletes(none).length, 0);
+  assert(none.stdout.includes("Defender workspace setting: none"));
+  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI; --reset-defender-plans deleted the Defender workspace setting only when it pointed to law-<company>-<env>. No Azure writes.");
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

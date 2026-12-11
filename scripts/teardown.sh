@@ -47,6 +47,8 @@ Options:
                      current subscription (VirtualMachines, Containers, SqlServers,
                      OpenSourceRelationalDatabases, KeyVaults, Arm, StorageAccounts). This removes
                      protection and its billing, even if the plan was enabled before the deploy.
+                     With --company, also deletes the Defender workspace setting when it points to
+                     this project's workspace (law-<company>-<env>).
   --help             Show this help
 
 Examples:
@@ -146,6 +148,36 @@ reset_defender_plans() {
       echo "  $plan: already ${tier:-Free}"
     fi
   done
+  reset_defender_workspace_setting
+}
+
+# Defender for Servers creates workspaceSettings/default, which points Defender at the landing
+# zone's Log Analytics workspace. Setting the plan to Free does not remove it, and deleting the
+# workspace leaves it pointing at nothing. Delete it only when it points at this project's own
+# workspace (law-<company>-<env> in rg-<company>-<env>-monitoring); leave any other target alone.
+reset_defender_workspace_setting() {
+  local sub url current expected
+  if ! [[ "${COMPANY:-}" =~ ^[A-Za-z][A-Za-z0-9-]*$ ]]; then
+    echo "  Defender workspace setting: not checked (add --company to recognize this project's workspace)"
+    return
+  fi
+  sub=$(az account show --query id -o tsv | tr -d '\r')
+  url="/subscriptions/${sub}/providers/Microsoft.Security/workspaceSettings/default?api-version=2017-08-01-preview"
+  current=$(az rest --method get --url "$url" --query properties.workspaceId -o tsv 2>/dev/null | tr -d '\r' || true)
+  if [[ -z "$current" ]]; then
+    echo "  Defender workspace setting: none"
+    return
+  fi
+  expected="/subscriptions/${sub}/resourceGroups/rg-${COMPANY}-${ENV}-monitoring/providers/Microsoft.OperationalInsights/workspaces/law-${COMPANY}-${ENV}"
+  if [[ "$(printf '%s' "$current" | tr '[:upper:]' '[:lower:]')" == "$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')" ]]; then
+    if az rest --method delete --url "$url" -o none; then
+      echo "  Defender workspace setting: deleted (pointed to law-${COMPANY}-${ENV})"
+    else
+      echo "  Defender workspace setting: could not delete"
+    fi
+  else
+    echo "  Defender workspace setting: left in place (points to a workspace this project did not create)"
+  fi
 }
 
 echo "=== Landing Zone Teardown ==="
