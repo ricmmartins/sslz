@@ -174,6 +174,11 @@ All plans are `Microsoft.Security/pricings` resources at subscription scope.
 > - Defender for Storage V2 defaults to Free in both environments. Explicitly set `enableDefenderForStorage` (Bicep)
 >   or `enable_defender_for_storage` (Terraform) to opt into Standard after reviewing current pricing.
 
+When the Defender for Databases plans are Standard (prod default), Azure itself also creates two policy assignments
+at subscription scope: `DataProtectionSecurityCenter` (ASC DataProtection) and
+`OpenSourceRelationalDatabasesProtectionSecurityCenter`. They are not in the templates. They show up in
+`az policy assignment list`, and Azure removes them when the plans go back to Free (`teardown.sh --reset-defender-plans`).
+
 When Defender for Servers is enabled, `Microsoft.Security/workspaceSettings/default` (Terraform:
 `azurerm_security_center_workspace.default`) explicitly associates the subscription with the effective Log Analytics
 workspace. It is omitted when Defender for Servers is disabled.
@@ -187,7 +192,7 @@ workspace. It is omitted when Defender for Servers is disabled.
 | **Email** | Configured via `securityContactEmail` parameter |
 | **Notifications** | Enabled |
 | **Notify roles** | Owner |
-| **Minimum severity** | Medium |
+| **Minimum severity** | Medium (Bicep). High with Terraform: `azurerm_security_center_contact` cannot set it, so Azure applies its default. |
 | **Alert source** | Alert |
 
 ---
@@ -201,8 +206,8 @@ All policies are `Microsoft.Authorization/policyAssignments` at subscription sco
 | Assignment Name | Display Name | Built-in Policy/Initiative ID | Effect | Enforcement | Parameters | Identity |
 |---|---|---|---|---|---|---|
 | `mcsb-audit` | Microsoft Cloud Security Benchmark (Audit) | `1f3afdf9-d0c9-4c3d-847f-89da613e70a8` (Initiative) | Audit | Default | — | SystemAssigned (no role assignment) |
-| `allowed-locations` | Allowed Locations | `e56962a6-4747-49cd-b67b-bf8b01975c4c` | Deny | Default | `listOfAllowedLocations`: the `allowedLocations` parameter (sample: `eastus2`, `centralus`) | None |
-| `allowed-locations-rg` | Allowed Locations for Resource Groups | `e765b5de-1225-4ba3-bd56-1ac6695af988` | Deny | Default | `listOfAllowedLocations`: the `allowedLocations` parameter (sample: `eastus2`, `centralus`) | None |
+| `allowed-locations` | Allowed Locations | `e56962a6-4747-49cd-b67b-bf8b01975c4c` | Deny | Default | `listOfAllowedLocations`: `allowedLocations` / `allowed_locations` (default: the primary location; the Bicep parameter samples add `centralus`) | None |
+| `allowed-locations-rg` | Allowed Locations for Resource Groups | `e765b5de-1225-4ba3-bd56-1ac6695af988` | Deny | Default | `listOfAllowedLocations`: `allowedLocations` / `allowed_locations` (default: the primary location; the Bicep parameter samples add `centralus`) | None |
 | `require-env-tag-rg` | Require environment tag on resource groups | `96670d01-0a4d-4649-9c89-2d3abc0a5025` | Deny | Default | `tagName`: `environment` | None |
 | `require-team-tag-rg` | Require team tag on resource groups | `96670d01-0a4d-4649-9c89-2d3abc0a5025` | Deny | Default | `tagName`: `team` | None |
 | `inherit-env-tag` | Inherit environment tag from resource group | `cd3aa116-8754-49c9-a813-ad46512ece54` | Modify | Default | `tagName`: `environment` | SystemAssigned |
@@ -255,7 +260,7 @@ All notifications are sent to the email addresses specified in `budgetAlertEmail
 
 ## Tags
 
-Default tags applied to all resources and resource groups:
+Default tags applied to all resources and resource groups. Terraform merges the `tags` variable on top; `terraform.tfvars.example` adds `costCenter = "engineering"`.
 
 | Tag Key | Value | Purpose |
 |---|---|---|
