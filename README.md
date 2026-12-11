@@ -364,6 +364,9 @@ deployment. Run only the command for your provider and actual environment, and u
 Preserve the Terraform backend configuration and original state; do not use
 another environment's state or assume `--env` selects a different state file.
 Review all listed changes, including subscription-level settings, before confirming.
+Tear down a Terraform deployment with `--tool terraform` and its own state first. `--tool bicep` and
+`--include-subscription-settings` delete resources with `az`, outside Terraform, so on their own they leave
+a stale state that still lists the deleted resources.
 For Bicep, `--company` is required and the script selects only the baseline's
 monitoring and networking groups. Names alone do not prove ownership: check them
 against the pre-deployment inventory and do not delete pre-existing groups.
