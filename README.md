@@ -119,12 +119,24 @@ with the new management groups. This changes their parent hierarchy and can
 change inherited policy and RBAC for every resource in those subscriptions.
 Inventory current parent groups and inherited assignments first; do not run this
 step for shared or already governed subscriptions without tenant-owner review
-and explicit approval. The landing-zone teardown commands below do not remove
-management groups or reverse subscription associations.
+and explicit approval. The landing-zone teardown commands below remove the
+management group and move the subscriptions back to the Tenant Root Group only
+when you add `--include-management-group` (see [Teardown](#teardown)).
 
 #### Option A: Bicep
 
 ```bash
+# Preview the management group and the two subscription moves (no changes made)
+az deployment tenant what-if \
+  --location eastus2 \
+  --template-file infra/bicep/modules/management-groups.bicep \
+  --parameters \
+    companyName='<yourcompany>' \
+    displayName='Contoso Landing Zone' \
+    prodSubscriptionId='<PROD_SUBSCRIPTION_ID>' \
+    nonprodSubscriptionId='<NONPROD_SUBSCRIPTION_ID>'
+
+# Deploy
 az deployment tenant create \
   --location eastus2 \
   --template-file infra/bicep/modules/management-groups.bicep \
@@ -171,7 +183,7 @@ az deployment tenant create \
 >    ```bash
 >    az role assignment create --assignee "<your-user@domain>" --scope "/" --role "Contributor"
 >    ```
->> 3. Run `az logout`, then `az login`, and repeat the deployment command. The new role can take several minutes to propagate; if you now get `AuthorizationFailed` on `Microsoft.Resources/deployments/write`, wait and retry (the Azure CLI may print a Python traceback that hides this message). If it still fails after about 15 minutes, assign `Owner` instead of `Contributor` at `/`, run `az logout` and `az login`, and retry.
+> 3. Run `az logout`, then `az login`, and repeat the deployment command. The new role can take several minutes to propagate; if you now get `AuthorizationFailed` on `Microsoft.Resources/deployments/write`, wait and retry (the Azure CLI may print a Python traceback that hides this message). If it still fails after about 15 minutes, assign `Owner` instead of `Contributor` at `/`, run `az logout` and `az login`, and retry.
 > 4. When you are done, remove the role assignment (`az role assignment delete` with the same arguments) and turn the elevation toggle off.
 >
 > Option B (Terraform) calls the Management Groups API directly and usually does not need this elevation.
@@ -181,6 +193,7 @@ az deployment tenant create \
 ```bash
 cd infra/terraform/modules/management-groups
 terraform init
+# Review the plan output before confirming: it moves both subscriptions under the new group
 terraform apply \
   -var='subscription_id=<ANY_SUBSCRIPTION_ID>' \
   -var='company_name=<yourcompany>' \
@@ -205,6 +218,9 @@ cd infra/bicep
 cp parameters/prod.bicepparam parameters/prod.local.bicepparam
 ```
 
+`az deployment sub` deploys to the subscription the Azure CLI has selected. Step 1 ends with the
+non-prod subscription selected, so select prod again before the prod preview and deploy.
+
 Open `parameters/prod.local.bicepparam` and change these values (the `.local.` copy keeps your settings out of version control):
 - `companyName` — Your company name in lowercase letters and digits (e.g., `'acme'`). Used in all resource names.
 - `securityContactEmail` — Email for Defender for Cloud alerts.
@@ -223,6 +239,10 @@ Everything else has a default in `main.bicep`, so you can leave it out. To overr
 - `existingLogAnalyticsWorkspaceId` — Reuse an approved central workspace instead of creating one.
 
 ```bash
+# Select the prod subscription (Step 1 left non-prod selected)
+az account set --subscription <YOUR_PROD_SUBSCRIPTION_ID>
+az account show --query name -o tsv
+
 # Preview what will be created (no changes made)
 az deployment sub what-if \
   --location eastus2 \
