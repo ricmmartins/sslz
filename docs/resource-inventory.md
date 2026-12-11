@@ -163,8 +163,8 @@ All plans are `Microsoft.Security/pricings` resources at subscription scope.
 | `Containers` | Containers (AKS) | Free | Free | — |
 | `SqlServers` | Azure SQL | Standard | Free | — |
 | `OpenSourceRelationalDatabases` | PostgreSQL, MySQL, MariaDB | Standard | Free | — |
-| `KeyVaults` | Key Vault | Standard | Standard | — |
-| `Arm` | ARM control plane | Standard | Standard | — |
+| `KeyVaults` | Key Vault | Standard | Standard | `PerKeyVault` |
+| `Arm` | ARM control plane | Standard | Standard | `PerSubscription` |
 | `StorageAccounts` | Storage | Free | Free | DefenderForStorageV2 only when explicitly enabled |
 
 > **Notes:**
@@ -200,14 +200,29 @@ All policies are `Microsoft.Authorization/policyAssignments` at subscription sco
 
 | Assignment Name | Display Name | Built-in Policy/Initiative ID | Effect | Enforcement | Parameters | Identity |
 |---|---|---|---|---|---|---|
-| `mcsb-audit` | Microsoft Cloud Security Benchmark (Audit) | `1f3afdf9-d0c9-4c3d-847f-89da613e70a8` (Initiative) | Audit | Default | — | None |
-| `allowed-locations` | Allowed Locations | `e56962a6-4747-49cd-b67b-bf8b01975c4c` | Deny | Default | `listOfAllowedLocations`: deployment region | None |
-| `allowed-locations-rg` | Allowed Locations for Resource Groups | `e765b5de-1225-4ba3-bd56-1ac6695af988` | Deny | Default | `listOfAllowedLocations`: deployment region | None |
+| `mcsb-audit` | Microsoft Cloud Security Benchmark (Audit) | `1f3afdf9-d0c9-4c3d-847f-89da613e70a8` (Initiative) | Audit | Default | — | SystemAssigned (no role assignment) |
+| `allowed-locations` | Allowed Locations | `e56962a6-4747-49cd-b67b-bf8b01975c4c` | Deny | Default | `listOfAllowedLocations`: the `allowedLocations` parameter (sample: `eastus2`, `centralus`) | None |
+| `allowed-locations-rg` | Allowed Locations for Resource Groups | `e765b5de-1225-4ba3-bd56-1ac6695af988` | Deny | Default | `listOfAllowedLocations`: the `allowedLocations` parameter (sample: `eastus2`, `centralus`) | None |
 | `require-env-tag-rg` | Require environment tag on resource groups | `96670d01-0a4d-4649-9c89-2d3abc0a5025` | Deny | Default | `tagName`: `environment` | None |
 | `require-team-tag-rg` | Require team tag on resource groups | `96670d01-0a4d-4649-9c89-2d3abc0a5025` | Deny | Default | `tagName`: `team` | None |
 | `inherit-env-tag` | Inherit environment tag from resource group | `cd3aa116-8754-49c9-a813-ad46512ece54` | Modify | Default | `tagName`: `environment` | SystemAssigned |
 | `inherit-team-tag` | Inherit team tag from resource group | `cd3aa116-8754-49c9-a813-ad46512ece54` | Modify | Default | `tagName`: `team` | SystemAssigned |
 | `activity-log-diag` | Deploy Activity Log diagnostics to Log Analytics | `2465583e-4e78-4c15-b6be-a36cbc7c8b0f` | DeployIfNotExists | Default | `logAnalytics`: workspace resource ID | SystemAssigned |
+
+
+### Policy Role Assignments
+
+The policy identities need roles to apply their Modify and DeployIfNotExists effects. Each one is a
+`Microsoft.Authorization/roleAssignments` resource at subscription scope with principal type `ServicePrincipal`.
+
+| Policy assignment | Role |
+|---|---|
+| `inherit-env-tag` | Tag Contributor |
+| `inherit-team-tag` | Tag Contributor |
+| `activity-log-diag` | Log Analytics Contributor |
+| `activity-log-diag` | Monitoring Contributor |
+
+The `mcsb-audit` identity gets no role, because the initiative runs in audit mode.
 
 ---
 
