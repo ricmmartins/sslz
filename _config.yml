@@ -1,6 +1,6 @@
 title: "Azure Landing Zone for Startups"
-description: "A stripped-down, opinionated, deployable Azure Landing Zone for startups"
-url: "https://startupscalelanding.zone"
+description: "A compact Azure landing zone sample and reference implementation for startups"
+url: "https://startupscalelanding.zone" # <!-- sslz:official:line config-url -->
 baseurl: ""
 
 markdown: kramdown

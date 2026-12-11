@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "description": "What scripts/publish-official.sh copies from this repository (the source of truth) to the official Microsoft repository. Paths ending in / are directories; * matches within one path segment, ** across segments. exclude wins over include; preserve paths in the target are never written or deleted.",
+  "officialRepository": "https://github.com/microsoft/MicrosoftforStartups-Startup-Scale-Landing-Zone",
+  "sourceRepository": "https://github.com/ricmmartins/sslz",
+  "include": [
+    "README.md",
+    "index.md",
+    "404.md",
+    "_config.yml",
+    "_data/",
+    "_includes/",
+    "_layouts/",
+    "assets/",
+    "diagrams/",
+    "docs/architecture.md",
+    "docs/ci-cd-setup.md",
+    "docs/cost-management.md",
+    "docs/graduation-guide.md",
+    "docs/networking.md",
+    "docs/resource-inventory.md",
+    "docs/security.md",
+    "docs/troubleshooting.md",
+    "infra/bicep/",
+    "infra/terraform/",
+    "examples/",
+    "scripts/bootstrap-backend.sh",
+    "scripts/teardown.sh",
+    "scripts/validate-prerequisites.sh",
+    "scripts/azure-cli-invocation.mjs",
+    "scripts/validate-no-copilot-coauthor.mjs",
+    "tests/quick-start-teardown.mjs",
+    "tests/bootstrap-backend-subscription.mjs",
+    "tests/quick-start-prerequisites.mjs",
+    "tests/quick-start-local-backend.mjs",
+    "tests/primary-bicep-networking-template.mjs",
+    "tests/saas-startup-bicep-template.mjs",
+    "tests/defender-workspace-bicep-template.mjs",
+    "tests/defender-storage-bicep-template.mjs",
+    "tests/example-infrastructure-safety.mjs",
+    "tests/no-copilot-coauthor.mjs",
+    ".devcontainer/",
+    ".editorconfig",
+    ".gitattributes",
+    ".gitignore",
+    ".pre-commit-config.yaml",
+    ".tflint.hcl",
+    "azure.yaml",
+    "bicepconfig.json",
+    ".github/ISSUE_TEMPLATE/",
+    ".github/copilot-instructions.md"
+  ],
+  "exclude": [
+    "agent/",
+    ".github/agents/",
+    ".github/skills/",
+    ".claude/",
+    "use-sslz-agent.md",
+    "presentation/",
+    "CNAME",
+    "docs/validation/",
+    "docs/approved-deployment-integration.md",
+    "docs/container-image-cicd-planning.md",
+    "docs/control-plane-ownership-planning.md",
+    "docs/dual-cloud-connectivity-planning.md",
+    "docs/greenfield-workload-execution.md",
+    "docs/hot-cool-regional-topology.md",
+    "docs/iac-plan-generation.md",
+    "docs/implementation-status.md",
+    "docs/postgresql-*.md",
+    "docs/preflight-result-contract.md",
+    "docs/production-executor.md",
+    "docs/program-lineage-envelope.md",
+    "docs/provider-remediation.md",
+    "docs/readiness-evidence.md",
+    "docs/startup-*.md",
+    "docs/workload-profiles.md",
+    "scripts/start-sslz-agent.sh",
+    "scripts/startup-*",
+    "scripts/aks-ingress-contract.mjs",
+    "scripts/defender-workspace-placement.mjs",
+    "scripts/generate-agent-adapters.mjs",
+    "scripts/greenfield-workload-execution.mjs",
+    "scripts/production-executor-readiness.mjs",
+    "scripts/regional-attempt.mjs",
+    "scripts/subscription-topology.mjs",
+    "scripts/terraform-plan-provenance.mjs",
+    "scripts/validate-agent-contracts.mjs",
+    "scripts/validate-greenfield-journey.mjs",
+    "scripts/publish-official.*",
+    "tests/startup-*",
+    "tests/sslz-agent.mjs",
+    "tests/publish-official.mjs",
+    "tests/website-launcher.mjs",
+    "tests/greenfield-*",
+    "tests/cool-*",
+    "infra/bicep/cool-*",
+    "infra/bicep/modules/cool-*",
+    "infra/terraform/cool-*/",
+    "infra/terraform/sslz.deployment.tfrc",
+    "examples/greenfield-acceptance/",
+    "_includes/agent-sidebar.html",
+    "_layouts/agent.html",
+    "_layouts/redirect.html",
+    ".github/official-publish.json"
+  ],
+  "preserve": [
+    "LICENSE*",
+    "NOTICE",
+    "SECURITY.md",
+    "SUPPORT.md",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "media/",
+    ".github/workflows/",
+    ".github/workflows-disabled/",
+    ".github/migration-provenance.json",
+    ".gitleaks.toml"
+  ],
+  "rewrites": [
+    {
+      "from": "https://github.com/ricmmartins/sslz",
+      "to": "https://github.com/microsoft/MicrosoftforStartups-Startup-Scale-Landing-Zone"
+    },
+    {
+      "from": "https://startupscalelanding.zone",
+      "to": "https://github.com/microsoft/MicrosoftforStartups-Startup-Scale-Landing-Zone"
+    },
+    {
+      "from": "\ncd sslz\n",
+      "to": "\ncd MicrosoftforStartups-Startup-Scale-Landing-Zone\n"
+    }
+  ],
+  "forbidden": [
+    {
+      "pattern": "SSLZ Agent",
+      "flags": "i",
+      "reason": "agent text"
+    },
+    {
+      "pattern": "use-sslz-agent",
+      "flags": "i",
+      "reason": "agent link"
+    },
+    {
+      "pattern": "sslz:agent-only",
+      "flags": "",
+      "reason": "agent-only marker"
+    },
+    {
+      "pattern": "ricmmartins/sslz",
+      "flags": "i",
+      "reason": "personal URL",
+      "allowIn": [
+        ".github/migration-provenance.json"
+      ]
+    },
+    {
+      "pattern": "startupscalelanding\\.zone",
+      "flags": "i",
+      "reason": "personal URL"
+    }
+  ],
+  "classicWorkflows": [
+    "validate.yml",
+    "bicep-classic.yml",
+    "terraform-classic.yml"
+  ],
+  "validate": [
+    {
+      "name": "Bicep build (infra and examples)",
+      "run": "set -e; for f in $(find infra/bicep examples -name '*.bicep'); do az bicep build --file \"$f\" --stdout > /dev/null; done"
+    },
+    {
+      "name": "Bicep lint (infra and examples)",
+      "run": "set -e; for f in $(find infra/bicep examples -name '*.bicep'); do az bicep lint --file \"$f\"; done"
+    },
+    {
+      "name": "Terraform fmt",
+      "run": "terraform fmt -check -recursive -diff"
+    },
+    {
+      "name": "TFLint init",
+      "run": "tflint --init --config=.tflint.hcl"
+    },
+    {
+      "name": "TFLint landing zone",
+      "run": "tflint --config=\"$PWD/.tflint.hcl\" --chdir=infra/terraform"
+    },
+    {
+      "name": "TFLint examples",
+      "run": "set -e; for d in examples/*/terraform; do tflint --config=\"$PWD/.tflint.hcl\" --chdir=\"$d\" --minimum-failure-severity=error; done"
+    },
+    {
+      "name": "Terraform validate and test (landing zone)",
+      "run": "terraform -chdir=infra/terraform init -backend=false -input=false >/dev/null && terraform -chdir=infra/terraform validate && terraform -chdir=infra/terraform test"
+    },
+    {
+      "name": "Terraform test (networking module)",
+      "run": "terraform -chdir=infra/terraform/modules/networking init -backend=false -input=false >/dev/null && terraform -chdir=infra/terraform/modules/networking validate && terraform -chdir=infra/terraform/modules/networking test"
+    },
+    {
+      "name": "Terraform validate and test (examples, tests required)",
+      "run": "set -e; for d in examples/*/terraform; do find \"$d/tests\" -name '*.tftest.hcl' -type f 2>/dev/null | grep -q . || { echo \"$d has no Terraform tests\"; exit 1; }; terraform -chdir=\"$d\" init -backend=false -input=false >/dev/null; terraform -chdir=\"$d\" validate; terraform -chdir=\"$d\" test; done"
+    },
+    {
+      "name": "Commit attribution test",
+      "run": "node tests/no-copilot-coauthor.mjs"
+    },
+    {
+      "name": "Classic script tests",
+      "run": "set -e; for t in quick-start-teardown bootstrap-backend-subscription quick-start-prerequisites quick-start-local-backend example-infrastructure-safety defender-workspace-bicep-template defender-storage-bicep-template; do node tests/$t.mjs; done"
+    },
+    {
+      "name": "Compiled template tests",
+      "run": "set -e; az bicep build --file infra/bicep/main.bicep --stdout | node tests/primary-bicep-networking-template.mjs; az bicep build --file examples/saas-startup/main.bicep --stdout | node tests/saas-startup-bicep-template.mjs"
+    }
+  ]
+}

@@ -56,3 +56,13 @@ diagrams/output/*.svg
 .env
 *.pem
 *.key
+
+# Official repository additions (kept in sync by scripts/publish-official.sh)
+.env.*
+!.env.example
+*.pfx
+*.publishsettings
+
+# Local validation output
+.markdown-link-check.json
+validation-results/

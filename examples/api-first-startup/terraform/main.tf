@@ -119,7 +119,7 @@ resource "azurerm_linux_web_app" "this" {
   }
 }
 
-# Staging slot for zero-downtime deploys (prod only)
+# Staging slot for slot-swap deploys (prod only)
 resource "azurerm_linux_web_app_slot" "staging" {
   count          = var.environment == "prod" ? 1 : 0
   name           = "staging"

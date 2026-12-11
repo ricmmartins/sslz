@@ -22,6 +22,7 @@ resources:
   - title: "Contributing"
     url: "/contributing"
 
+# <!-- sslz:agent-only:start -->
 agent:
   - title: "Start Here"
     items:
@@ -63,3 +64,4 @@ agent:
         url: "/agent/docs/dual-cloud-connectivity-planning/"
       - title: "Control-Plane Ownership"
         url: "/agent/docs/control-plane-ownership-planning/"
+# <!-- sslz:agent-only:end -->

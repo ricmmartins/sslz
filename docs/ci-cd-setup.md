@@ -14,17 +14,19 @@ output, control the deployment identity and state, and run the provider command 
 
 ## Which workflow does what
 
+<!-- sslz:official:start workflows-location -->
 The **Actions** tab lists nine workflows. Only two of them deploy infrastructure in the classic path. Use this table to pick.
+<!-- sslz:official:end workflows-location -->
 
 | Name in Actions | File | What it does | When it runs | Do you need it? |
 |---|---|---|---|---|
 | **Terraform Classic** | `terraform-classic.yml` | `terraform plan` on pull requests, `terraform apply` on `main` after approval | PRs touching `infra/terraform/**`, push to `main`, manual | **Yes, if you use Terraform.** |
 | **Bicep Classic** | `bicep-classic.yml` | `what-if` on pull requests, deploy on `main` after approval | PRs touching `infra/bicep/**`, push to `main`, manual | **Yes, if you use Bicep.** |
-| **Agent Deploy (Terraform)** | `deploy-terraform.yml` | Applies a plan that the SSLZ Agent approved and signed | Manual only | No. Agent path only. It needs a self-hosted runner labeled `sslz-deployment` and a signed approval. |
-| **Agent Deploy (Bicep)** | `deploy-bicep.yml` | Same as above, for Bicep | Manual only | No. Agent path only. |
+| **Agent Deploy (Terraform)** | `deploy-terraform.yml` | Applies a plan that the SSLZ Agent approved and signed | Manual only | No. Agent path only. It needs a self-hosted runner labeled `sslz-deployment` and a signed approval. | <!-- sslz:agent-only:line -->
+| **Agent Deploy (Bicep)** | `deploy-bicep.yml` | Same as above, for Bicep | Manual only | No. Agent path only. | <!-- sslz:agent-only:line -->
 | **Validate IaC** | `validate.yml` | Builds, lints and runs contract tests. No Azure login. | Every pull request | Runs by itself. |
 | **Validate Commit Attribution** | `validate-commit-attribution.yml` | Rejects commit messages with AI co-author trailers | Every pull request | Runs by itself. |
-| **Validate website launcher** | `validate-website.yml` | Checks the site launcher and the agent page | Pull requests and push to `main` | Runs by itself. |
+| **Validate website launcher** | `validate-website.yml` | Checks the site launcher and the agent page | Pull requests and push to `main` | Runs by itself. | <!-- sslz:agent-only:line -->
 | **Deploy to GitHub Pages** and **pages-build-deployment** | `github-pages.yml` | Publish the documentation site | Push to `main` | Only if you publish the site from your fork. |
 | **Integration Test** | `integration-test.yml` | Project maintainers' end-to-end test of the nonprod stack | Weekly, and manual | No. It needs the `AZURE_SUBSCRIPTION_ID_INTEGRATION` secret. Disable it in your fork. |
 
@@ -38,7 +40,7 @@ Steps 1-7 prepare the identity, the Terraform state and the secrets. Step 8 prov
 |---|---|
 | **Terraform Classic** | The identity, state and secrets from Steps 1-7, plus the repository variables listed in Step 8. |
 | **Bicep Classic** | The identity and secrets from Steps 1-4, 6, 6b and 7. No Terraform state needed. |
-| **Agent Deploy (Terraform/Bicep)** | The four secrets from Step 6 and an approved plan from the [agent path](approved-deployment-integration.md). Without that plan they refuse to run. |
+| **Agent Deploy (Terraform/Bicep)** | The four secrets from Step 6 and an approved plan from the [agent path](approved-deployment-integration.md). Without that plan they refuse to run. | <!-- sslz:agent-only:line -->
 
 ## Prerequisites
 
@@ -249,10 +251,12 @@ In your GitHub repository, go to **Settings > Secrets and variables > Actions** 
 
 > **Single subscription?** If you only have one subscription, set both `AZURE_SUBSCRIPTION_ID_PROD` and `AZURE_SUBSCRIPTION_ID_NONPROD` to the same value.
 
+<!-- sslz:agent-only:start -->
 The bundled deploy workflows (`deploy-bicep.yml` and `deploy-terraform.yml`) read only these four secrets plus the
 optional repository variables `SSLZ_DEPLOYMENT_APPROVAL_PUBLIC_KEY_FILE`, `SSLZ_TERRAFORM_PROVENANCE_PUBLIC_KEY_FILE`
 and `SSLZ_TERRAFORM_EXECUTABLE`. They do not read company name, budget, region or backend values. Those come from the
 approved plan (agent path) or from your own parameter files and workflow (classic path).
+<!-- sslz:agent-only:end -->
 
 If you write your own Terraform workflow, pass the values from Step 5 (backend storage account and resource group) and
 your `terraform.tfvars` settings to it yourself.
@@ -305,10 +309,11 @@ Terraform, and runs repository contract tests without deploying Azure resources.
 
 ### Automate the classic direct-operator path
 
-The repository ships a ready Terraform workflow for this path: `.github/workflows/terraform-classic.yml`. It runs
+The repository ships a ready Terraform workflow for this path: `terraform-classic.yml`. It runs
 `terraform plan` on pull requests that touch `infra/terraform/`, and on `main` it applies the saved plan only after you
 approve the **prod** environment (Step 7). It signs in with the OIDC identity from Steps 1-6 and keeps state in the
-storage account from Step 5. It does not use the agent approval flow.
+storage account from Step 5.
+It does not use the agent approval flow. <!-- sslz:agent-only:line -->
 
 Add these **repository variables** (**Settings > Secrets and variables > Actions > Variables**; they are not secret):
 
@@ -324,7 +329,7 @@ The Terraform workflow deploys the **prod** environment to `AZURE_SUBSCRIPTION_I
 Classic > Run workflow**, check the plan in the run summary, then approve the **prod** environment on the `apply` job. The
 `apply` job runs only on `main`.
 
-For Bicep use `.github/workflows/bicep-classic.yml`. It signs in with `azure/login` (same OIDC identity and secrets),
+For Bicep use `bicep-classic.yml`. It signs in with `azure/login` (same OIDC identity and secrets),
 runs `az deployment sub what-if` on pull requests that touch `infra/bicep/`, and on `main` runs `az deployment sub create`
 after you approve the **prod** environment. It deploys `infra/bicep/parameters/prod.bicepparam` as committed in Step 6b and
 needs no repository variables. Bicep has no saved plan, so the deploy re-evaluates the template when you approve it.
@@ -332,9 +337,11 @@ Use one tool per subscription: do not run both workflows against the same one. B
 
 To clean up after a CI deploy, run `az account set --subscription <prod-subscription>`, then `scripts/teardown.sh --tool bicep --env prod --company <name> --include-subscription-settings --subscription <prod-subscription> --yes` from a machine signed in to the subscription. The script stops before any change if the selected subscription is not `<prod-subscription>`. Do not pass `--remove-backend`, because the pipeline keeps its Terraform state there. A deploy that stops with `already exists` usually means leftovers from an earlier run or from the other tool.
 
+<!-- sslz:agent-only:start -->
 The repository's bundled approval-bound deployment workflows belong to the
 [optional agent-aware experience](approved-deployment-integration.md); they are not
 required by the classic Quick Start.
+<!-- sslz:agent-only:end -->
 
 ## Troubleshooting
 

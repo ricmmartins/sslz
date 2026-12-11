@@ -108,7 +108,7 @@ resource app 'Microsoft.Web/sites@2023-12-01' = {
   }
 }
 
-// Staging slot for zero-downtime deploys
+// Staging slot for slot-swap deploys
 resource stagingSlot 'Microsoft.Web/sites/slots@2023-12-01' = if (environment == 'prod') {
   parent: app
   name: 'staging'
