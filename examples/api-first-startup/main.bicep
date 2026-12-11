@@ -232,10 +232,10 @@ resource cosmosRoleAssignment 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssi
 
 resource cosmosRoleAssignmentStaging 'Microsoft.DocumentDB/databaseAccounts/sqlRoleAssignments@2024-05-15' = if (environment == 'prod') {
   parent: cosmos
-  name: guid(cosmos.id, stagingSlot.id, 'cosmos-data-contributor-staging')
+  name: guid(cosmos.id, stagingSlot!.id, 'cosmos-data-contributor-staging')
   properties: {
     roleDefinitionId: '${cosmos.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002'
-    principalId: stagingSlot.identity.principalId
+    principalId: stagingSlot!.identity.principalId
     scope: cosmos.id
   }
 }
@@ -296,11 +296,11 @@ resource kvRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' =
 }
 
 resource kvRoleAssignmentStaging 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (environment == 'prod') {
-  name: guid(kv.id, stagingSlot.id, '4633458b-17de-408a-b874-0445c86b69e6')
+  name: guid(kv.id, stagingSlot!.id, '4633458b-17de-408a-b874-0445c86b69e6')
   scope: kv
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')
-    principalId: stagingSlot.identity.principalId
+    principalId: stagingSlot!.identity.principalId
     principalType: 'ServicePrincipal'
   }
 }
