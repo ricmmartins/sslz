@@ -4,7 +4,7 @@
 //
 // It never pushes. It commits on sync/<date> in the target only when every check and validation step passes.
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -296,6 +296,12 @@ if (skipValidate) {
   console.log("\nValidation skipped (--skip-validate).");
 } else {
   console.log("\n=== Validation (official repository steps) ===");
+  const untracked = () => git(target, ["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean);
+  const before = new Set(untracked());
+  process.on("exit", () => {
+    // Validation leaves files behind (for example .terraform.lock.hcl from terraform init); remove what it created.
+    for (const p of untracked()) if (!before.has(p)) rmSync(join(target, p), { force: true });
+  });
   for (const step of manifest.validate ?? []) {
     const started = Date.now();
     const r = spawnSync("bash", ["-c", step.run], { cwd: target, encoding: "utf8" });

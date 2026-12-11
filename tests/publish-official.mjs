@@ -243,6 +243,15 @@ try {
     assert.match(out(r), /docs\/classic\.md: agent-only block is not closed/);
   });
 
+  test("files created by validation are removed and the target stays clean", () => {
+    const source = repo("s9", sourceFiles({ ".github/official-publish.json": manifest([{ name: "leaves a file", run: "touch generated.lock" }]) }));
+    const target = repo("t9", officialFiles(), OFFICIAL);
+    const r = run(target, source);
+    assert.equal(r.status, 0, out(r));
+    assert.ok(!existsSync(join(target, "generated.lock")));
+    assert.equal(git(target, "status", "--porcelain"), "");
+  });
+
   test("a failing validation step blocks the commit", () => {
     const source = repo("s8", sourceFiles({ ".github/official-publish.json": manifest([{ name: "always fails", run: "echo boom >&2; exit 3" }]) }));
     const target = repo("t8", officialFiles(), OFFICIAL);
