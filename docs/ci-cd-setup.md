@@ -14,7 +14,9 @@ output, control the deployment identity and state, and run the provider command 
 
 ## Which workflow does what
 
+<!-- sslz:official:start workflows-location -->
 The **Actions** tab lists nine workflows. Only two of them deploy infrastructure in the classic path. Use this table to pick.
+<!-- sslz:official:end workflows-location -->
 
 | Name in Actions | File | What it does | When it runs | Do you need it? |
 |---|---|---|---|---|
@@ -307,7 +309,7 @@ Terraform, and runs repository contract tests without deploying Azure resources.
 
 ### Automate the classic direct-operator path
 
-The repository ships a ready Terraform workflow for this path: `.github/workflows/terraform-classic.yml`. It runs
+The repository ships a ready Terraform workflow for this path: `terraform-classic.yml`. It runs
 `terraform plan` on pull requests that touch `infra/terraform/`, and on `main` it applies the saved plan only after you
 approve the **prod** environment (Step 7). It signs in with the OIDC identity from Steps 1-6 and keeps state in the
 storage account from Step 5.
@@ -327,7 +329,7 @@ The Terraform workflow deploys the **prod** environment to `AZURE_SUBSCRIPTION_I
 Classic > Run workflow**, check the plan in the run summary, then approve the **prod** environment on the `apply` job. The
 `apply` job runs only on `main`.
 
-For Bicep use `.github/workflows/bicep-classic.yml`. It signs in with `azure/login` (same OIDC identity and secrets),
+For Bicep use `bicep-classic.yml`. It signs in with `azure/login` (same OIDC identity and secrets),
 runs `az deployment sub what-if` on pull requests that touch `infra/bicep/`, and on `main` runs `az deployment sub create`
 after you approve the **prod** environment. It deploys `infra/bicep/parameters/prod.bicepparam` as committed in Step 6b and
 needs no repository variables. Bicep has no saved plan, so the deploy re-evaluates the template when you approve it.

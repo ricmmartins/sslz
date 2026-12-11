@@ -10,11 +10,12 @@
 [![Terraform deploy: manual and approval-gated](https://img.shields.io/badge/Terraform_deploy-manual_%7C_approval--gated-844FBA)](docs/ci-cd-setup.md#automate-the-classic-direct-operator-path)
 <!-- sslz:official:end badges -->
 
-<!-- sslz:official:start intro -->
-A stripped-down, opinionated, **deployable** Azure Landing Zone for digital-native companies and startups. Based on Microsoft's [Azure Landing Zone (ALZ)](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/) — formerly Enterprise-Scale Landing Zone (ESLZ) — minus the enterprise complexity.
+An open-source sample and reference implementation of a stripped-down, opinionated Azure landing zone for
+digital-native companies and startups. It is based on Microsoft's
+[Azure Landing Zone (ALZ)](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/) guidance
+(formerly Enterprise-Scale Landing Zone, ESLZ), with a deliberately smaller starting scope.
 
 > Built for teams of 5-50 engineers who need to get Azure right from day one without spending two months on "cloud foundations."
-<!-- sslz:official:end intro -->
 
 <!-- sslz:official:start notice -->
 <!-- sslz:official:end notice -->
@@ -33,9 +34,8 @@ tests, and Azure tooling is needed only for later operations that explicitly req
 - **Skip the hub network, Azure Firewall, and dedicated Connectivity subscription** until you actually have hybrid/on-prem requirements or 10+ workloads.
 - **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
 - **Set budget alerts at 50%, 80%, and 100% of your monthly burn.** Tag everything with `environment` and `team`. No exceptions.
-<!-- sslz:official:start tldr-deploy -->
-- **Typically deploys in under 1 hour with Bicep or Terraform.** Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements.
-<!-- sslz:official:end tldr-deploy -->
+- **Use the Bicep or Terraform implementations as a reviewable starting point.** Validate every change in a
+  non-production environment, then graduate to full ALZ as team size, regional scope, or compliance needs increase.
 
 ## Background
 
@@ -48,7 +48,7 @@ For a full walkthrough of the Azure Landing Zone journey, from identity and RBAC
 | [ALZ (Enterprise Scale)](https://aka.ms/alz) | 100+ modules, months to understand, built for 10k-seat enterprises |
 | [ALZ-Bicep](https://github.com/Azure/ALZ-Bicep) | Still enterprise-scoped, overwhelming for a 10-person startup |
 | [CAF Terraform Module](https://github.com/Azure/terraform-azurerm-caf-enterprise-scale) | Enterprise-scoped, in extended support (archived Aug 2026). Microsoft recommends migrating to [Azure Verified Modules](https://aka.ms/avm). |
-| **This project** | **Deploys in 1 hour, grows with you, and is written for engineers.** | <!-- sslz:official:line why-row -->
+| **This project** | **Provides a compact, reviewable starting point that teams can test and adapt.** |
 
 > **⚠️ Important:** This project is **not** a replacement or competitor to [Azure Landing Zones (ALZ)](https://aka.ms/alz) or the [Trey Research](https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch) small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A), 5–15 engineers, no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit [graduation guide](docs/graduation-guide.md) for when they're ready to evolve into the full ALZ architecture.
 
