@@ -40,7 +40,7 @@ const manifest = (validate = [{ name: "fixture check", run: "test -f README.md" 
   sourceRepository: "https://github.com/ricmmartins/sslz",
   include: ["README.md", "docs/classic.md", "infra/", "_config.yml", "scripts/teardown.sh"],
   exclude: ["agent/", "infra/cool-*", "docs/agent-*.md", ".github/official-publish.json"],
-  preserve: ["LICENSE*", "SECURITY.md", ".github/workflows/", ".github/workflows-disabled/", ".github/migration-provenance.json"],
+  preserve: ["LICENSE*", "NOTICE", "SECURITY.md", ".github/workflows/", ".github/workflows-disabled/", ".github/migration-provenance.json"],
   rewrites: [
     { from: "https://github.com/ricmmartins/sslz", to: OFFICIAL },
     { from: "https://startupscalelanding.zone", to: OFFICIAL },
@@ -108,6 +108,7 @@ const officialFiles = (extra = {}) => ({
   "LICENSE": "CC-BY-4.0\n",
   "LICENSE-CODE": "MIT\n",
   "SECURITY.md": "Microsoft security policy\n",
+  NOTICE: "Migrated from https://github.com/ricmmartins/sslz\n",
   ".github/workflows/validate.yml": "name: Validate IaC\non: [pull_request]\n",
   ".github/workflows/validate-commit-attribution.yml": "name: Validate Commit Attribution\n",
   ".github/migration-provenance.json": JSON.stringify({ schemaVersion: 1, migration: { sourceCommit: "old" } }, null, 2),

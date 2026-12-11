@@ -251,6 +251,8 @@ for (const p of targetFiles) {
   if (matches(excluded, p)) problems.push(`excluded path present: ${p}`);
 }
 for (const p of targetFiles) {
+  // Preserved official files (NOTICE, provenance, governance) are never written here and may cite the source.
+  if (matches(preserved, p)) continue;
   const full = join(target, p);
   if (!existsSync(full) || !statSync(full).isFile()) continue;
   const buf = readFileSync(full);
