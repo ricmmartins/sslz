@@ -267,7 +267,7 @@ cp terraform.tfvars.example terraform.tfvars
 # For local dev (no remote backend):
 terraform init -backend=false
 # For CI/CD or team use, set up remote backend first:
-#   ./scripts/bootstrap-backend.sh -s &lt;storage-account-name&gt;
+#   ./scripts/bootstrap-backend.sh -s &lt;storage-account-name&gt; -S &lt;subscription&gt;
 #   terraform init -backend-config="storage_account_name=&lt;name&gt;"
 
 terraform plan -out=tfplan    # Preview changes
@@ -316,9 +316,10 @@ az network nsg list --query "[].name" -o tsv</code></pre>
       <p>Assign RBAC roles to your team, set up CI/CD with Workload Identity Federation, and enable cost anomaly alerts. See the <a href="#day-1-checklist">Day-1 Checklist</a> below.</p>
       <details>
         <summary>Teardown commands (if needed)</summary>
-<pre><code># Use the same --env you deployed (prod or nonprod)
-./scripts/teardown.sh --tool terraform --env prod --company yourcompany
-./scripts/teardown.sh --tool bicep --env prod --company yourcompany
+<pre><code># Use the same --env you deployed (prod or nonprod). Select that subscription first
+# (az account set); the script stops before any change if it is not the one named here.
+./scripts/teardown.sh --tool terraform --env prod --company yourcompany --subscription &lt;subscription&gt;
+./scripts/teardown.sh --tool bicep --env prod --company yourcompany --subscription &lt;subscription&gt;
 
 # By default, Bicep teardown deletes only the resource groups. To also remove
 # leftovers (policy assignments and their role assignments, the activity-log
@@ -326,7 +327,7 @@ az network nsg list --query "[].name" -o tsv</code></pre>
 # tool. Use it only on a subscription with no other workloads. Defender plans stay unless you add --reset-defender-plans.
 # The management group (mg-&lt;company&gt;) stays by default. After tearing down both prod and nonprod,
 # add --include-management-group to delete it. Subscriptions are never deleted.
-./scripts/teardown.sh --tool terraform --env prod --company yourcompany --include-subscription-settings [--reset-defender-plans] [--include-management-group]</code></pre>
+./scripts/teardown.sh --tool terraform --env prod --company yourcompany --subscription &lt;subscription&gt; --include-subscription-settings [--reset-defender-plans] [--include-management-group]</code></pre>
       </details>
     </div>
   </div>

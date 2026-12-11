@@ -14,20 +14,23 @@ LOCATION="${LOCATION:-eastus2}"
 RESOURCE_GROUP="${RESOURCE_GROUP:-rg-terraform-state}"
 STORAGE_ACCOUNT="${STORAGE_ACCOUNT:-}"
 CONTAINER_NAME="${CONTAINER_NAME:-tfstate}"
+SUBSCRIPTION="${SUBSCRIPTION:-}"
 
 usage() {
   cat <<EOF
-Usage: $0 [-l location] [-g resource_group] [-s storage_account] [-c container]
+Usage: $0 [-l location] [-g resource_group] [-s storage_account] [-c container] [-S subscription]
 
 Options:
   -l  Azure region (default: eastus2)
   -g  Resource group name (default: rg-terraform-state)
   -s  Storage account name (required if not set via STORAGE_ACCOUNT env var)
   -c  Blob container name (default: tfstate)
+  -S  Subscription name or ID to create the backend in (also --subscription). The script stops if
+      the Azure CLI has a different subscription selected.
   -h  Show this help
 
 Example:
-  $0 -s stterraformstate
+  $0 -s stterraformstate -S my-prod-subscription
   $0 -l westus2 -g rg-tfstate -s stmycompanytfstate
 EOF
   exit "${1:-1}"
@@ -35,12 +38,21 @@ EOF
 
 [[ "${1:-}" == "--help" ]] && usage 0
 
-while getopts "l:g:s:c:h" opt; do
+# Accept --subscription as the long form of -S.
+args=()
+for arg in "$@"; do
+  [[ "$arg" == "--subscription" ]] && arg="-S"
+  args+=("$arg")
+done
+set -- ${args[@]+"${args[@]}"}
+
+while getopts "l:g:s:c:S:h" opt; do
   case $opt in
     l) LOCATION="$OPTARG" ;;
     g) RESOURCE_GROUP="$OPTARG" ;;
     s) STORAGE_ACCOUNT="$OPTARG" ;;
     c) CONTAINER_NAME="$OPTARG" ;;
+    S) SUBSCRIPTION="$OPTARG" ;;
     h) usage 0 ;;
     *) usage ;;
   esac
@@ -63,7 +75,18 @@ if ! az account show &>/dev/null; then
   exit 1
 fi
 
+# Every az call below acts on the subscription the Azure CLI has selected.
+CURRENT_SUB=$(az account show --query name -o tsv | tr -d '\r')
+CURRENT_SUB_ID=$(az account show --query id -o tsv | tr -d '\r')
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+if [[ -n "$SUBSCRIPTION" && "$(lower "$SUBSCRIPTION")" != "$(lower "$CURRENT_SUB")" && "$(lower "$SUBSCRIPTION")" != "$(lower "$CURRENT_SUB_ID")" ]]; then
+  echo "Error: -S '$SUBSCRIPTION' does not match the selected subscription '$CURRENT_SUB'."
+  echo "Run: az account set --subscription '$SUBSCRIPTION'"
+  exit 1
+fi
+
 echo "=== Bootstrapping Terraform Backend ==="
+echo "  Subscription:    $CURRENT_SUB ($CURRENT_SUB_ID)"
 echo "  Location:        $LOCATION"
 echo "  Resource Group:  $RESOURCE_GROUP"
 echo "  Storage Account: $STORAGE_ACCOUNT"

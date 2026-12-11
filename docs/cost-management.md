@@ -49,6 +49,19 @@ Azure Policy can auto-inherit tags from resource groups to child resources. Depl
 
 ## Common Startup Cost Mistakes
 
+### Defender plans on by default
+
+Both subscriptions, prod and non-prod, get two billed Defender for Cloud plans by default:
+
+| Plan | Sub-plan | Billed by | Approximate cost (see [security.md](security.md)) |
+|---|---|---|---|
+| Defender for Resource Manager (`Arm`) | `PerSubscription` | Subscription | ~$4/subscription/month |
+| Defender for Key Vault (`KeyVaults`) | `PerKeyVault` | Key Vault transactions | ~$0.02/10k transactions |
+
+Prod also turns on Defender for Servers P2 and Defender for Databases, which bill per protected server or database
+instance. Check current Azure pricing before deploying. To turn the plans off again after a teardown, use
+`./scripts/teardown.sh ... --reset-defender-plans`.
+
 ### Defender for Storage opt-in
 
 SSLZ keeps the paid Defender for Storage V2 plan off by default in both Bicep and Terraform. The disabled path manages

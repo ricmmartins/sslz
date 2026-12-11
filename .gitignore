@@ -25,6 +25,7 @@ override.tf.json
 .sslz/generated/
 .sslz/remediation-state/
 .sslz/deployment-state/
+.sslz/validation/
 *.auto.tfvars.json
 
 # OS

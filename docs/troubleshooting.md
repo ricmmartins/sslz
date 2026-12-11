@@ -59,7 +59,7 @@ description: "Common deployment errors and fixes"
 **Cause:** Policy assignments are subscription-scoped singletons. Re-deploying to the same subscription with different names, or switching between Bicep and Terraform without a teardown, causes conflicts.
 
 **Fix:**
-- Clean the subscription first: `./scripts/teardown.sh --tool <bicep|terraform> --env <env> --company <company> --include-subscription-settings` (same `--company` as the deploy)
+- Clean the subscription first: `./scripts/teardown.sh --tool <bicep|terraform> --env <env> --company <company> --include-subscription-settings --subscription <subscription>` (same `--company` as the deploy). If the `rg-<company>-<env>-*` groups are already gone, a Bicep teardown stops unless you also add `--yes`.
 - Ensure only one deployment targets each subscription at a time
 - If you renamed a policy assignment, delete the old one first:
   ```bash
@@ -167,9 +167,10 @@ terraform plan -out=tfplan && terraform apply tfplan
 
 **Cause:** When DINE/Modify policy assignments are deleted and recreated, they get new managed identity principal IDs. But the old role assignments (with deterministic GUIDs) still exist with the old principal IDs. Azure does not allow updating the `principalId` on an existing role assignment.
 
-**Fix:** Run the teardown with the same company name you deployed with. It removes the policy assignments, their role assignments and the orphaned ones (only Tag Contributor, Monitoring Contributor and Log Analytics Contributor whose principal no longer exists in Entra ID), then redeploy:
+**Fix:** Run the teardown with the same company name you deployed with. It removes the policy assignments, their role assignments and the orphaned ones (only Tag Contributor, Monitoring Contributor and Log Analytics Contributor whose principal no longer exists in Entra ID), then redeploy. `--subscription` and `--yes` let it run when the resource groups are already gone:
 ```bash
-./scripts/teardown.sh --tool bicep --env prod --company <company> --include-subscription-settings
+az account set --subscription <subscription>
+./scripts/teardown.sh --tool bicep --env prod --company <company> --include-subscription-settings --subscription <subscription> --yes
 ```
 
 > **Note:** Do not delete these role assignments by role name alone. That also removes assignments that belong to live identities.

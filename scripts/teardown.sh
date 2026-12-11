@@ -4,8 +4,8 @@
 # Safely destroys resources created by the landing zone deployment.
 #
 # Usage:
-#   ./scripts/teardown.sh --tool terraform --env prod
-#   ./scripts/teardown.sh --tool bicep --env nonprod --yes
+#   ./scripts/teardown.sh --tool terraform --env prod --subscription my-prod-sub
+#   ./scripts/teardown.sh --tool bicep --env nonprod --company acme --subscription my-nonprod-sub --yes
 #
 # This script:
 #   1. Shows what will be destroyed
@@ -22,6 +22,7 @@ REMOVE_BACKEND=false
 INCLUDE_SUBSCRIPTION_SETTINGS=false
 INCLUDE_MANAGEMENT_GROUP=false
 RESET_DEFENDER_PLANS=false
+SUBSCRIPTION_ARG=""
 
 usage() {
   cat <<EOF
@@ -47,11 +48,17 @@ Options:
                      current subscription (VirtualMachines, Containers, SqlServers,
                      OpenSourceRelationalDatabases, KeyVaults, Arm, StorageAccounts). This removes
                      protection and its billing, even if the plan was enabled before the deploy.
+                     With --company, also deletes the Defender workspace setting when it points to
+                     this project's workspace (law-<company>-<env>).
+  --subscription     Name or ID of the subscription you mean to tear down. The script stops if the
+                     Azure CLI has a different subscription selected. With --yes, it also lets a
+                     Bicep teardown continue when no rg-<company>-<env>-* groups are left (for example
+                     to finish removing subscription settings after an earlier run).
   --help             Show this help
 
 Examples:
   $0 --tool terraform --env nonprod
-  $0 --tool bicep --env prod --company mycompany --yes
+  $0 --tool bicep --env prod --company mycompany --subscription my-prod-sub --yes
 EOF
   exit 1
 }
@@ -65,6 +72,9 @@ while [[ $# -gt 0 ]]; do
     --include-subscription-settings) INCLUDE_SUBSCRIPTION_SETTINGS=true; shift ;;
     --include-management-group) INCLUDE_MANAGEMENT_GROUP=true; shift ;;
     --reset-defender-plans) RESET_DEFENDER_PLANS=true; shift ;;
+    --subscription)
+      if [[ $# -lt 2 || -z "$2" ]]; then echo "Error: --subscription needs a subscription name or ID."; exit 1; fi
+      SUBSCRIPTION_ARG="$2"; shift 2 ;;
     --company) COMPANY="${2,,}"; shift 2 ;;
     --help) usage ;;
     *) echo "Unknown option: $1"; usage ;;
@@ -146,6 +156,36 @@ reset_defender_plans() {
       echo "  $plan: already ${tier:-Free}"
     fi
   done
+  reset_defender_workspace_setting
+}
+
+# Defender for Servers creates workspaceSettings/default, which points Defender at the landing
+# zone's Log Analytics workspace. Setting the plan to Free does not remove it, and deleting the
+# workspace leaves it pointing at nothing. Delete it only when it points at this project's own
+# workspace (law-<company>-<env> in rg-<company>-<env>-monitoring); leave any other target alone.
+reset_defender_workspace_setting() {
+  local sub url current expected
+  if ! [[ "${COMPANY:-}" =~ ^[A-Za-z][A-Za-z0-9-]*$ ]]; then
+    echo "  Defender workspace setting: not checked (add --company to recognize this project's workspace)"
+    return
+  fi
+  sub=$(az account show --query id -o tsv | tr -d '\r')
+  url="/subscriptions/${sub}/providers/Microsoft.Security/workspaceSettings/default?api-version=2017-08-01-preview"
+  current=$(az rest --method get --url "$url" --query properties.workspaceId -o tsv 2>/dev/null | tr -d '\r' || true)
+  if [[ -z "$current" ]]; then
+    echo "  Defender workspace setting: none"
+    return
+  fi
+  expected="/subscriptions/${sub}/resourceGroups/rg-${COMPANY}-${ENV}-monitoring/providers/Microsoft.OperationalInsights/workspaces/law-${COMPANY}-${ENV}"
+  if [[ "$(printf '%s' "$current" | tr '[:upper:]' '[:lower:]')" == "$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')" ]]; then
+    if az rest --method delete --url "$url" -o none; then
+      echo "  Defender workspace setting: deleted (pointed to law-${COMPANY}-${ENV})"
+    else
+      echo "  Defender workspace setting: could not delete"
+    fi
+  else
+    echo "  Defender workspace setting: left in place (points to a workspace this project did not create)"
+  fi
 }
 
 echo "=== Landing Zone Teardown ==="
@@ -159,9 +199,52 @@ if ! az account show &>/dev/null; then
   exit 1
 fi
 
-SUBSCRIPTION=$(az account show --query "name" -o tsv)
-echo "  Subscription: $SUBSCRIPTION"
+# Every az call below acts on the subscription the Azure CLI has selected. Show it, and stop
+# before any change when it is not the one this teardown is meant for.
+SUBSCRIPTION=$(az account show --query "name" -o tsv | tr -d '\r')
+SUBSCRIPTION_ID=$(az account show --query "id" -o tsv | tr -d '\r')
+echo "  Subscription: $SUBSCRIPTION ($SUBSCRIPTION_ID)"
 echo ""
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+if [[ -n "$SUBSCRIPTION_ARG" ]] && [[ "$(lower "$SUBSCRIPTION_ARG")" != "$(lower "$SUBSCRIPTION")" && "$(lower "$SUBSCRIPTION_ARG")" != "$(lower "$SUBSCRIPTION_ID")" ]]; then
+  echo "Error: --subscription '$SUBSCRIPTION_ARG' does not match the selected subscription '$SUBSCRIPTION'."
+  echo "Run: az account set --subscription '$SUBSCRIPTION_ARG'"
+  exit 1
+fi
+
+if [[ "$TOOL" == "terraform" && -f "infra/terraform/terraform.tfvars" ]]; then
+  # terraform destroy uses subscription_id from terraform.tfvars; the az cleanup and backend removal use
+  # the CLI subscription. They must be the same.
+  TF_SUBSCRIPTION_ID=$(sed -nE 's/^[[:space:]]*subscription_id[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' infra/terraform/terraform.tfvars | head -n 1)
+  TF_SUBSCRIPTION_ID="${TF_SUBSCRIPTION_ID:-${TF_VAR_subscription_id:-}}"
+  if [[ -z "$TF_SUBSCRIPTION_ID" ]]; then
+    echo "Error: subscription_id is not set in infra/terraform/terraform.tfvars."
+    exit 1
+  fi
+  if [[ "$(lower "$TF_SUBSCRIPTION_ID")" != "$(lower "$SUBSCRIPTION_ID")" ]]; then
+    echo "Error: terraform.tfvars targets subscription $TF_SUBSCRIPTION_ID, but the Azure CLI has '$SUBSCRIPTION' ($SUBSCRIPTION_ID) selected."
+    echo "Run: az account set --subscription $TF_SUBSCRIPTION_ID"
+    exit 1
+  fi
+fi
+
+RGS=""
+if [[ "$TOOL" == "bicep" ]]; then
+  # Match only the two groups defined by the baseline, not neighboring environments or workloads.
+  RGS=$(az group list --query "[?name=='rg-${COMPANY}-${ENV}-monitoring' || name=='rg-${COMPANY}-${ENV}-networking'].name" -o tsv)
+  if [[ -z "$RGS" ]]; then
+    if [[ "$AUTO_APPROVE" == "true" && -n "$SUBSCRIPTION_ARG" ]]; then
+      echo "No rg-${COMPANY}-${ENV}-* groups in '$SUBSCRIPTION'; continuing because --subscription and --yes were given."
+    else
+      echo "Error: '$SUBSCRIPTION' has no rg-${COMPANY}-${ENV}-monitoring or rg-${COMPANY}-${ENV}-networking group."
+      echo "Check that the right subscription is selected (az account set --subscription <name>)."
+      echo "To remove only the leftover settings on this subscription, add --subscription '$SUBSCRIPTION' --yes."
+      exit 1
+    fi
+  fi
+fi
 
 if [[ "$AUTO_APPROVE" != "true" ]]; then
   echo "WARNING: This will permanently destroy all landing zone resources in the $ENV environment."
@@ -173,6 +256,8 @@ if [[ "$AUTO_APPROVE" != "true" ]]; then
   fi
 fi
 
+RG_DELETES_STARTED=""
+
 cleanup_subscription_settings() {
   local SUB_ID SCOPE NAME PRINCIPAL RA RGS_LEFT
   SUB_ID=$(az account show --query id -o tsv)
@@ -182,6 +267,10 @@ cleanup_subscription_settings() {
   # Catches items created by the other tool or left outside Terraform state.
   RGS_LEFT=$(az group list --query "[?name=='rg-${COMPANY}-${ENV}-monitoring' || name=='rg-${COMPANY}-${ENV}-networking'].name" -o tsv)
   for NAME in $RGS_LEFT; do
+    # The Bicep path may already have started deleting this group in the same run.
+    if [[ " ${RG_DELETES_STARTED} " == *" ${NAME} "* ]]; then
+      continue
+    fi
     echo "Deleting leftover resource group $NAME"
     az group delete --name "$NAME" --yes --no-wait
   done
@@ -213,9 +302,6 @@ cleanup_subscription_settings() {
   az monitor diagnostic-settings subscription delete --name diag-activity-log-to-law --subscription "$SUB_ID" --yes 2>/dev/null </dev/null || true
   az consumption budget delete --budget-name "budget-${COMPANY}-${ENV}-monthly" --subscription "$SUB_ID" 2>/dev/null || true
   az security contact delete --name default --yes 2>/dev/null </dev/null || true
-  if [[ "$RESET_DEFENDER_PLANS" != "true" ]]; then
-    echo "Left in place: Defender for Cloud plans. Restore them from your pre-deployment inventory."
-  fi
 }
 
 if [[ "$TOOL" == "terraform" ]]; then
@@ -290,9 +376,7 @@ elif [[ "$TOOL" == "bicep" ]]; then
   echo "Removing resource groups created by the landing zone..."
   echo ""
 
-  # Match only the two groups defined by the baseline, not neighboring environments or workloads.
-  RGS=$(az group list --query "[?name=='rg-${COMPANY}-${ENV}-monitoring' || name=='rg-${COMPANY}-${ENV}-networking'].name" -o tsv)
-
+  # RGS was looked up before the confirmation prompt.
   if [[ -z "$RGS" ]]; then
     echo "No matching resource groups found for environment: $ENV"
     echo "Expected groups: rg-${COMPANY}-${ENV}-monitoring and rg-${COMPANY}-${ENV}-networking"
@@ -309,9 +393,10 @@ elif [[ "$TOOL" == "bicep" ]]; then
       fi
     fi
 
-    echo "$RGS" | while read -r rg; do
+    for rg in $RGS; do
       echo "Deleting $rg..."
       az group delete --name "$rg" --yes --no-wait
+      RG_DELETES_STARTED="${RG_DELETES_STARTED} ${rg}"
     done
 
     echo ""
@@ -323,32 +408,42 @@ elif [[ "$TOOL" == "bicep" ]]; then
     cleanup_subscription_settings
   fi
 
-  echo ""
-  echo "NOTE: Subscription-level resources (policies, Defender plans, diagnostic settings,"
-  echo "budgets, role assignments) are not removed by deleting resource groups."
-  echo "Use your pre-deployment inventory to restore shared settings and remove only owned IDs."
-  echo ""
-  echo "  # Policy assignments: inventory each exact ID and managed-identity principalId first."
-  echo "  # Delete only assignments newly created by this deployment; restore any modified assignments."
-  echo ""
-  echo "  # Orphaned role assignments from DINE/Modify policy managed identities"
-  echo "  # These are NOT automatically deleted when policies are removed."
-  echo "  # Failing to remove them causes RoleAssignmentUpdateNotPermitted on redeploy."
-  echo "  # Capture each deployed policy's principalId BEFORE deleting that policy."
-  echo "  # Remove only exact role-assignment IDs whose principalId and scope match that inventory."
-  echo "  # Never delete subscription role assignments by role name alone."
-  echo ""
-  echo "  # Diagnostic setting"
-  echo "  # Delete only the exact diagnostic-setting ID captured in the deployment inventory."
-  echo ""
-  echo "  # Security contact"
-  echo "  # Restore the prior security contact from your pre-deployment inventory."
-  echo ""
-  echo "  # Budget"
-  echo "  az consumption budget delete --budget-name budget-\${COMPANY:-<company>}-${ENV}-monthly"
-  echo ""
-  echo "  # Restore prior Defender plan settings from your pre-deployment inventory."
-  echo "  # Do not reset shared subscription plans to Free without checking their prior state."
+  # List only what this run left in place.
+  if [[ "$INCLUDE_SUBSCRIPTION_SETTINGS" != "true" || "$RESET_DEFENDER_PLANS" != "true" ]]; then
+    echo ""
+    echo "NOTE: This run did not remove these subscription-level settings; deleting resource groups"
+    echo "does not remove them. Use your pre-deployment inventory to restore shared settings and"
+    echo "remove only owned IDs, or rerun with the option named below."
+  fi
+  if [[ "$INCLUDE_SUBSCRIPTION_SETTINGS" != "true" ]]; then
+    echo ""
+    echo "  # Removed by --include-subscription-settings:"
+    echo ""
+    echo "  # Policy assignments: inventory each exact ID and managed-identity principalId first."
+    echo "  # Delete only assignments newly created by this deployment; restore any modified assignments."
+    echo ""
+    echo "  # Orphaned role assignments from DINE/Modify policy managed identities"
+    echo "  # These are NOT automatically deleted when policies are removed."
+    echo "  # Failing to remove them causes RoleAssignmentUpdateNotPermitted on redeploy."
+    echo "  # Capture each deployed policy's principalId BEFORE deleting that policy."
+    echo "  # Remove only exact role-assignment IDs whose principalId and scope match that inventory."
+    echo "  # Never delete subscription role assignments by role name alone."
+    echo ""
+    echo "  # Diagnostic setting"
+    echo "  # Delete only the exact diagnostic-setting ID captured in the deployment inventory."
+    echo ""
+    echo "  # Security contact"
+    echo "  # Restore the prior security contact from your pre-deployment inventory."
+    echo ""
+    echo "  # Budget"
+    echo "  az consumption budget delete --budget-name budget-${COMPANY}-${ENV}-monthly"
+  fi
+  if [[ "$RESET_DEFENDER_PLANS" != "true" ]]; then
+    echo ""
+    echo "  # Removed by --reset-defender-plans:"
+    echo "  # Restore prior Defender plan settings from your pre-deployment inventory."
+    echo "  # Do not reset shared subscription plans to Free without checking their prior state."
+  fi
 fi
 
 if [[ "$RESET_DEFENDER_PLANS" == "true" ]]; then

@@ -19,7 +19,7 @@ tests, and Azure tooling is needed only for later operations that explicitly req
 
 - **One management group, two subscriptions** (Prod + Non-Prod) is all you need to start. Don't over-engineer your hierarchy.
 - **Skip the hub network, Azure Firewall, and dedicated Connectivity subscription** until you actually have hybrid/on-prem requirements or 10+ workloads.
-- **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
+- **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
 - **Set budget alerts at 50%, 80%, and 100% of your monthly burn.** Tag everything with `environment` and `team`. No exceptions.
 - **Typically deploys in under 1 hour with Bicep or Terraform.** Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements.
 
@@ -119,12 +119,24 @@ with the new management groups. This changes their parent hierarchy and can
 change inherited policy and RBAC for every resource in those subscriptions.
 Inventory current parent groups and inherited assignments first; do not run this
 step for shared or already governed subscriptions without tenant-owner review
-and explicit approval. The landing-zone teardown commands below do not remove
-management groups or reverse subscription associations.
+and explicit approval. The landing-zone teardown commands below remove the
+management group and move the subscriptions back to the Tenant Root Group only
+when you add `--include-management-group` (see [Teardown](#teardown)).
 
 #### Option A: Bicep
 
 ```bash
+# Preview the management group and the two subscription moves (no changes made)
+az deployment tenant what-if \
+  --location eastus2 \
+  --template-file infra/bicep/modules/management-groups.bicep \
+  --parameters \
+    companyName='<yourcompany>' \
+    displayName='Contoso Landing Zone' \
+    prodSubscriptionId='<PROD_SUBSCRIPTION_ID>' \
+    nonprodSubscriptionId='<NONPROD_SUBSCRIPTION_ID>'
+
+# Deploy
 az deployment tenant create \
   --location eastus2 \
   --template-file infra/bicep/modules/management-groups.bicep \
@@ -171,7 +183,7 @@ az deployment tenant create \
 >    ```bash
 >    az role assignment create --assignee "<your-user@domain>" --scope "/" --role "Contributor"
 >    ```
->> 3. Run `az logout`, then `az login`, and repeat the deployment command. The new role can take several minutes to propagate; if you now get `AuthorizationFailed` on `Microsoft.Resources/deployments/write`, wait and retry (the Azure CLI may print a Python traceback that hides this message). If it still fails after about 15 minutes, assign `Owner` instead of `Contributor` at `/`, run `az logout` and `az login`, and retry.
+> 3. Run `az logout`, then `az login`, and repeat the deployment command. The new role can take several minutes to propagate; if you now get `AuthorizationFailed` on `Microsoft.Resources/deployments/write`, wait and retry (the Azure CLI may print a Python traceback that hides this message). If it still fails after about 15 minutes, assign `Owner` instead of `Contributor` at `/`, run `az logout` and `az login`, and retry.
 > 4. When you are done, remove the role assignment (`az role assignment delete` with the same arguments) and turn the elevation toggle off.
 >
 > Option B (Terraform) calls the Management Groups API directly and usually does not need this elevation.
@@ -181,6 +193,7 @@ az deployment tenant create \
 ```bash
 cd infra/terraform/modules/management-groups
 terraform init
+# Review the plan output before confirming: it moves both subscriptions under the new group
 terraform apply \
   -var='subscription_id=<ANY_SUBSCRIPTION_ID>' \
   -var='company_name=<yourcompany>' \
@@ -205,6 +218,9 @@ cd infra/bicep
 cp parameters/prod.bicepparam parameters/prod.local.bicepparam
 ```
 
+`az deployment sub` deploys to the subscription the Azure CLI has selected. Step 1 ends with the
+non-prod subscription selected, so select prod again before the prod preview and deploy.
+
 Open `parameters/prod.local.bicepparam` and change these values (the `.local.` copy keeps your settings out of version control):
 - `companyName` — Your company name in lowercase letters and digits (e.g., `'acme'`). Used in all resource names.
 - `securityContactEmail` — Email for Defender for Cloud alerts.
@@ -223,6 +239,10 @@ Everything else has a default in `main.bicep`, so you can leave it out. To overr
 - `existingLogAnalyticsWorkspaceId` — Reuse an approved central workspace instead of creating one.
 
 ```bash
+# Select the prod subscription (Step 1 left non-prod selected)
+az account set --subscription <YOUR_PROD_SUBSCRIPTION_ID>
+az account show --query name -o tsv
+
 # Preview what will be created (no changes made)
 az deployment sub what-if \
   --location eastus2 \
@@ -238,7 +258,9 @@ az deployment sub create \
 
 For non-prod, use the dedicated parameter sample. It keeps Defender for
 Servers, Containers, Databases, and Storage disabled; review those plans before
-enabling them in a non-production subscription. Set the company name, alert
+enabling them in a non-production subscription. Defender for Resource Manager
+(`Arm`) and Key Vault (`KeyVaults`) are still set to Standard in non-prod, as in
+prod. They are billed; see [Cost Management](docs/cost-management.md#defender-plans-on-by-default). Set the company name, alert
 addresses, budget, deployment-month start date, and regions in the local copy:
 ```bash
 cp parameters/nonprod.bicepparam parameters/nonprod.local.bicepparam
@@ -287,7 +309,7 @@ terraform plan -out=tfplan
 terraform apply tfplan
 ```
 
-> **Important:** Local state is only for an isolated development exercise. Keep the ignored `backend_override.tf`, state and saved plan protected, and use the same directory and state for teardown. For CI/CD and team use, configure the remote backend before deployment instead of copying the local override. From the repository root, `./scripts/bootstrap-backend.sh -s <storage-account-name>` provisions backend resources; review its changes and follow [CI/CD Setup](docs/ci-cd-setup.md). `terraform init -backend=false` does not select local state. If migrating existing state, stop and follow Terraform's reviewed state-migration procedure rather than removing state or reinitializing blindly.
+> **Important:** Local state is only for an isolated development exercise. Keep the ignored `backend_override.tf`, state and saved plan protected, and use the same directory and state for teardown. For CI/CD and team use, configure the remote backend before deployment instead of copying the local override. From the repository root, `./scripts/bootstrap-backend.sh -s <storage-account-name> -S <subscription>` provisions backend resources in that subscription (it stops if the Azure CLI has another one selected); review its changes and follow [CI/CD Setup](docs/ci-cd-setup.md). `terraform init -backend=false` does not select local state. If migrating existing state, stop and follow Terraform's reviewed state-migration procedure rather than removing state or reinitializing blindly.
 
 For the second environment, repeat the Terraform option in a **separate clean
 clone**, with that environment's subscription and variables. Keep its local state
@@ -337,11 +359,18 @@ See the [Day-1 Checklist](#day-1-checklist) below, and [CI/CD Setup](docs/ci-cd-
 ### Teardown
 
 To destroy all landing zone resources, return to the repository root first and select the subscription used for that
-deployment. Run only the command for your provider and actual environment, and use the same lowercase
+deployment (`az account set --subscription <name>`). The script prints the selected subscription and stops before any
+change when it is not the expected one: when `--subscription <name-or-id>` is given and differs, when
+`subscription_id` in `infra/terraform/terraform.tfvars` differs (Terraform), or when the subscription has neither
+`rg-<company>-<env>-*` group (Bicep). To finish removing leftover settings after the groups are already gone, pass
+`--subscription <name> --yes`. Run only the command for your provider and actual environment, and use the same lowercase
 `--company` and `--env` values as the deploy.
 Preserve the Terraform backend configuration and original state; do not use
 another environment's state or assume `--env` selects a different state file.
 Review all listed changes, including subscription-level settings, before confirming.
+Tear down a Terraform deployment with `--tool terraform` and its own state first. `--tool bicep` and
+`--include-subscription-settings` delete resources with `az`, outside Terraform, so on their own they leave
+a stale state that still lists the deleted resources.
 For Bicep, `--company` is required and the script selects only the baseline's
 monitoring and networking groups. Names alone do not prove ownership: check them
 against the pre-deployment inventory and do not delete pre-existing groups.
@@ -383,23 +412,23 @@ remove the `prevent_destroy` lifecycle guard to bypass this review.
 
 ```bash
 # Terraform
-./scripts/teardown.sh --tool terraform --env nonprod --company yourcompany
+./scripts/teardown.sh --tool terraform --env nonprod --company yourcompany --subscription <NONPROD_SUBSCRIPTION>
 
 # Bicep (deletes only the two resource groups; policies, budget and diagnostics stay,
 # so add the flag below if you plan to deploy again on this subscription)
-./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany
+./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --subscription <NONPROD_SUBSCRIPTION>
 
 # Either tool, plus leftovers from the other tool or outside Terraform state:
 # baseline resource groups, policy assignments and their role assignments,
 # orphaned baseline role assignments, diagnostic setting, budget and security
 # contact. Use only on a subscription that is not shared with other workloads.
 # Defender plans are left unchanged unless you add --reset-defender-plans.
-./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings
+./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings --subscription <NONPROD_SUBSCRIPTION>
 
 # Optional: set the Defender plans back to Free (removes protection and its billing,
 # even for plans that were on before the deploy), then delete mg-<company> once
 # both environments are gone:
-./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings --reset-defender-plans --include-management-group
+./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings --reset-defender-plans --include-management-group --subscription <NONPROD_SUBSCRIPTION>
 ```
 
 By default, teardown does not remove the management group (`mg-<company>`) or your subscriptions. After you tear down both prod and nonprod, add `--include-management-group` to move the subscriptions back to the Tenant Root Group and delete the group. The subscriptions themselves are never deleted. Switching between Bicep and Terraform on the same subscription without running teardown first causes `already exists` and `RoleAssignmentUpdateNotPermitted` errors.
