@@ -59,7 +59,7 @@ Tenant Root Group
 3. Reassign policies to the appropriate MG level
 4. Verify policy inheritance works correctly
 
-**Risk:** Low. Moving subscriptions between MGs is instant and doesn't affect running resources.
+**Risk:** Low. Moving subscriptions between MGs is usually quick and doesn't affect running resources. Policies may take up to 30 minutes to propagate.
 
 **When to skip this and go straight to Phase 1:** If you already need dedicated Connectivity or Management subscriptions, or have 5+ subscriptions, jump directly to the full ALZ hierarchy below.
 
@@ -97,7 +97,7 @@ Tenant Root Group
 4. Verify policy inheritance works correctly
 5. Create new Platform subscriptions
 
-**Risk:** Low. Moving subscriptions between MGs is instant and doesn't affect running resources. Policies may take up to 30 minutes to propagate.
+**Risk:** Low. Moving subscriptions between MGs is usually quick and doesn't affect running resources. Policies may take up to 30 minutes to propagate.
 
 ### Phase 2: Connectivity Subscription + Hub Network (Week 2-3)
 
@@ -149,7 +149,7 @@ Tenant Root Group
 
 | Policy | When to Deny |
 |---|---|
-| Require HTTPS on storage accounts | Always safe to deny |
+| Require HTTPS on storage accounts | Usually safe to deny; first confirm no clients still use HTTP |
 | Require TLS 1.2 minimum | After verifying no legacy clients |
 | Deny public IP on NICs | After all VMs use Bastion or private access |
 | Require Private Endpoints for PaaS | After migrating all PaaS to private networking |

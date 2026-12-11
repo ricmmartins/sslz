@@ -109,7 +109,7 @@ resolution and connectivity to both private services.
 
 Before enabling private mode, prepare one VNet with:
 
-- A dedicated Container Apps infrastructure subnet with a single IPv4 prefix of `/27` or larger, delegated to `Microsoft.App/environments`. Size for expected replicas and zero-downtime revision changes; `/23` is a practical growth-oriented starting point.
+- A dedicated Container Apps infrastructure subnet with a single IPv4 prefix of `/27` or larger, delegated to `Microsoft.App/environments`. Size for expected replicas plus the extra replicas that run while old and new revisions overlap; `/23` is a practical growth-oriented starting point.
 - A distinct, non-overlapping subnet for SQL and Redis Private Endpoints.
 - Address space that does not overlap the Container Apps reserved ranges documented in [Azure Container Apps virtual network configuration](https://learn.microsoft.com/azure/container-apps/custom-virtual-networks#subnet).
 

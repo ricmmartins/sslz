@@ -242,7 +242,7 @@ If you deploy VMs into `snet-shared` (jump boxes, self-hosted CI/CD agents, etc.
 
 ### Private Subnets (Optional Hardening)
 
-You can explicitly set `defaultOutboundAccess: false` on subnets to make them "private" — blocking all outbound internet access unless a NAT Gateway or other explicit path is configured. This is good security practice, but only needed if you're deploying VMs and want to ensure no accidental outbound access.
+You can explicitly set `defaultOutboundAccess: false` on subnets to make them "private", blocking all outbound internet access unless a NAT Gateway or other explicit path is configured. This is good security practice, but only needed if you're deploying VMs and want to reduce the risk of accidental outbound access.
 
 For PaaS-only subnets (`snet-app`, `snet-data`), this setting has no practical effect since the platform services manage their own connectivity.
 

@@ -7,7 +7,7 @@ description: "Defender, RBAC, logging, and network security"
 
 # Security Baseline
 
-Every recommendation here is either free or costs less than a compromised production database.
+Most recommendations here are free or cost far less than recovering from a compromised production database.
 
 ## Defender for Cloud
 
@@ -19,8 +19,8 @@ Every recommendation here is either free or costs less than a compromised produc
 | Defender for Servers P2 | Prod only | ~$15/server/month | EDR via Defender for Endpoint, vulnerability assessment, JIT VM access, adaptive application controls. |
 | Defender for Containers | If running AKS | ~$7/vCPU/month | Runtime threat detection, image vulnerability scanning, Kubernetes audit log monitoring. |
 | Defender for Databases | Prod only | Varies | SQL/Postgres threat detection — alerts on SQL injection, anomalous access, brute force. |
-| Defender for Key Vault | Both subs | ~$0.02/10k transactions | Alerts on unusual access patterns to secrets. Cheap. Always enabled by default. |
-| Defender for ARM | Both subs | ~$4/sub/month | Detects suspicious control-plane operations (mass deletions, privilege escalation). Always enabled by this landing zone. |
+| Defender for Key Vault | Both subs | ~$0.02/10k transactions | Alerts on unusual access patterns to secrets. Cheap. Enabled by default in this landing zone. |
+| Defender for ARM | Both subs | ~$4/sub/month | Detects suspicious control-plane operations (mass deletions, privilege escalation). Enabled by default in this landing zone. |
 | Defender for Storage V2 | Explicit opt-in | Paid; review current Azure pricing | Advanced threat protection for storage. Enable only when the workload and cost review justify it. |
 | Defender for App Service | No | ~$15/month per instance | Limited value compared to other plans. Revisit later. |
 | Defender for DNS | No | ~$0.70/million queries | Niche. Only if you suspect DNS exfiltration (you don't). |
@@ -79,7 +79,7 @@ When this becomes frequent enough to be painful, implement Privileged Identity M
 - Legacy authentication protocols blocked
 - Admin activities require MFA
 
-Do this first. It blocks 99.9% of identity attacks.
+Do this first. Microsoft reports that more than 99.9% of common identity-related attacks are stopped by using multifactor authentication and blocking legacy authentication ([Microsoft Learn: Security defaults in Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults)). It is a strong baseline, not a guarantee.
 
 ### Break-Glass Account
 
