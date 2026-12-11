@@ -42,6 +42,8 @@ on:
       - 'scripts/terraform-plan-provenance.mjs'
       - 'scripts/regional-attempt.mjs'
       - 'tests/**'
+      - 'scripts/teardown.sh'
+      - 'scripts/bootstrap-backend.sh'
   push:
     branches: [main]
     paths:
@@ -82,6 +84,8 @@ on:
       - 'scripts/terraform-plan-provenance.mjs'
       - 'scripts/regional-attempt.mjs'
       - 'tests/**'
+      - 'scripts/teardown.sh'
+      - 'scripts/bootstrap-backend.sh'
 
 permissions:
   contents: read
@@ -101,6 +105,12 @@ jobs:
 
       - name: Validate SSLZ Agent profile and journeys
         run: node tests/sslz-agent.mjs
+
+      - name: Test teardown script against a mocked Azure CLI
+        run: node tests/quick-start-teardown.mjs
+
+      - name: Test backend bootstrap subscription check against a mocked Azure CLI
+        run: node tests/bootstrap-backend-subscription.mjs
 
       - name: Test blocking-check catalog coverage
         run: node tests/blocking-check-catalog.mjs
