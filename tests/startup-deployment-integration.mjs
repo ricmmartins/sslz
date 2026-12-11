@@ -553,9 +553,11 @@ function terraformConfigurationResources() {
     provider_config_key:
       resource.type === "terraform_data"
         ? "terraform"
-        : resource.type === "azurerm_security_center_workspace"
-          ? "azurerm.defender_workspace"
-          : "azurerm",
+        : resource.type === "azapi_resource"
+          ? "azapi"
+          : resource.type === "azurerm_security_center_workspace"
+            ? "azurerm.defender_workspace"
+            : "azurerm",
     ...(principals[resource.address]
       ? {
           expressions: {
@@ -714,6 +716,15 @@ function resolvedTerraformPlanDocument(environment = "prod") {
             },
           },
         },
+        azapi: {
+          name: "azapi",
+          full_name: "registry.terraform.io/azure/azapi",
+          expressions: {
+            subscription_id: {
+              references: ["var.subscription_id"],
+            },
+          },
+        },
         terraform: {
           name: "terraform",
           full_name: "terraform.io/builtin/terraform",
@@ -770,12 +781,23 @@ function resolvedTerraformPlanDocument(environment = "prod") {
             address: "module.security",
             resources: [
               {
-                address:
-                  "module.security.azurerm_security_center_contact.default",
-                type: "azurerm_security_center_contact",
-                provider_name: "registry.terraform.io/hashicorp/azurerm",
+                address: "module.security.azapi_resource.security_contact",
+                type: "azapi_resource",
+                provider_name: "registry.terraform.io/azure/azapi",
                 values: {
-                  email: "security-alerts@example.invalid",
+                  type: "Microsoft.Security/securityContacts@2023-12-01-preview",
+                  name: "default",
+                  parent_id: `/subscriptions/${environment === "prod" ? prod : nonprod}`,
+                  body: {
+                    properties: {
+                      emails: "security-alerts@example.invalid",
+                      isEnabled: true,
+                      notificationsByRole: { state: "On", roles: ["Owner"] },
+                      notificationsSources: [
+                        { sourceType: "Alert", minimalSeverity: "Medium" },
+                      ],
+                    },
+                  },
                 },
               },
             ],
@@ -3686,10 +3708,27 @@ try {
     (document) => {
       document.planned_values.root_module.child_modules
         .find((module) => module.address === "module.security")
-        .resources[0].values.email = "attacker@example.com";
+        .resources[0].values.body.properties.emails = "attacker@example.com";
     },
     /do not consume the approved notification-contact variables/,
   );
+
+  for (const [field, value] of [
+    ["type", "Microsoft.Authorization/roleAssignments@2022-04-01"],
+    ["name", "other"],
+    ["parent_id", `/subscriptions/${prod}/resourceGroups/rg-other`],
+  ]) {
+    assertRejectedSignedTerraformPlan(
+      plan,
+      planPath,
+      (document) => {
+        document.planned_values.root_module.child_modules
+          .find((module) => module.address === "module.security")
+          .resources[0].values[field] = value;
+      },
+      /other than the reviewed subscription security contact/,
+    );
+  }
 
   assertRejectedSignedTerraformPlan(
     plan,

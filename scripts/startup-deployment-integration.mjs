@@ -174,7 +174,7 @@ const EXPECTED_TERRAFORM_RESOURCES = new Map([
     "module.policy.azurerm_subscription_policy_assignment.require_team_tag",
     "azurerm_subscription_policy_assignment",
   ],
-  ["module.security.azurerm_security_center_contact.default", "azurerm_security_center_contact"],
+  ["module.security.azapi_resource.security_contact", "azapi_resource"],
   [
     "module.security.azurerm_security_center_subscription_pricing.arm",
     "azurerm_security_center_subscription_pricing",
@@ -2204,7 +2204,7 @@ function terraformPlannedNotificationContacts(plannedByAddress) {
     "azurerm_consumption_budget_subscription.monthly",
   );
   const securityContact = plannedByAddress.get(
-    "module.security.azurerm_security_center_contact.default",
+    "module.security.azapi_resource.security_contact",
   );
   const notifications = budget?.values?.notification;
   const budgetContacts =
@@ -2220,7 +2220,7 @@ function terraformPlannedNotificationContacts(plannedByAddress) {
         canonicalJson(notification?.contact_emails) !==
           canonicalJson(budgetContacts),
     ) ||
-    typeof securityContact?.values?.email !== "string"
+    typeof securityContact?.values?.body?.properties?.emails !== "string"
   ) {
     fail(
       "deployment.terraform.notification-bindings",
@@ -2229,7 +2229,7 @@ function terraformPlannedNotificationContacts(plannedByAddress) {
   }
   return {
     budgetAlertEmails: budgetContacts,
-    securityContactEmail: securityContact.values.email,
+    securityContactEmail: securityContact.values.body.properties.emails,
   };
 }
 
@@ -2441,7 +2441,9 @@ function assertTerraformResource(
   const expectedProvider =
     resource.type === "terraform_data"
       ? "terraform.io/builtin/terraform"
-      : "registry.terraform.io/hashicorp/azurerm";
+      : resource.type === "azapi_resource"
+        ? "registry.terraform.io/azure/azapi"
+        : "registry.terraform.io/hashicorp/azurerm";
   if (
     typeof resource.address !== "string" ||
     typeof resource.type !== "string" ||
@@ -2491,6 +2493,17 @@ function assertTerraformResource(
     fail(
       "deployment.preview.terraform-scope",
       "The saved Terraform plan contains a budget outside the reviewed subscription scope.",
+    );
+  }
+  if (
+    resource.type === "azapi_resource" &&
+    (values.type !== "Microsoft.Security/securityContacts@2023-12-01-preview" ||
+      values.name !== "default" ||
+      values.parent_id !== scope)
+  ) {
+    fail(
+      "deployment.preview.terraform-scope",
+      "The saved Terraform plan contains an azapi resource other than the reviewed subscription security contact.",
     );
   }
   if (
@@ -2567,8 +2580,13 @@ function summarizeTerraformPreview(execution, plan, selection, terraformPlatform
   const defenderWorkspaceProvider =
     providerConfigurations["azurerm.defender_workspace"];
   const terraformProvider = providerConfigurations.terraform;
+  const azapiProvider = providerConfigurations.azapi;
   if (
-    Object.keys(providerConfigurations).length !== 3 ||
+    Object.keys(providerConfigurations).length !== 4 ||
+    azapiProvider?.full_name !== "registry.terraform.io/azure/azapi" ||
+    Object.hasOwn(azapiProvider ?? {}, "alias") ||
+    canonicalJson(azapiProvider?.expressions) !==
+      canonicalJson({ subscription_id: { references: ["var.subscription_id"] } }) ||
     azurermProvider?.full_name !==
       "registry.terraform.io/hashicorp/azurerm" ||
     defenderWorkspaceProvider?.full_name !==
@@ -2651,9 +2669,11 @@ function summarizeTerraformPreview(execution, plan, selection, terraformPlatform
         resource.provider_config_key !==
           (resource.type === "terraform_data"
             ? "terraform"
-            : resource.type === "azurerm_security_center_workspace"
-              ? "azurerm.defender_workspace"
-              : "azurerm") ||
+            : resource.type === "azapi_resource"
+              ? "azapi"
+              : resource.type === "azurerm_security_center_workspace"
+                ? "azurerm.defender_workspace"
+                : "azurerm") ||
         typeof resource.address !== "string",
     )
   ) {

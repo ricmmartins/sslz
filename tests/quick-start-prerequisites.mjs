@@ -39,7 +39,7 @@ else if (args[0] === "bicep" && args[1] === "version") {
   chmodSync(az, 0o700);
   const terraform = join(directory, "terraform");
   writeFileSync(terraform, `#!/usr/bin/env node
-console.log(JSON.stringify({terraform_version: process.env.SSLZ_TEST_SCENARIO === "old-terraform" ? "1.4.0" : "1.9.8"}));
+console.log(JSON.stringify({terraform_version: process.env.SSLZ_TEST_SCENARIO === "old-terraform" ? "1.7.5" : "1.9.8"}));
 `);
   chmodSync(terraform, 0o700);
   function run(scenario, args = ["--tool", "bicep"]) {

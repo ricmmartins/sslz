@@ -28,12 +28,17 @@
 # ==============================================================================
 
 terraform {
-  required_version = ">= 1.5.0"
+  # 1.8 or later: the security contact moves from an azurerm to an azapi resource with a moved block.
+  required_version = ">= 1.8.0"
 
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
       version = "~> 4.0"
+    }
+    azapi = {
+      source  = "Azure/azapi"
+      version = "~> 2.0"
     }
   }
 
@@ -62,6 +67,10 @@ provider "azurerm" {
       recover_soft_deleted_key_vaults = true
     }
   }
+  subscription_id = var.subscription_id
+}
+
+provider "azapi" {
   subscription_id = var.subscription_id
 }
 
@@ -237,8 +246,8 @@ import {
 # If you get "already exists" errors on subsequent deploys, uncomment this block
 # to adopt the existing resource into Terraform state.
 # import {
-#   to = module.security.azurerm_security_center_contact.default
-#   id = "/subscriptions/${var.subscription_id}/providers/Microsoft.Security/securityContacts/default"
+#   to = module.security.azapi_resource.security_contact
+#   id = "/subscriptions/${var.subscription_id}/providers/Microsoft.Security/securityContacts/default?api-version=2023-12-01-preview"
 # }
 
 module "security" {

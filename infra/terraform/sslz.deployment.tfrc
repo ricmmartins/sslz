@@ -1,5 +1,5 @@
 provider_installation {
   direct {
-    include = ["registry.terraform.io/hashicorp/azurerm"]
+    include = ["registry.terraform.io/hashicorp/azurerm", "registry.terraform.io/azure/azapi"]
   }
 }

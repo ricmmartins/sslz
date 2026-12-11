@@ -12,3 +12,13 @@ output "defender_for_storage_subplan" {
   description = "Configured Defender for Storage subplan, or null when disabled"
   value       = azurerm_security_center_subscription_pricing.storage.subplan
 }
+
+output "security_contact_id" {
+  description = "Resource ID of the Defender for Cloud security contact (default)."
+  value       = azapi_resource.security_contact.id
+}
+
+output "security_contact_properties" {
+  description = "Settings sent for the security contact: emails, Owner notification and minimum alert severity."
+  value       = azapi_resource.security_contact.body.properties
+}

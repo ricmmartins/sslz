@@ -25,6 +25,8 @@ mock_provider "azurerm" {
   }
 }
 
+mock_provider "azapi" {}
+
 mock_provider "azurerm" {
   alias = "defender_workspace"
 

@@ -97,7 +97,7 @@ a measured end-to-end production-readiness guarantee.
 
 You need:
 - **Azure CLI** — [Install guide](https://learn.microsoft.com/cli/azure/install-azure-cli)
-- **Terraform** >= 1.5.0 — [Install guide](https://developer.hashicorp.com/terraform/install) (only for Terraform option)
+- **Terraform** >= 1.8.0 — [Install guide](https://developer.hashicorp.com/terraform/install) (only for Terraform option)
 - **Two Azure subscriptions** — One for prod, one for non-prod. [Create a subscription](https://learn.microsoft.com/azure/cost-management-billing/manage/create-subscription)
 - **Permissions** — Owner on both subscriptions (or Owner on the Tenant Root Group if deploying management groups). If you created the subscriptions yourself you are Owner by default; otherwise see [how to assign roles](https://learn.microsoft.com/azure/role-based-access-control/role-assignments-portal).
 - **Windows users** — Install [Git for Windows](https://git-scm.com/download/win) and run every command in **Git Bash**. The `.sh` scripts do not run in PowerShell or Command Prompt.

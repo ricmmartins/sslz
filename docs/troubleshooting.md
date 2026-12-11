@@ -136,9 +136,9 @@ Or run `scripts/validate-prerequisites.sh` to check all required providers.
 ```bash
 SUB_ID="<YOUR_SUBSCRIPTION_ID>"
 
-# Import pre-existing security contact
-terraform import module.security.azurerm_security_center_contact.default \
-  "/subscriptions/${SUB_ID}/providers/Microsoft.Security/securityContacts/default"
+# Import pre-existing security contact (managed with azapi; the ID carries the API version)
+terraform import module.security.azapi_resource.security_contact \
+  "/subscriptions/${SUB_ID}/providers/Microsoft.Security/securityContacts/default?api-version=2023-12-01-preview"
 
 # Import pre-existing diagnostic setting
 terraform import azurerm_monitor_diagnostic_setting.activity_log \
