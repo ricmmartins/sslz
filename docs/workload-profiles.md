@@ -25,7 +25,7 @@ the profile version, selection rationale, assumptions, required checks, unresolv
 The command makes no Azure calls, writes no files, and always reports `iacGenerated: false`.
 
 A ready workload profile can be passed with timestamped evidence to the
-[regional and capacity planner](/agent/docs/preflight-result-contract/). That planner consumes the versioned profile selection
+[regional and capacity planner](preflight-result-contract.md). That planner consumes the versioned profile selection
 and does not change the selected compute profile or extensions.
 
 ## Profile selection rules

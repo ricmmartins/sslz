@@ -1,13 +1,13 @@
 ---
 layout: home
 title: "Startup-Scale Landing Zone (SSLZ)"
-description: "A stripped-down, opinionated, deployable Azure Landing Zone for startups. Deploy in under 1 hour."
+description: "A stripped-down, opinionated, deployable Azure Landing Zone for startups. Typically deploys in under 1 hour."
 ---
 
 <section class="hero">
   <a href="{{ site.github_repo }}" class="hero-badge" target="_blank" rel="noopener">Open Source on GitHub</a>
   <h1>Startup-Scale Landing Zone</h1>
-  <p class="tagline">A stripped-down, opinionated, production-ready Azure Landing Zone for startups and digital-native teams. Built for companies with 5–50 engineers that need to get Azure right from day one without enterprise complexity.</p>
+  <p class="tagline">A stripped-down, opinionated Azure Landing Zone sample for startups and digital-native teams: a reviewable starting point for production. Built for companies with 5–50 engineers that need to get Azure right from day one without enterprise complexity.</p>
   <div class="hero-ctas">
     <a href="#quick-start" class="btn btn-primary">Quick Start</a>
     <a href="{{ site.github_repo }}" class="btn btn-secondary" target="_blank" rel="noopener">View on GitHub</a>
@@ -40,7 +40,7 @@ description: "A stripped-down, opinionated, deployable Azure Landing Zone for st
       </div>
       <div class="tldr-line">
         <span class="tldr-prompt">5</span>
-        <div><strong>Deploy this in under 1 hour with Bicep or Terraform.</strong> Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements.</div>
+        <div><strong>Typically deploys in under 1 hour with Bicep or Terraform.</strong> Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements.</div>
       </div>
     </div>
   </div>
@@ -52,8 +52,8 @@ description: "A stripped-down, opinionated, deployable Azure Landing Zone for st
   <div class="cards-grid">
     <div class="card">
       <div class="card-icon">&#9889;</div>
-      <h3>1 Hour Deploy</h3>
-      <p>From zero to production-ready Azure with Bicep or Terraform. No consultants required.</p>
+      <h3>~1 Hour Deploy</h3>
+      <p>From zero to an Azure baseline you review and adapt before production, with Bicep or Terraform, typically in about an hour. No consultants required.</p>
     </div>
     <div class="card">
       <div class="card-icon">&#9878;</div>
@@ -170,7 +170,7 @@ description: "A stripped-down, opinionated, deployable Azure Landing Zone for st
 
 <section class="landing-section alt-bg" id="quick-start">
   <h2>Quick Start</h2>
-  <p class="section-subtitle">From zero to production-ready in under an hour.</p>
+  <p class="section-subtitle">From zero to a reviewable starting point for production, typically in under an hour.</p>
   <div class="quick-start-steps">
     <div class="step-card">
       <div class="step-number">1</div>
@@ -337,7 +337,7 @@ az network nsg list --query "[].name" -o tsv</code></pre>
 
 <section class="landing-section" id="day-1-checklist">
   <h2>Day-1 Checklist</h2>
-  <p class="section-subtitle">90 minutes from zero to production-ready, in three phases.</p>
+  <p class="section-subtitle">Typically about 90 minutes from zero to a baseline you review and adapt before production, in three phases.</p>
   <div class="timeline">
     <div class="timeline-phase">
       <div class="timeline-marker">

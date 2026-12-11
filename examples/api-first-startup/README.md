@@ -24,7 +24,7 @@ Azure App Service (Linux, P1v3)
 
 | Choice | Rationale |
 |---|---|
-| App Service over Container Apps | Simpler ops for a pure API workload. Deployment slots for zero-downtime deploys. Built-in autoscale. |
+| App Service over Container Apps | Simpler ops for a pure API workload. Deployment slots for low-downtime deploys. Built-in autoscale. |
 | API Management (Consumption) | Pay-per-call. Built-in rate limiting, API key management, and developer portal. No idle cost. |
 | Cosmos DB over SQL | Schema flexibility for an evolving API. Global distribution when you expand. Serverless tier for dev. |
 | Application Insights | APM for API latency tracking, distributed tracing, dependency mapping and smart anomaly detection. |
@@ -66,13 +66,13 @@ Tier your API plans:
 - **Prod:** Cosmos DB Autoscale (400-4000 RU/s), which scales with traffic and caps cost
 - **Partition key:** Choose based on your most common query pattern (usually `tenantId` or `userId`)
 
-### Zero-Downtime Deployments
+### Low-Downtime Deployments with Slots
 
 Use App Service deployment slots:
 1. Deploy new version to staging slot
 2. Run health checks / smoke tests against staging
-3. Swap staging ↔ production (instant, zero-downtime)
-4. If issues, swap back (instant rollback)
+3. Swap staging ↔ production (slot swaps are designed to avoid downtime when the app warms up cleanly and handles in-flight requests)
+4. If issues, swap back (fast rollback)
 
 ### Monitoring
 

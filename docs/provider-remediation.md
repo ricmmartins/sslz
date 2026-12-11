@@ -10,7 +10,7 @@ description: "Single-use approval for one allowlisted Azure resource-provider re
 
 The narrow approval-gated writer is implemented and covered by local synthetic and hosted CI tests. No current-main live
 provider registration is claimed by repository evidence. See the
-[implementation and evidence matrix](/agent/docs/implementation-status/).
+[implementation and evidence matrix](implementation-status.md).
 
 ## Purpose
 

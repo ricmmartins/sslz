@@ -103,7 +103,7 @@ Before making broader claims, complete and retain sanitized evidence for:
 ## Delivery history
 
 The numbered phases are capability labels, not GitHub pull-request numbers. The original conceptual PR table in the
-[implementation plan](/agent/docs/startup-agent-implementation-plan/) predates delivery. Actual merged delivery was:
+[implementation plan](startup-agent-implementation-plan.md) predates delivery. Actual merged delivery was:
 
 | PR | Delivered scope |
 |---|---|

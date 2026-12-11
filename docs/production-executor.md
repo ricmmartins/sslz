@@ -61,7 +61,7 @@ grant one. Migration and dual-cloud are outside product scope, not future produc
 
 The local checker and offline fixtures are not a successful live journey, Azure identity validation, recovery proof, or
 alert-delivery proof. All acceptance items below require recorded observations on the actual protected services.
-See [approved deployment integration](/agent/docs/approved-deployment-integration/) for the signed artifact protocol.
+See [approved deployment integration](approved-deployment-integration.md) for the signed artifact protocol.
 
 ## Separation of duties and bootstrap
 
@@ -202,7 +202,7 @@ help an authorized reviewer reconcile inventory, but do not publish internal inv
 The optional bounded workload check also requires distinct
 `SSLZ_WORKLOAD_APPROVAL_PUBLIC_KEY_FILE` and `SSLZ_WORKLOAD_IMAGE_PROVENANCE_PUBLIC_KEY_FILE` keys.
 It does not prove organizational separation, image publication/provenance or live readiness.
-See the [initial workload execution runbook](/agent/docs/greenfield-workload-execution/);
+See the [initial workload execution runbook](greenfield-workload-execution.md);
 this path does not expand the baseline executor or support arbitrary workloads.
 
 Focused offline validation:
