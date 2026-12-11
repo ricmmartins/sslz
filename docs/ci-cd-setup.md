@@ -199,7 +199,7 @@ az account set --subscription "$PROD_SUB_ID"
 # Pick a globally unique name: 3-24 lowercase letters and digits
 STATE_SA="stsslz$RANDOM$RANDOM"
 echo "State storage account: $STATE_SA"   # save this name for main.tf
-./scripts/bootstrap-backend.sh -s "$STATE_SA"
+./scripts/bootstrap-backend.sh -s "$STATE_SA" -S "$PROD_SUB_ID"   # stops if another subscription is selected
 ```
 
 Prefer to create it by hand? This is what the script does:
@@ -330,7 +330,7 @@ after you approve the **prod** environment. It deploys `infra/bicep/parameters/p
 needs no repository variables. Bicep has no saved plan, so the deploy re-evaluates the template when you approve it.
 Use one tool per subscription: do not run both workflows against the same one. Both start on every push to `main`, so disable the one you are not testing (**Actions > the workflow > ... > Disable workflow**). Runs of the same workflow queue behind each other (one deployment at a time), so an old run still waiting for approval blocks every newer run. Approve or cancel the old one first (**Actions > the run > Cancel workflow**). The operator remains responsible for identity, state, review, validation, and rollback.
 
-To clean up after a CI deploy, run `scripts/teardown.sh --tool bicep --env prod --company <name> --include-subscription-settings --yes` from a machine signed in to the subscription. Do not pass `--remove-backend`, because the pipeline keeps its Terraform state there. A deploy that stops with `already exists` usually means leftovers from an earlier run or from the other tool.
+To clean up after a CI deploy, run `az account set --subscription <prod-subscription>`, then `scripts/teardown.sh --tool bicep --env prod --company <name> --include-subscription-settings --subscription <prod-subscription> --yes` from a machine signed in to the subscription. The script stops before any change if the selected subscription is not `<prod-subscription>`. Do not pass `--remove-backend`, because the pipeline keeps its Terraform state there. A deploy that stops with `already exists` usually means leftovers from an earlier run or from the other tool.
 
 The repository's bundled approval-bound deployment workflows belong to the
 [optional agent-aware experience](approved-deployment-integration.md); they are not

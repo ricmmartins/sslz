@@ -4,8 +4,8 @@
 # Safely destroys resources created by the landing zone deployment.
 #
 # Usage:
-#   ./scripts/teardown.sh --tool terraform --env prod
-#   ./scripts/teardown.sh --tool bicep --env nonprod --yes
+#   ./scripts/teardown.sh --tool terraform --env prod --subscription my-prod-sub
+#   ./scripts/teardown.sh --tool bicep --env nonprod --company acme --subscription my-nonprod-sub --yes
 #
 # This script:
 #   1. Shows what will be destroyed
@@ -22,6 +22,7 @@ REMOVE_BACKEND=false
 INCLUDE_SUBSCRIPTION_SETTINGS=false
 INCLUDE_MANAGEMENT_GROUP=false
 RESET_DEFENDER_PLANS=false
+SUBSCRIPTION_ARG=""
 
 usage() {
   cat <<EOF
@@ -49,11 +50,15 @@ Options:
                      protection and its billing, even if the plan was enabled before the deploy.
                      With --company, also deletes the Defender workspace setting when it points to
                      this project's workspace (law-<company>-<env>).
+  --subscription     Name or ID of the subscription you mean to tear down. The script stops if the
+                     Azure CLI has a different subscription selected. With --yes, it also lets a
+                     Bicep teardown continue when no rg-<company>-<env>-* groups are left (for example
+                     to finish removing subscription settings after an earlier run).
   --help             Show this help
 
 Examples:
   $0 --tool terraform --env nonprod
-  $0 --tool bicep --env prod --company mycompany --yes
+  $0 --tool bicep --env prod --company mycompany --subscription my-prod-sub --yes
 EOF
   exit 1
 }
@@ -67,6 +72,9 @@ while [[ $# -gt 0 ]]; do
     --include-subscription-settings) INCLUDE_SUBSCRIPTION_SETTINGS=true; shift ;;
     --include-management-group) INCLUDE_MANAGEMENT_GROUP=true; shift ;;
     --reset-defender-plans) RESET_DEFENDER_PLANS=true; shift ;;
+    --subscription)
+      if [[ $# -lt 2 || -z "$2" ]]; then echo "Error: --subscription needs a subscription name or ID."; exit 1; fi
+      SUBSCRIPTION_ARG="$2"; shift 2 ;;
     --company) COMPANY="${2,,}"; shift 2 ;;
     --help) usage ;;
     *) echo "Unknown option: $1"; usage ;;
@@ -191,9 +199,52 @@ if ! az account show &>/dev/null; then
   exit 1
 fi
 
-SUBSCRIPTION=$(az account show --query "name" -o tsv)
-echo "  Subscription: $SUBSCRIPTION"
+# Every az call below acts on the subscription the Azure CLI has selected. Show it, and stop
+# before any change when it is not the one this teardown is meant for.
+SUBSCRIPTION=$(az account show --query "name" -o tsv | tr -d '\r')
+SUBSCRIPTION_ID=$(az account show --query "id" -o tsv | tr -d '\r')
+echo "  Subscription: $SUBSCRIPTION ($SUBSCRIPTION_ID)"
 echo ""
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+if [[ -n "$SUBSCRIPTION_ARG" ]] && [[ "$(lower "$SUBSCRIPTION_ARG")" != "$(lower "$SUBSCRIPTION")" && "$(lower "$SUBSCRIPTION_ARG")" != "$(lower "$SUBSCRIPTION_ID")" ]]; then
+  echo "Error: --subscription '$SUBSCRIPTION_ARG' does not match the selected subscription '$SUBSCRIPTION'."
+  echo "Run: az account set --subscription '$SUBSCRIPTION_ARG'"
+  exit 1
+fi
+
+if [[ "$TOOL" == "terraform" && -f "infra/terraform/terraform.tfvars" ]]; then
+  # terraform destroy uses subscription_id from terraform.tfvars; the az cleanup and backend removal use
+  # the CLI subscription. They must be the same.
+  TF_SUBSCRIPTION_ID=$(sed -nE 's/^[[:space:]]*subscription_id[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' infra/terraform/terraform.tfvars | head -n 1)
+  TF_SUBSCRIPTION_ID="${TF_SUBSCRIPTION_ID:-${TF_VAR_subscription_id:-}}"
+  if [[ -z "$TF_SUBSCRIPTION_ID" ]]; then
+    echo "Error: subscription_id is not set in infra/terraform/terraform.tfvars."
+    exit 1
+  fi
+  if [[ "$(lower "$TF_SUBSCRIPTION_ID")" != "$(lower "$SUBSCRIPTION_ID")" ]]; then
+    echo "Error: terraform.tfvars targets subscription $TF_SUBSCRIPTION_ID, but the Azure CLI has '$SUBSCRIPTION' ($SUBSCRIPTION_ID) selected."
+    echo "Run: az account set --subscription $TF_SUBSCRIPTION_ID"
+    exit 1
+  fi
+fi
+
+RGS=""
+if [[ "$TOOL" == "bicep" ]]; then
+  # Match only the two groups defined by the baseline, not neighboring environments or workloads.
+  RGS=$(az group list --query "[?name=='rg-${COMPANY}-${ENV}-monitoring' || name=='rg-${COMPANY}-${ENV}-networking'].name" -o tsv)
+  if [[ -z "$RGS" ]]; then
+    if [[ "$AUTO_APPROVE" == "true" && -n "$SUBSCRIPTION_ARG" ]]; then
+      echo "No rg-${COMPANY}-${ENV}-* groups in '$SUBSCRIPTION'; continuing because --subscription and --yes were given."
+    else
+      echo "Error: '$SUBSCRIPTION' has no rg-${COMPANY}-${ENV}-monitoring or rg-${COMPANY}-${ENV}-networking group."
+      echo "Check that the right subscription is selected (az account set --subscription <name>)."
+      echo "To remove only the leftover settings on this subscription, add --subscription '$SUBSCRIPTION' --yes."
+      exit 1
+    fi
+  fi
+fi
 
 if [[ "$AUTO_APPROVE" != "true" ]]; then
   echo "WARNING: This will permanently destroy all landing zone resources in the $ENV environment."
@@ -325,9 +376,7 @@ elif [[ "$TOOL" == "bicep" ]]; then
   echo "Removing resource groups created by the landing zone..."
   echo ""
 
-  # Match only the two groups defined by the baseline, not neighboring environments or workloads.
-  RGS=$(az group list --query "[?name=='rg-${COMPANY}-${ENV}-monitoring' || name=='rg-${COMPANY}-${ENV}-networking'].name" -o tsv)
-
+  # RGS was looked up before the confirmation prompt.
   if [[ -z "$RGS" ]]; then
     echo "No matching resource groups found for environment: $ENV"
     echo "Expected groups: rg-${COMPANY}-${ENV}-monitoring and rg-${COMPANY}-${ENV}-networking"

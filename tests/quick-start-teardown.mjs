@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,11 +16,11 @@ const fs = require("node:fs");
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.SSLZ_TEST_LOG, JSON.stringify(args) + "\\n");
 if (args[0] === "account" && args[1] === "show") {
-  console.log("isolated-mock-subscription");
+  console.log(args[args.indexOf("--query") + 1] === "name" ? "Mock Nonprod" : "isolated-mock-subscription");
 } else if (args[0] === "group" && args[1] === "list") {
   const query = args[args.indexOf("--query") + 1];
   if (query !== "[?name=='rg-acme-nonprod-monitoring' || name=='rg-acme-nonprod-networking'].name") process.exit(7);
-  console.log("rg-acme-nonprod-monitoring\\nrg-acme-nonprod-networking");
+  if (!process.env.SSLZ_TEST_NO_GROUPS) console.log("rg-acme-nonprod-monitoring\\nrg-acme-nonprod-networking");
 } else if (args[0] === "group" && args[1] === "delete") {
   const name = args[args.indexOf("--name") + 1];
   if (!["rg-acme-nonprod-monitoring", "rg-acme-nonprod-networking"].includes(name)) process.exit(8);
@@ -37,11 +37,17 @@ if (args[0] === "account" && args[1] === "show") {
 } else { process.exit(9); }
 `);
   chmodSync(mock, 0o700);
-  function run(args, workspace = "") {
+  const terraformMock = join(directory, "terraform");
+  writeFileSync(terraformMock, `#!/usr/bin/env node
+require("node:fs").appendFileSync(process.env.SSLZ_TEST_LOG, JSON.stringify(["terraform", ...process.argv.slice(2)]) + "\\n");
+`);
+  chmodSync(terraformMock, 0o700);
+  function run(args, workspace = "", options = {}) {
     writeFileSync(log, "");
     const result = spawnSync("bash", [script, ...args], {
-      encoding: "utf8", timeout: 30000,
-      env: { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}`, SSLZ_TEST_LOG: log, SSLZ_TEST_WORKSPACE: workspace },
+      encoding: "utf8", timeout: 30000, cwd: options.cwd,
+      env: { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}`, SSLZ_TEST_LOG: log, SSLZ_TEST_WORKSPACE: workspace,
+        ...(options.noGroups ? { SSLZ_TEST_NO_GROUPS: "1" } : {}) },
     });
     assert.ifError(result.error);
     return { ...result, calls: readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) };
@@ -98,11 +104,59 @@ if (args[0] === "account" && args[1] === "show") {
     assert.equal(r.stdout.includes("Restore prior Defender plan settings"), c.defender, `Defender hint (${c.extra.join(" ")})`);
   }
 
+  // Subscription checks run before any write.
+  const writes = r => r.calls.filter(a => a.includes("delete") || a.includes("create") || a[0] === "terraform");
+  for (const sub of ["Mock Nonprod", "mock nonprod", "ISOLATED-MOCK-SUBSCRIPTION"]) {
+    const r = run([...base, "--subscription", sub]);
+    assert.equal(r.status, 0, `--subscription ${sub} must match by name or ID: ${r.stdout}`);
+  }
+  const wrong = run([...base, "--subscription", "Management"]);
+  assert.equal(wrong.status, 1);
+  assert.equal(writes(wrong).length, 0, "A --subscription mismatch must stop before any write.");
+  assert(wrong.stdout.includes("does not match the selected subscription 'Mock Nonprod'"));
+  const empty = run([...base, "--subscription"]);
+  assert.equal(empty.status, 1);
+  assert.equal(empty.calls.length, 0);
+
+  const noGroups = run([...base, "--include-subscription-settings", "--reset-defender-plans"], "", { noGroups: true });
+  assert.equal(noGroups.status, 1, "Bicep must stop when the selected subscription has none of the groups.");
+  assert.equal(writes(noGroups).length, 0);
+  assert(noGroups.stdout.includes("has no rg-acme-nonprod-monitoring or rg-acme-nonprod-networking group"));
+  const noGroupsNoYes = run(["--tool", "bicep", "--env", "nonprod", "--company", "acme", "--subscription", "Mock Nonprod"], "", { noGroups: true });
+  assert.equal(noGroupsNoYes.status, 1, "--subscription alone, without --yes, does not override the group check.");
+  const explicit = run([...base, "--subscription", "Mock Nonprod", "--reset-defender-plans"], "", { noGroups: true });
+  assert.equal(explicit.status, 0, explicit.stdout);
+  assert(explicit.stdout.includes("continuing because --subscription and --yes were given"));
+  assert.equal(groupDeletes(explicit).length, 0);
+
+  // Terraform: subscription_id in terraform.tfvars must be the selected subscription.
+  const tfRoot = mkdtempSync(join(tmpdir(), "sslz-teardown-tf-"));
+  try {
+    mkdirSync(join(tfRoot, "infra", "terraform"), { recursive: true });
+    const tfvars = join(tfRoot, "infra", "terraform", "terraform.tfvars");
+    const tf = ["--tool", "terraform", "--env", "nonprod", "--yes"];
+    writeFileSync(tfvars, 'subscription_id = "another-subscription"\ncompany_name = "acme"\n');
+    const mismatch = run(tf, "", { cwd: tfRoot });
+    assert.equal(mismatch.status, 1);
+    assert.equal(writes(mismatch).length, 0, "A tfvars mismatch must stop before terraform runs.");
+    assert(mismatch.stdout.includes("terraform.tfvars targets subscription another-subscription"));
+    writeFileSync(tfvars, 'company_name = "acme"\n');
+    const unset = run(tf, "", { cwd: tfRoot });
+    assert.equal(unset.status, 1);
+    assert.equal(writes(unset).length, 0);
+    writeFileSync(tfvars, '  subscription_id = "Isolated-Mock-Subscription"  # nonprod\ncompany_name = "acme"\n');
+    const match = run(tf, "", { cwd: tfRoot });
+    assert.equal(match.status, 0, match.stdout + match.stderr);
+    assert.deepEqual(match.calls.filter(a => a[0] === "terraform").map(a => a[1]), ["init", "destroy"]);
+  } finally {
+    rmSync(tfRoot, { recursive: true, force: true });
+  }
+
   const none = run(reset);
   assert.equal(none.status, 0, none.stderr);
   assert.equal(restDeletes(none).length, 0);
   assert(none.stdout.includes("Defender workspace setting: none"));
-  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI; --reset-defender-plans deleted the Defender workspace setting only when it pointed to law-<company>-<env>; each group was deleted once and the NOTE listed only what the run left in place. No Azure writes.");
+  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI; --reset-defender-plans deleted the Defender workspace setting only when it pointed to law-<company>-<env>; each group was deleted once and the NOTE listed only what the run left in place; a wrong --subscription, a tfvars subscription mismatch, or a subscription without the groups stopped the run before any write. No Azure writes.");
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

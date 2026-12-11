@@ -309,7 +309,7 @@ terraform plan -out=tfplan
 terraform apply tfplan
 ```
 
-> **Important:** Local state is only for an isolated development exercise. Keep the ignored `backend_override.tf`, state and saved plan protected, and use the same directory and state for teardown. For CI/CD and team use, configure the remote backend before deployment instead of copying the local override. From the repository root, `./scripts/bootstrap-backend.sh -s <storage-account-name>` provisions backend resources; review its changes and follow [CI/CD Setup](docs/ci-cd-setup.md). `terraform init -backend=false` does not select local state. If migrating existing state, stop and follow Terraform's reviewed state-migration procedure rather than removing state or reinitializing blindly.
+> **Important:** Local state is only for an isolated development exercise. Keep the ignored `backend_override.tf`, state and saved plan protected, and use the same directory and state for teardown. For CI/CD and team use, configure the remote backend before deployment instead of copying the local override. From the repository root, `./scripts/bootstrap-backend.sh -s <storage-account-name> -S <subscription>` provisions backend resources in that subscription (it stops if the Azure CLI has another one selected); review its changes and follow [CI/CD Setup](docs/ci-cd-setup.md). `terraform init -backend=false` does not select local state. If migrating existing state, stop and follow Terraform's reviewed state-migration procedure rather than removing state or reinitializing blindly.
 
 For the second environment, repeat the Terraform option in a **separate clean
 clone**, with that environment's subscription and variables. Keep its local state
@@ -359,7 +359,11 @@ See the [Day-1 Checklist](#day-1-checklist) below, and [CI/CD Setup](docs/ci-cd-
 ### Teardown
 
 To destroy all landing zone resources, return to the repository root first and select the subscription used for that
-deployment. Run only the command for your provider and actual environment, and use the same lowercase
+deployment (`az account set --subscription <name>`). The script prints the selected subscription and stops before any
+change when it is not the expected one: when `--subscription <name-or-id>` is given and differs, when
+`subscription_id` in `infra/terraform/terraform.tfvars` differs (Terraform), or when the subscription has neither
+`rg-<company>-<env>-*` group (Bicep). To finish removing leftover settings after the groups are already gone, pass
+`--subscription <name> --yes`. Run only the command for your provider and actual environment, and use the same lowercase
 `--company` and `--env` values as the deploy.
 Preserve the Terraform backend configuration and original state; do not use
 another environment's state or assume `--env` selects a different state file.
@@ -408,23 +412,23 @@ remove the `prevent_destroy` lifecycle guard to bypass this review.
 
 ```bash
 # Terraform
-./scripts/teardown.sh --tool terraform --env nonprod --company yourcompany
+./scripts/teardown.sh --tool terraform --env nonprod --company yourcompany --subscription <NONPROD_SUBSCRIPTION>
 
 # Bicep (deletes only the two resource groups; policies, budget and diagnostics stay,
 # so add the flag below if you plan to deploy again on this subscription)
-./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany
+./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --subscription <NONPROD_SUBSCRIPTION>
 
 # Either tool, plus leftovers from the other tool or outside Terraform state:
 # baseline resource groups, policy assignments and their role assignments,
 # orphaned baseline role assignments, diagnostic setting, budget and security
 # contact. Use only on a subscription that is not shared with other workloads.
 # Defender plans are left unchanged unless you add --reset-defender-plans.
-./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings
+./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings --subscription <NONPROD_SUBSCRIPTION>
 
 # Optional: set the Defender plans back to Free (removes protection and its billing,
 # even for plans that were on before the deploy), then delete mg-<company> once
 # both environments are gone:
-./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings --reset-defender-plans --include-management-group
+./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --include-subscription-settings --reset-defender-plans --include-management-group --subscription <NONPROD_SUBSCRIPTION>
 ```
 
 By default, teardown does not remove the management group (`mg-<company>`) or your subscriptions. After you tear down both prod and nonprod, add `--include-management-group` to move the subscriptions back to the Tenant Root Group and delete the group. The subscriptions themselves are never deleted. Switching between Bicep and Terraform on the same subscription without running teardown first causes `already exists` and `RoleAssignmentUpdateNotPermitted` errors.
