@@ -19,7 +19,7 @@ tests, and Azure tooling is needed only for later operations that explicitly req
 
 - **One management group, two subscriptions** (Prod + Non-Prod) is all you need to start. Don't over-engineer your hierarchy.
 - **Skip the hub network, Azure Firewall, and dedicated Connectivity subscription** until you actually have hybrid/on-prem requirements or 10+ workloads.
-- **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
+- **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
 - **Set budget alerts at 50%, 80%, and 100% of your monthly burn.** Tag everything with `environment` and `team`. No exceptions.
 - **Typically deploys in under 1 hour with Bicep or Terraform.** Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements.
 
@@ -258,7 +258,9 @@ az deployment sub create \
 
 For non-prod, use the dedicated parameter sample. It keeps Defender for
 Servers, Containers, Databases, and Storage disabled; review those plans before
-enabling them in a non-production subscription. Set the company name, alert
+enabling them in a non-production subscription. Defender for Resource Manager
+(`Arm`) and Key Vault (`KeyVaults`) are still set to Standard in non-prod, as in
+prod. They are billed; see [Cost Management](docs/cost-management.md#defender-plans-on-by-default). Set the company name, alert
 addresses, budget, deployment-month start date, and regions in the local copy:
 ```bash
 cp parameters/nonprod.bicepparam parameters/nonprod.local.bicepparam
