@@ -19,7 +19,7 @@ Offline tests, a compiled template, and a locally built container are not live
 acceptance evidence. This path remains unavailable for live execution until an
 independently protected builder, approver, executor, resource inventory, regional
 availability/quota review, and cost/cleanup review are configured and verified.
-See [production executor operations](/agent/docs/production-executor/).
+See [production executor operations](production-executor.md).
 
 ## Resource and application boundary
 

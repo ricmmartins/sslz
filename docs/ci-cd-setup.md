@@ -38,7 +38,7 @@ Steps 1-7 prepare the identity, the Terraform state and the secrets. Step 8 prov
 |---|---|
 | **Terraform Classic** | The identity, state and secrets from Steps 1-7, plus the repository variables listed in Step 8. |
 | **Bicep Classic** | The identity and secrets from Steps 1-4, 6, 6b and 7. No Terraform state needed. |
-| **Agent Deploy (Terraform/Bicep)** | The four secrets from Step 6 and an approved plan from the [agent path](https://startupscalelanding.zone/agent/docs/approved-deployment-integration/). Without that plan they refuse to run. |
+| **Agent Deploy (Terraform/Bicep)** | The four secrets from Step 6 and an approved plan from the [agent path](approved-deployment-integration.md). Without that plan they refuse to run. |
 
 ## Prerequisites
 
@@ -324,7 +324,7 @@ Use one tool per subscription: do not run both workflows against the same one. B
 To clean up after a CI deploy, run `scripts/teardown.sh --tool bicep --env prod --company <name> --include-subscription-settings --yes` from a machine signed in to the subscription. Do not pass `--remove-backend`, because the pipeline keeps its Terraform state there. A deploy that stops with `already exists` usually means leftovers from an earlier run or from the other tool.
 
 The repository's bundled approval-bound deployment workflows belong to the
-[optional agent-aware experience](https://startupscalelanding.zone/agent/docs/approved-deployment-integration/); they are not
+[optional agent-aware experience](approved-deployment-integration.md); they are not
 required by the classic Quick Start.
 
 ## Troubleshooting

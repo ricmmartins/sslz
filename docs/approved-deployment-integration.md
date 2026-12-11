@@ -11,7 +11,7 @@ description: "Signed single-use approval for one immutable existing SSLZ platfor
 The write-capable path and workflow gates are implemented and covered by local synthetic and hosted CI tests. This
 repository does not contain or identify a successful approved Phase 6 apply and postcheck record for current `main`.
 Historical Integration Test what-if/plan success predates this path's later hardening and is not live deployment evidence.
-See the [implementation and evidence matrix](/agent/docs/implementation-status/).
+See the [implementation and evidence matrix](implementation-status.md).
 
 **Roadmap:** live validation of this path is planned and not done yet. It needs a nonproduction run on a protected
 `sslz-deployment` runner with signed approval, apply, postchecks, and rollback review. Until that record exists, treat

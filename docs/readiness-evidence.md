@@ -10,7 +10,7 @@ description: "Privacy-preserving evidence bound to IaC and deployment approval"
 
 The contract and validator are implemented, but checked-in evidence is synthetic. Contract validity does not prove that
 the referenced tenant, billing, review, owner, capacity, recovery, or workload evidence exists in a protected live
-system. See the [implementation and evidence matrix](/agent/docs/implementation-status/).
+system. See the [implementation and evidence matrix](implementation-status.md).
 
 ## Purpose
 

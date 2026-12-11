@@ -10,7 +10,7 @@ description: "Digest-bound local Bicep and Terraform review inputs"
 
 The local generator and optional non-deploying preview path are implemented. Repository tests and hosted CI validate the
 generator. Historical Azure-authenticated what-if/plan success predates later hardening; no current-main live preview or
-apply evidence is claimed here. See the [implementation and evidence matrix](/agent/docs/implementation-status/).
+apply evidence is claimed here. See the [implementation and evidence matrix](implementation-status.md).
 
 ## Purpose
 
@@ -258,4 +258,4 @@ matching provisioned public key.
 - generated parameter artifacts remain ignored and are not committed.
 
 Deployment is a separate signed-approval command. See
-[Approved Deployment Integration](/agent/docs/approved-deployment-integration/).
+[Approved Deployment Integration](approved-deployment-integration.md).
