@@ -432,6 +432,11 @@ remove the `prevent_destroy` lifecycle guard to bypass this review.
 # Terraform
 ./scripts/teardown.sh --tool terraform --env nonprod --company yourcompany --subscription <NONPROD_SUBSCRIPTION>
 
+# Terraform, also deleting the state backend once no environment uses it. Pass the
+# group you gave bootstrap-backend.sh -g (default rg-terraform-state):
+./scripts/teardown.sh --tool terraform --env nonprod --company yourcompany --subscription <NONPROD_SUBSCRIPTION> \
+  --remove-backend --backend-resource-group rg-terraform-state
+
 # Bicep (deletes only the two resource groups; policies, budget and diagnostics stay,
 # so add the flag below if you plan to deploy again on this subscription)
 ./scripts/teardown.sh --tool bicep --env nonprod --company yourcompany --subscription <NONPROD_SUBSCRIPTION>

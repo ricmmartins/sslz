@@ -222,7 +222,9 @@ az lock create --name protect-terraform-state --resource-group rg-terraform-stat
 ```
 
 New storage accounts already block public blob access by default. The lock stops the group from being deleted by
-mistake; `scripts/teardown.sh --tool terraform --remove-backend` removes it before deleting the group.
+mistake; `scripts/teardown.sh --tool terraform --remove-backend` removes it before deleting the group. If you passed
+`-g` to `bootstrap-backend.sh`, pass the same name to teardown with `--backend-resource-group <name>`; without it,
+teardown removes `rg-terraform-state`.
 
 `infra/terraform/main.tf` ships with the placeholder `storage_account_name = "yourStorageAccount"`. Replace it with `$STATE_SA` (and `resource_group_name` if you passed `-g`), then commit the change. Without this, `terraform init` in CI fails to find the backend.
 
