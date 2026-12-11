@@ -235,6 +235,9 @@ jobs:
       - name: Test compiled SaaS private runtime path
         run: az bicep build --file examples/saas-startup/main.bicep --stdout | node tests/saas-startup-bicep-template.mjs
 
+      - name: Test compiled greenfield acceptance workload
+        run: az bicep build --file examples/greenfield-acceptance/main.bicep --stdout | node tests/greenfield-acceptance-template.mjs
+
   validate-terraform:
     name: Validate Terraform
     runs-on: ubuntu-latest
