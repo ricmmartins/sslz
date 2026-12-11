@@ -55,7 +55,7 @@ description: "A compact Azure landing zone sample and reference implementation f
   <div class="cards-grid">
     <div class="card">
       <div class="card-icon">&#9889;</div>
-      <h3>~1 Hour Deploy</h3>
+      <h3>Typically ~1 Hour</h3>
       <p>Use Bicep or Terraform as a reviewable starting point, then test and adapt it before production use.</p>
     </div>
     <div class="card">
