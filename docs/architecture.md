@@ -67,10 +67,10 @@ Add a second management group level when:
 
 The subscription is Azure's strongest isolation boundary. Separating prod from non-prod gives you:
 
-1. **Cost isolation for free** — No tagging gymnastics to figure out dev vs prod spend
-2. **RBAC without custom roles** — Developers get Contributor on non-prod, Reader on prod
+1. **Cost isolation for free:** no tagging gymnastics to figure out dev vs prod spend
+2. **RBAC without custom roles:** developers get Contributor on non-prod, Reader on prod
 3. **Blast radius containment:** an `az group delete` in dev is scoped to the non-production subscription, so it does not reach production resources
-4. **Quota isolation** — Non-prod experiments won't consume prod resource quotas
+4. **Quota isolation:** non-prod experiments won't consume prod resource quotas
 
 ### ⚠️ One Workload Per Subscription
 
