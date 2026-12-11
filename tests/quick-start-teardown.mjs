@@ -79,11 +79,30 @@ if (args[0] === "account" && args[1] === "show") {
     assert.equal(restDeletes(r).length, 0, "A workspace setting that points elsewhere must stay.");
     assert(r.stdout.includes("left in place"));
   }
+  // Each baseline group is deleted once, and the NOTE lists only what the run left in place.
+  const groupDeletes = r => r.calls.filter(a => a[0] === "group" && a[1] === "delete").map(a => a[a.indexOf("--name") + 1]);
+  const base = ["--tool", "bicep", "--env", "nonprod", "--company", "acme", "--yes"];
+  const cases = [
+    { extra: [], note: true, settings: true, defender: true },
+    { extra: ["--include-subscription-settings"], note: true, settings: false, defender: true },
+    { extra: ["--reset-defender-plans"], note: true, settings: true, defender: false },
+    { extra: ["--include-subscription-settings", "--reset-defender-plans"], note: false, settings: false, defender: false },
+  ];
+  for (const c of cases) {
+    const r = run([...base, ...c.extra]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(groupDeletes(r), ["rg-acme-nonprod-monitoring", "rg-acme-nonprod-networking"],
+      `Each group must be deleted exactly once (${c.extra.join(" ") || "no options"}).`);
+    assert.equal(r.stdout.includes("NOTE:"), c.note, `NOTE shown (${c.extra.join(" ")})`);
+    assert.equal(r.stdout.includes("az consumption budget delete --budget-name budget-acme-nonprod-monthly"), c.settings, `budget hint (${c.extra.join(" ")})`);
+    assert.equal(r.stdout.includes("Restore prior Defender plan settings"), c.defender, `Defender hint (${c.extra.join(" ")})`);
+  }
+
   const none = run(reset);
   assert.equal(none.status, 0, none.stderr);
   assert.equal(restDeletes(none).length, 0);
   assert(none.stdout.includes("Defender workspace setting: none"));
-  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI; --reset-defender-plans deleted the Defender workspace setting only when it pointed to law-<company>-<env>. No Azure writes.");
+  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI; --reset-defender-plans deleted the Defender workspace setting only when it pointed to law-<company>-<env>; each group was deleted once and the NOTE listed only what the run left in place. No Azure writes.");
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

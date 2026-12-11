@@ -205,6 +205,8 @@ if [[ "$AUTO_APPROVE" != "true" ]]; then
   fi
 fi
 
+RG_DELETES_STARTED=""
+
 cleanup_subscription_settings() {
   local SUB_ID SCOPE NAME PRINCIPAL RA RGS_LEFT
   SUB_ID=$(az account show --query id -o tsv)
@@ -214,6 +216,10 @@ cleanup_subscription_settings() {
   # Catches items created by the other tool or left outside Terraform state.
   RGS_LEFT=$(az group list --query "[?name=='rg-${COMPANY}-${ENV}-monitoring' || name=='rg-${COMPANY}-${ENV}-networking'].name" -o tsv)
   for NAME in $RGS_LEFT; do
+    # The Bicep path may already have started deleting this group in the same run.
+    if [[ " ${RG_DELETES_STARTED} " == *" ${NAME} "* ]]; then
+      continue
+    fi
     echo "Deleting leftover resource group $NAME"
     az group delete --name "$NAME" --yes --no-wait
   done
@@ -245,9 +251,6 @@ cleanup_subscription_settings() {
   az monitor diagnostic-settings subscription delete --name diag-activity-log-to-law --subscription "$SUB_ID" --yes 2>/dev/null </dev/null || true
   az consumption budget delete --budget-name "budget-${COMPANY}-${ENV}-monthly" --subscription "$SUB_ID" 2>/dev/null || true
   az security contact delete --name default --yes 2>/dev/null </dev/null || true
-  if [[ "$RESET_DEFENDER_PLANS" != "true" ]]; then
-    echo "Left in place: Defender for Cloud plans. Restore them from your pre-deployment inventory."
-  fi
 }
 
 if [[ "$TOOL" == "terraform" ]]; then
@@ -341,9 +344,10 @@ elif [[ "$TOOL" == "bicep" ]]; then
       fi
     fi
 
-    echo "$RGS" | while read -r rg; do
+    for rg in $RGS; do
       echo "Deleting $rg..."
       az group delete --name "$rg" --yes --no-wait
+      RG_DELETES_STARTED="${RG_DELETES_STARTED} ${rg}"
     done
 
     echo ""
@@ -355,32 +359,42 @@ elif [[ "$TOOL" == "bicep" ]]; then
     cleanup_subscription_settings
   fi
 
-  echo ""
-  echo "NOTE: Subscription-level resources (policies, Defender plans, diagnostic settings,"
-  echo "budgets, role assignments) are not removed by deleting resource groups."
-  echo "Use your pre-deployment inventory to restore shared settings and remove only owned IDs."
-  echo ""
-  echo "  # Policy assignments: inventory each exact ID and managed-identity principalId first."
-  echo "  # Delete only assignments newly created by this deployment; restore any modified assignments."
-  echo ""
-  echo "  # Orphaned role assignments from DINE/Modify policy managed identities"
-  echo "  # These are NOT automatically deleted when policies are removed."
-  echo "  # Failing to remove them causes RoleAssignmentUpdateNotPermitted on redeploy."
-  echo "  # Capture each deployed policy's principalId BEFORE deleting that policy."
-  echo "  # Remove only exact role-assignment IDs whose principalId and scope match that inventory."
-  echo "  # Never delete subscription role assignments by role name alone."
-  echo ""
-  echo "  # Diagnostic setting"
-  echo "  # Delete only the exact diagnostic-setting ID captured in the deployment inventory."
-  echo ""
-  echo "  # Security contact"
-  echo "  # Restore the prior security contact from your pre-deployment inventory."
-  echo ""
-  echo "  # Budget"
-  echo "  az consumption budget delete --budget-name budget-\${COMPANY:-<company>}-${ENV}-monthly"
-  echo ""
-  echo "  # Restore prior Defender plan settings from your pre-deployment inventory."
-  echo "  # Do not reset shared subscription plans to Free without checking their prior state."
+  # List only what this run left in place.
+  if [[ "$INCLUDE_SUBSCRIPTION_SETTINGS" != "true" || "$RESET_DEFENDER_PLANS" != "true" ]]; then
+    echo ""
+    echo "NOTE: This run did not remove these subscription-level settings; deleting resource groups"
+    echo "does not remove them. Use your pre-deployment inventory to restore shared settings and"
+    echo "remove only owned IDs, or rerun with the option named below."
+  fi
+  if [[ "$INCLUDE_SUBSCRIPTION_SETTINGS" != "true" ]]; then
+    echo ""
+    echo "  # Removed by --include-subscription-settings:"
+    echo ""
+    echo "  # Policy assignments: inventory each exact ID and managed-identity principalId first."
+    echo "  # Delete only assignments newly created by this deployment; restore any modified assignments."
+    echo ""
+    echo "  # Orphaned role assignments from DINE/Modify policy managed identities"
+    echo "  # These are NOT automatically deleted when policies are removed."
+    echo "  # Failing to remove them causes RoleAssignmentUpdateNotPermitted on redeploy."
+    echo "  # Capture each deployed policy's principalId BEFORE deleting that policy."
+    echo "  # Remove only exact role-assignment IDs whose principalId and scope match that inventory."
+    echo "  # Never delete subscription role assignments by role name alone."
+    echo ""
+    echo "  # Diagnostic setting"
+    echo "  # Delete only the exact diagnostic-setting ID captured in the deployment inventory."
+    echo ""
+    echo "  # Security contact"
+    echo "  # Restore the prior security contact from your pre-deployment inventory."
+    echo ""
+    echo "  # Budget"
+    echo "  az consumption budget delete --budget-name budget-${COMPANY}-${ENV}-monthly"
+  fi
+  if [[ "$RESET_DEFENDER_PLANS" != "true" ]]; then
+    echo ""
+    echo "  # Removed by --reset-defender-plans:"
+    echo "  # Restore prior Defender plan settings from your pre-deployment inventory."
+    echo "  # Do not reset shared subscription plans to Free without checking their prior state."
+  fi
 fi
 
 if [[ "$RESET_DEFENDER_PLANS" == "true" ]]; then
