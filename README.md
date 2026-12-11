@@ -33,7 +33,9 @@ tests, and Azure tooling is needed only for later operations that explicitly req
 - **Skip the hub network, Azure Firewall, and dedicated Connectivity subscription** until you actually have hybrid/on-prem requirements or 10+ workloads.
 - **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
 - **Set budget alerts at 50%, 80%, and 100% of your monthly burn.** Tag everything with `environment` and `team`. No exceptions.
-- **Typically deploys in under 1 hour with Bicep or Terraform.** Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements. <!-- sslz:official:line tldr-deploy -->
+<!-- sslz:official:start tldr-deploy -->
+- **Typically deploys in under 1 hour with Bicep or Terraform.** Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements.
+<!-- sslz:official:end tldr-deploy -->
 
 ## Background
 
