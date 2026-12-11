@@ -103,7 +103,7 @@ By default, Azure SQL and Redis have `publicNetworkAccess: Enabled`, and the Con
 
 Private mode is an atomic network configuration: the Container Apps environment is injected into a dedicated infrastructure subnet, SQL and Redis public access is disabled, both services receive Private Endpoints in a separate subnet, and both Private DNS zones are linked to the VNet containing those subnets.
 
-[PR #27](https://github.com/ricmmartins/sslz/pull/27) delivered this runtime path. Enabling it still requires an operator
+Enabling this runtime path requires an operator
 to supply and validate the existing VNet and distinct subnets, deploy to nonproduction first, and test Container Apps
 resolution and connectivity to both private services.
 

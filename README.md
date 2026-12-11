@@ -1,19 +1,31 @@
 # The Startup-Scale Landing Zone
 
+<!-- sslz:official:start banner -->
+<!-- sslz:official:end banner -->
+
+<!-- sslz:official:start badges -->
 [![Validate IaC](https://github.com/ricmmartins/sslz/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/ricmmartins/sslz/actions/workflows/validate.yml?query=branch%3Amain)
 [![Deploy to GitHub Pages](https://github.com/ricmmartins/sslz/actions/workflows/github-pages.yml/badge.svg?branch=main)](https://github.com/ricmmartins/sslz/actions/workflows/github-pages.yml?query=branch%3Amain)
 [![Bicep deploy: manual and approval-gated](https://img.shields.io/badge/Bicep_deploy-manual_%7C_approval--gated-0078D4)](docs/ci-cd-setup.md#automate-the-classic-direct-operator-path)
 [![Terraform deploy: manual and approval-gated](https://img.shields.io/badge/Terraform_deploy-manual_%7C_approval--gated-844FBA)](docs/ci-cd-setup.md#automate-the-classic-direct-operator-path)
+<!-- sslz:official:end badges -->
 
+<!-- sslz:official:start intro -->
 A stripped-down, opinionated, **deployable** Azure Landing Zone for digital-native companies and startups. Based on Microsoft's [Azure Landing Zone (ALZ)](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/) — formerly Enterprise-Scale Landing Zone (ESLZ) — minus the enterprise complexity.
 
 > Built for teams of 5-50 engineers who need to get Azure right from day one without spending two months on "cloud foundations."
+<!-- sslz:official:end intro -->
 
+<!-- sslz:official:start notice -->
+<!-- sslz:official:end notice -->
+
+<!-- sslz:agent-only:start -->
 Want guided setup? [Use the SSLZ Agent](use-sslz-agent.md) to start with founder-friendly questions, read-only
 planning, and an approval-bound infrastructure plan. Start from that launch page before following the classic deployment
 Quick Start below. Initial planning needs Git and GitHub Copilot CLI authenticated with a GitHub account that has Copilot
 access; it does not require Azure CLI, an Azure subscription, or Azure login. Node.js is needed for local planners and
 tests, and Azure tooling is needed only for later operations that explicitly require it.
+<!-- sslz:agent-only:end -->
 
 ## TL;DR
 
@@ -21,7 +33,7 @@ tests, and Azure tooling is needed only for later operations that explicitly req
 - **Skip the hub network, Azure Firewall, and dedicated Connectivity subscription** until you actually have hybrid/on-prem requirements or 10+ workloads.
 - **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
 - **Set budget alerts at 50%, 80%, and 100% of your monthly burn.** Tag everything with `environment` and `team`. No exceptions.
-- **Typically deploys in under 1 hour with Bicep or Terraform.** Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements.
+- **Typically deploys in under 1 hour with Bicep or Terraform.** Graduate to full ALZ when you hit ~50 engineers, multi-region, or regulatory compliance requirements. <!-- sslz:official:line tldr-deploy -->
 
 ## Background
 
@@ -34,7 +46,7 @@ For a full walkthrough of the Azure Landing Zone journey, from identity and RBAC
 | [ALZ (Enterprise Scale)](https://aka.ms/alz) | 100+ modules, months to understand, built for 10k-seat enterprises |
 | [ALZ-Bicep](https://github.com/Azure/ALZ-Bicep) | Still enterprise-scoped, overwhelming for a 10-person startup |
 | [CAF Terraform Module](https://github.com/Azure/terraform-azurerm-caf-enterprise-scale) | Enterprise-scoped, in extended support (archived Aug 2026). Microsoft recommends migrating to [Azure Verified Modules](https://aka.ms/avm). |
-| **This project** | **Deploys in 1 hour, grows with you, and is written for engineers.** |
+| **This project** | **Deploys in 1 hour, grows with you, and is written for engineers.** | <!-- sslz:official:line why-row -->
 
 > **⚠️ Important:** This project is **not** a replacement or competitor to [Azure Landing Zones (ALZ)](https://aka.ms/alz) or the [Trey Research](https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch) small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A), 5–15 engineers, no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit [graduation guide](docs/graduation-guide.md) for when they're ready to evolve into the full ALZ architecture.
 
@@ -60,6 +72,7 @@ vnet-<co>-nonprod (10.1.0.0/16)
 
 There is no hub, Azure Firewall, or VNet peering. Each subscription is self-contained. [Read more →](docs/architecture.md)
 
+<!-- sslz:agent-only:start -->
 ## Plan with SSLZ Agent
 
 [Use SSLZ Agent](https://startupscalelanding.zone/use-sslz-agent/) explains how to run the repository profile in local
@@ -67,10 +80,13 @@ GitHub Copilot CLI. Clone the `main` branch to get the profile, planners, and do
 conversation and local planning without Azure CLI or Azure login. Live reads and later write-capable operations require
 separate review and approval. The Quick Start below remains the direct operator deployment path.
 
+<!-- sslz:agent-only:end -->
+
 ## Quick Start
 
-These Bash commands deploy the platform baseline under your Azure identity,
-without SSLZ Agent signed approvals. Use Bash, Azure Cloud Shell, or WSL with the
+These Bash commands deploy the platform baseline under your Azure identity.
+They do not use SSLZ Agent signed approvals. <!-- sslz:agent-only:line -->
+Use Bash, Azure Cloud Shell, or WSL with the
 required tools installed in that environment. Start each provider option from the
 repository root. The time estimates assume completed prerequisites; they are not
 a measured end-to-end production-readiness guarantee.
@@ -508,6 +524,8 @@ Pre-built configurations for common startup archetypes:
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). We welcome PRs, especially real-world configurations from startup CTOs and platform engineers who have used this.
 
+<!-- sslz:official:start license -->
 ## License
 
 [MIT](LICENSE)
+<!-- sslz:official:end license -->
