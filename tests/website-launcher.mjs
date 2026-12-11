@@ -98,7 +98,7 @@ assert.equal(homepage.split(">Use SSLZ Agent</a>").length - 1, 1);
 assert.match(homepage, /id="quick-start"/);
 assert.match(readme, /\[Use SSLZ Agent\]\(https:\/\/startupscalelanding.zone\/use-sslz-agent\/\)/);
 assert.match(readme, /Clone the `main` branch/);
-assert.match(read("_config.yml"), /^url: "https:\/\/startupscalelanding.zone"$/m);
+assert.match(read("_config.yml"), /^url: "https:\/\/startupscalelanding.zone"(?: #.*)?$/m);
 assert.match(read("_config.yml"), /^baseurl: ""$/m);
 assert.match(read("_data/navigation.yml"), /agent/);
 assert(!/50a3ce1423e432ccdd9fa470452f6cfce75e2a50|agent-aware/.test(page));
