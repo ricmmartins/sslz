@@ -41,6 +41,7 @@ const manifest = (validate = [{ name: "fixture check", run: "test -f README.md" 
   include: ["README.md", "docs/classic.md", "infra/", "_config.yml", "scripts/teardown.sh"],
   exclude: ["agent/", "infra/cool-*", "docs/agent-*.md", ".github/official-publish.json"],
   preserve: ["LICENSE*", "NOTICE", "SECURITY.md", ".github/workflows/", ".github/workflows-disabled/", ".github/migration-provenance.json"],
+  deferred: { agentAwarePaths: ["agent/", "docs/agent-*.md"] },
   rewrites: [
     { from: "https://github.com/ricmmartins/sslz", to: OFFICIAL },
     { from: "https://startupscalelanding.zone", to: OFFICIAL },
@@ -111,7 +112,11 @@ const officialFiles = (extra = {}) => ({
   NOTICE: "Migrated from https://github.com/ricmmartins/sslz\n",
   ".github/workflows/validate.yml": "name: Validate IaC\non: [pull_request]\n",
   ".github/workflows/validate-commit-attribution.yml": "name: Validate Commit Attribution\n",
-  ".github/migration-provenance.json": JSON.stringify({ schemaVersion: 1, migration: { sourceCommit: "old" } }, null, 2),
+  ".github/migration-provenance.json": JSON.stringify({
+    schemaVersion: 1,
+    migration: { sourceCommit: "old" },
+    deferred: { agentAwareBranch: "agent-aware", agentAwareCommit: "stale", reason: "Kept reason text." },
+  }, null, 2),
   ...extra,
 });
 
@@ -174,6 +179,13 @@ try {
     assert.equal(prov.migration.sourceCommit, "old", "migration record kept");
     assert.equal(prov.sync.sourceCommit, sourceHead);
     assert.equal(prov.sync.syncedAt, "2026-12-11");
+    assert.deepEqual(prov.deferred, {
+      agentAwareRepository: "https://github.com/ricmmartins/sslz",
+      agentAwareBranch: "main",
+      agentAwareCommit: sourceHead,
+      agentAwarePaths: ["agent/", "docs/agent-*.md"],
+      reason: "Kept reason text.",
+    }, "deferred points at source main and the agent paths, reason kept");
 
     assert.match(r.stdout, /validate\.yml: official \.github\/workflows\/validate\.yml vs this repository/);
     assert.match(r.stdout, /\+# personal step/, "workflow diff printed");
@@ -206,6 +218,16 @@ try {
     const r = run(target, source);
     assert.notEqual(r.status, 0);
     assert.match(out(r), /This repository .* has uncommitted changes/);
+  });
+
+  test("refuses to publish from a branch other than main", () => {
+    const source = repo("s10", sourceFiles());
+    const target = repo("t10", officialFiles(), OFFICIAL);
+    git(source, "switch", "-q", "-c", "feature");
+    const r = run(target, source);
+    assert.notEqual(r.status, 0);
+    assert.match(out(r), /on 'feature'\. Publish from main/);
+    assert.equal(git(target, "rev-parse", "--abbrev-ref", "HEAD"), "main", "target untouched");
   });
 
   test("refuses a clone of another repository", () => {

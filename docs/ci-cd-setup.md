@@ -30,7 +30,9 @@ The **Actions** tab lists nine workflows. Only two of them deploy infrastructure
 | **Deploy to GitHub Pages** and **pages-build-deployment** | `github-pages.yml` | Publish the documentation site | Push to `main` | Only if you publish the site from your fork. |
 | **Integration Test** | `integration-test.yml` | Project maintainers' end-to-end test of the nonprod stack | Weekly, and manual | No. It needs the `AZURE_SUBSCRIPTION_ID_INTEGRATION` secret. Disable it in your fork. |
 
+<!-- sslz:official:start pick-one -->
 Pick **one** of Terraform Classic or Bicep Classic per subscription. Both fire on every push to `main`, so disable the one you do not use (Actions > the workflow > "..." > Disable workflow).
+<!-- sslz:official:end pick-one -->
 
 ## What you get at the end
 
