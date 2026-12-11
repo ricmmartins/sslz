@@ -205,11 +205,20 @@ echo "State storage account: $STATE_SA"   # save this name for main.tf
 Prefer to create it by hand? This is what the script does:
 
 ```bash
-az group create --name rg-terraform-state --location eastus2
+az group create --name rg-terraform-state --location eastus2 \
+  --tags purpose=terraform-state managedBy=bootstrap
 az storage account create --name "$STATE_SA" --resource-group rg-terraform-state \
-  --location eastus2 --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false
+  --location eastus2 --sku Standard_LRS --kind StorageV2 --https-only true --min-tls-version TLS1_2
+az storage account blob-service-properties update --account-name "$STATE_SA" \
+  --resource-group rg-terraform-state --enable-versioning true \
+  --enable-delete-retention true --delete-retention-days 7
 az storage container create --name tfstate --account-name "$STATE_SA" --auth-mode login
+az lock create --name protect-terraform-state --resource-group rg-terraform-state \
+  --lock-type CanNotDelete --notes "Protects Terraform state storage from accidental deletion"
 ```
+
+New storage accounts already block public blob access by default. The lock stops the group from being deleted by
+mistake; `scripts/teardown.sh --tool terraform --remove-backend` removes it before deleting the group.
 
 `infra/terraform/main.tf` ships with the placeholder `storage_account_name = "yourStorageAccount"`. Replace it with `$STATE_SA` (and `resource_group_name` if you passed `-g`), then commit the change. Without this, `terraform init` in CI fails to find the backend.
 
