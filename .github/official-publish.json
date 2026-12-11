@@ -118,29 +118,102 @@
     ".gitleaks.toml"
   ],
   "rewrites": [
-    { "from": "https://github.com/ricmmartins/sslz", "to": "https://github.com/microsoft/MicrosoftforStartups-Startup-Scale-Landing-Zone" },
-    { "from": "https://startupscalelanding.zone", "to": "https://github.com/microsoft/MicrosoftforStartups-Startup-Scale-Landing-Zone" },
-    { "from": "\ncd sslz\n", "to": "\ncd MicrosoftforStartups-Startup-Scale-Landing-Zone\n" }
+    {
+      "from": "https://github.com/ricmmartins/sslz",
+      "to": "https://github.com/microsoft/MicrosoftforStartups-Startup-Scale-Landing-Zone"
+    },
+    {
+      "from": "https://startupscalelanding.zone",
+      "to": "https://github.com/microsoft/MicrosoftforStartups-Startup-Scale-Landing-Zone"
+    },
+    {
+      "from": "\ncd sslz\n",
+      "to": "\ncd MicrosoftforStartups-Startup-Scale-Landing-Zone\n"
+    }
   ],
   "forbidden": [
-    { "pattern": "SSLZ Agent", "flags": "i", "reason": "agent text" },
-    { "pattern": "use-sslz-agent", "flags": "i", "reason": "agent link" },
-    { "pattern": "sslz:agent-only", "flags": "", "reason": "agent-only marker" },
-    { "pattern": "ricmmartins/sslz", "flags": "i", "reason": "personal URL", "allowIn": [".github/migration-provenance.json"] },
-    { "pattern": "startupscalelanding\\.zone", "flags": "i", "reason": "personal URL" }
+    {
+      "pattern": "SSLZ Agent",
+      "flags": "i",
+      "reason": "agent text"
+    },
+    {
+      "pattern": "use-sslz-agent",
+      "flags": "i",
+      "reason": "agent link"
+    },
+    {
+      "pattern": "sslz:agent-only",
+      "flags": "",
+      "reason": "agent-only marker"
+    },
+    {
+      "pattern": "ricmmartins/sslz",
+      "flags": "i",
+      "reason": "personal URL",
+      "allowIn": [
+        ".github/migration-provenance.json"
+      ]
+    },
+    {
+      "pattern": "startupscalelanding\\.zone",
+      "flags": "i",
+      "reason": "personal URL"
+    }
   ],
-  "classicWorkflows": ["validate.yml", "bicep-classic.yml", "terraform-classic.yml"],
+  "classicWorkflows": [
+    "validate.yml",
+    "bicep-classic.yml",
+    "terraform-classic.yml"
+  ],
   "validate": [
-    { "name": "Bicep build (infra and examples)", "run": "set -e; for f in $(find infra/bicep examples -name '*.bicep'); do az bicep build --file \"$f\" --stdout > /dev/null; done" },
-    { "name": "Bicep lint (infra and examples)", "run": "set -e; for f in $(find infra/bicep examples -name '*.bicep'); do az bicep lint --file \"$f\"; done" },
-    { "name": "Terraform fmt", "run": "terraform fmt -check -recursive -diff" },
-    { "name": "TFLint init", "run": "tflint --init --config=.tflint.hcl" },
-    { "name": "TFLint landing zone", "run": "tflint --config=\"$PWD/.tflint.hcl\" --chdir=infra/terraform" },
-    { "name": "TFLint examples", "run": "set -e; for d in examples/*/terraform; do tflint --config=\"$PWD/.tflint.hcl\" --chdir=\"$d\" --minimum-failure-severity=error; done" },
-    { "name": "Terraform validate (landing zone)", "run": "terraform -chdir=infra/terraform init -backend=false -input=false >/dev/null && terraform -chdir=infra/terraform validate" },
-    { "name": "Terraform validate (examples)", "run": "set -e; for d in examples/*/terraform; do terraform -chdir=\"$d\" init -backend=false -input=false >/dev/null; terraform -chdir=\"$d\" validate; done" },
-    { "name": "Commit attribution test", "run": "node tests/no-copilot-coauthor.mjs" },
-    { "name": "Classic script tests", "run": "set -e; for t in quick-start-teardown bootstrap-backend-subscription quick-start-prerequisites quick-start-local-backend example-infrastructure-safety defender-workspace-bicep-template defender-storage-bicep-template; do node tests/$t.mjs; done" },
-    { "name": "Compiled template tests", "run": "set -e; az bicep build --file infra/bicep/main.bicep --stdout | node tests/primary-bicep-networking-template.mjs; az bicep build --file examples/saas-startup/main.bicep --stdout | node tests/saas-startup-bicep-template.mjs" }
+    {
+      "name": "Bicep build (infra and examples)",
+      "run": "set -e; for f in $(find infra/bicep examples -name '*.bicep'); do az bicep build --file \"$f\" --stdout > /dev/null; done"
+    },
+    {
+      "name": "Bicep lint (infra and examples)",
+      "run": "set -e; for f in $(find infra/bicep examples -name '*.bicep'); do az bicep lint --file \"$f\"; done"
+    },
+    {
+      "name": "Terraform fmt",
+      "run": "terraform fmt -check -recursive -diff"
+    },
+    {
+      "name": "TFLint init",
+      "run": "tflint --init --config=.tflint.hcl"
+    },
+    {
+      "name": "TFLint landing zone",
+      "run": "tflint --config=\"$PWD/.tflint.hcl\" --chdir=infra/terraform"
+    },
+    {
+      "name": "TFLint examples",
+      "run": "set -e; for d in examples/*/terraform; do tflint --config=\"$PWD/.tflint.hcl\" --chdir=\"$d\" --minimum-failure-severity=error; done"
+    },
+    {
+      "name": "Terraform validate and test (landing zone)",
+      "run": "terraform -chdir=infra/terraform init -backend=false -input=false >/dev/null && terraform -chdir=infra/terraform validate && terraform -chdir=infra/terraform test"
+    },
+    {
+      "name": "Terraform test (networking module)",
+      "run": "terraform -chdir=infra/terraform/modules/networking init -backend=false -input=false >/dev/null && terraform -chdir=infra/terraform/modules/networking validate && terraform -chdir=infra/terraform/modules/networking test"
+    },
+    {
+      "name": "Terraform validate and test (examples, tests required)",
+      "run": "set -e; for d in examples/*/terraform; do find \"$d/tests\" -name '*.tftest.hcl' -type f 2>/dev/null | grep -q . || { echo \"$d has no Terraform tests\"; exit 1; }; terraform -chdir=\"$d\" init -backend=false -input=false >/dev/null; terraform -chdir=\"$d\" validate; terraform -chdir=\"$d\" test; done"
+    },
+    {
+      "name": "Commit attribution test",
+      "run": "node tests/no-copilot-coauthor.mjs"
+    },
+    {
+      "name": "Classic script tests",
+      "run": "set -e; for t in quick-start-teardown bootstrap-backend-subscription quick-start-prerequisites quick-start-local-backend example-infrastructure-safety defender-workspace-bicep-template defender-storage-bicep-template; do node tests/$t.mjs; done"
+    },
+    {
+      "name": "Compiled template tests",
+      "run": "set -e; az bicep build --file infra/bicep/main.bicep --stdout | node tests/primary-bicep-networking-template.mjs; az bicep build --file examples/saas-startup/main.bicep --stdout | node tests/saas-startup-bicep-template.mjs"
+    }
   ]
 }

@@ -44,6 +44,8 @@ on:
       - 'tests/**'
       - 'scripts/teardown.sh'
       - 'scripts/bootstrap-backend.sh'
+      - 'scripts/publish-official.*'
+      - '.github/official-publish.json'
   push:
     branches: [main]
     paths:
@@ -86,6 +88,8 @@ on:
       - 'tests/**'
       - 'scripts/teardown.sh'
       - 'scripts/bootstrap-backend.sh'
+      - 'scripts/publish-official.*'
+      - '.github/official-publish.json'
 
 permissions:
   contents: read
@@ -111,6 +115,9 @@ jobs:
 
       - name: Test backend bootstrap subscription check against a mocked Azure CLI
         run: node tests/bootstrap-backend-subscription.mjs
+
+      - name: Test official repository publisher against temporary git fixtures
+        run: node tests/publish-official.mjs
 
       - name: Test blocking-check catalog coverage
         run: node tests/blocking-check-catalog.mjs
