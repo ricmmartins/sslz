@@ -1,5 +1,5 @@
 # Test fixture: the security contact as deployments made before the azapi change have it in state
-# (module.security.azurerm_security_center_contact.default). Used by tests/security_contact_upgrade.tftest.hcl.
+# (module.security.azurerm_security_center_contact.default). Used by tests/upgrade/security_contact_upgrade.tftest.hcl.
 terraform {
   required_providers {
     azurerm = {

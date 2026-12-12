@@ -254,6 +254,10 @@
       "run": "terraform -chdir=infra/terraform/modules/networking init -backend=false -input=false >/dev/null && terraform -chdir=infra/terraform/modules/networking validate && terraform -chdir=infra/terraform/modules/networking test"
     },
     {
+      "name": "Terraform test (security contact upgrade, finding 11)",
+      "run": "terraform -chdir=infra/terraform init -backend=false -input=false -test-directory=tests/upgrade >/dev/null && terraform -chdir=infra/terraform test -test-directory=tests/upgrade"
+    },
+    {
       "name": "Terraform validate and test (examples, tests required)",
       "run": "set -e; for d in examples/*/terraform; do find \"$d/tests\" -name '*.tftest.hcl' -type f 2>/dev/null | grep -q . || { echo \"$d has no Terraform tests\"; exit 1; }; terraform -chdir=\"$d\" init -backend=false -input=false >/dev/null; terraform -chdir=\"$d\" validate; terraform -chdir=\"$d\" test; done"
     },

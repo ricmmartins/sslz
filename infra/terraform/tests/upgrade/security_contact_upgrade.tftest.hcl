@@ -1,3 +1,8 @@
+# Run with: terraform init -backend=false -test-directory=tests/upgrade
+#           terraform test -test-directory=tests/upgrade
+# It lives outside tests/ so that terraform init and terraform test keep working on Terraform 1.8+:
+# run-block state_key, which this test needs to share state between the two runs, is newer.
+#
 # Upgrade path for finding 11: a deployment made with azurerm_security_center_contact must keep its
 # security contact when it moves to azapi_resource. The first run builds that old state; the second
 # plans the current configuration on the same state.
@@ -59,7 +64,7 @@ run "deployment_before_azapi" {
   state_key = "upgrade"
 
   module {
-    source = "./tests/fixtures/security_contact_v1"
+    source = "./tests/upgrade/fixtures/security_contact_v1"
   }
 
   assert {
