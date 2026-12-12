@@ -30,7 +30,9 @@ The **Actions** tab lists nine workflows. Only two of them deploy infrastructure
 | **Deploy to GitHub Pages** and **pages-build-deployment** | `github-pages.yml` | Publish the documentation site | Push to `main` | Only if you publish the site from your fork. |
 | **Integration Test** | `integration-test.yml` | Project maintainers' end-to-end test of the nonprod stack | Weekly, and manual | No. It needs the `AZURE_SUBSCRIPTION_ID_INTEGRATION` secret. Disable it in your fork. |
 
+<!-- sslz:official:start pick-one -->
 Pick **one** of Terraform Classic or Bicep Classic per subscription. Both fire on every push to `main`, so disable the one you do not use (Actions > the workflow > "..." > Disable workflow).
+<!-- sslz:official:end pick-one -->
 
 ## What you get at the end
 
@@ -220,7 +222,9 @@ az lock create --name protect-terraform-state --resource-group rg-terraform-stat
 ```
 
 New storage accounts already block public blob access by default. The lock stops the group from being deleted by
-mistake; `scripts/teardown.sh --tool terraform --remove-backend` removes it before deleting the group.
+mistake; `scripts/teardown.sh --tool terraform --remove-backend` removes it before deleting the group. If you passed
+`-g` to `bootstrap-backend.sh`, pass the same name to teardown with `--backend-resource-group <name>`; without it,
+teardown removes `rg-terraform-state`.
 
 `infra/terraform/main.tf` ships with the placeholder `storage_account_name = "yourStorageAccount"`. Replace it with `$STATE_SA` (and `resource_group_name` if you passed `-g`), then commit the change. Without this, `terraform init` in CI fails to find the backend.
 

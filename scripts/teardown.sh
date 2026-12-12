@@ -19,6 +19,8 @@ TOOL=""
 ENV=""
 AUTO_APPROVE=false
 REMOVE_BACKEND=false
+BACKEND_RG="rg-terraform-state"
+BACKEND_RG_SET=false
 INCLUDE_SUBSCRIPTION_SETTINGS=false
 INCLUDE_MANAGEMENT_GROUP=false
 RESET_DEFENDER_PLANS=false
@@ -26,7 +28,7 @@ SUBSCRIPTION_ARG=""
 
 usage() {
   cat <<EOF
-Usage: $0 --tool <terraform|bicep> --env <prod|nonprod> [--company <name>] [--yes] [--remove-backend]
+Usage: $0 --tool <terraform|bicep> --env <prod|nonprod> [--company <name>] [--yes] [--remove-backend [--backend-resource-group <name>]]
 
 Options:
   --tool             Deployment tool used (terraform or bicep)
@@ -34,6 +36,9 @@ Options:
   --company          Company name used in resource naming (required for Bicep teardown)
   --yes              Skip confirmation prompt
   --remove-backend   Also remove Terraform state backend (storage account + lock)
+  --backend-resource-group
+                     Resource group of the Terraform state backend to remove with --remove-backend
+                     (default: rg-terraform-state). Use the same name you gave bootstrap-backend.sh -g.
   --include-subscription-settings
                      Also delete leftovers from either tool: baseline resource groups, exact-named
                      policy assignments (and their role assignments), diagnostic setting, budget and
@@ -69,6 +74,9 @@ while [[ $# -gt 0 ]]; do
     --env) ENV="$2"; shift 2 ;;
     --yes) AUTO_APPROVE=true; shift ;;
     --remove-backend) REMOVE_BACKEND=true; shift ;;
+    --backend-resource-group)
+      if [[ $# -lt 2 || -z "$2" ]]; then echo "Error: --backend-resource-group needs a resource group name."; exit 1; fi
+      BACKEND_RG="$2"; BACKEND_RG_SET=true; shift 2 ;;
     --include-subscription-settings) INCLUDE_SUBSCRIPTION_SETTINGS=true; shift ;;
     --include-management-group) INCLUDE_MANAGEMENT_GROUP=true; shift ;;
     --reset-defender-plans) RESET_DEFENDER_PLANS=true; shift ;;
@@ -93,6 +101,16 @@ fi
 
 if [[ "$ENV" != "prod" && "$ENV" != "nonprod" ]]; then
   echo "Error: --env must be 'prod' or 'nonprod'."
+  exit 1
+fi
+
+if [[ "$BACKEND_RG_SET" == "true" && "$REMOVE_BACKEND" != "true" ]]; then
+  echo "Error: --backend-resource-group only applies with --remove-backend."
+  exit 1
+fi
+
+if ! [[ "$BACKEND_RG" =~ ^[-A-Za-z0-9._()]{1,90}$ && "$BACKEND_RG" != *. ]]; then
+  echo "Error: --backend-resource-group must be a valid resource group name (letters, digits, - _ . ( ), at most 90 characters, not ending in a period)."
   exit 1
 fi
 
@@ -191,6 +209,9 @@ reset_defender_workspace_setting() {
 echo "=== Landing Zone Teardown ==="
 echo "  Tool:        $TOOL"
 echo "  Environment: $ENV"
+if [[ "$REMOVE_BACKEND" == "true" && "$TOOL" == "terraform" ]]; then
+  echo "  Backend:     resource group $BACKEND_RG (deleted with --remove-backend)"
+fi
 echo ""
 
 # Safety check: ensure we're authenticated
@@ -352,7 +373,7 @@ if [[ "$TOOL" == "terraform" ]]; then
   if [[ "$REMOVE_BACKEND" == "true" ]]; then
     echo ""
     echo "=== Removing Terraform State Backend ==="
-    RG="rg-terraform-state"
+    RG="$BACKEND_RG"
     if az group show --name "$RG" &>/dev/null; then
       # Remove the lock first
       LOCK_ID=$(az lock list --resource-group "$RG" --query "[0].id" -o tsv 2>/dev/null || true)

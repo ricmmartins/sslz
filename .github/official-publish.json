@@ -117,6 +117,60 @@
     ".github/migration-provenance.json",
     ".gitleaks.toml"
   ],
+  "deferred": {
+    "description": "Written to deferred in .github/migration-provenance.json on every sync: the agent-aware content stays in the source repository's main branch at these paths.",
+    "agentAwarePaths": [
+      "agent/",
+      ".github/agents/",
+      ".github/skills/",
+      ".claude/",
+      "use-sslz-agent.md",
+      "docs/approved-deployment-integration.md",
+      "docs/container-image-cicd-planning.md",
+      "docs/control-plane-ownership-planning.md",
+      "docs/dual-cloud-connectivity-planning.md",
+      "docs/greenfield-workload-execution.md",
+      "docs/hot-cool-regional-topology.md",
+      "docs/iac-plan-generation.md",
+      "docs/implementation-status.md",
+      "docs/postgresql-*.md",
+      "docs/preflight-result-contract.md",
+      "docs/production-executor.md",
+      "docs/program-lineage-envelope.md",
+      "docs/provider-remediation.md",
+      "docs/readiness-evidence.md",
+      "docs/startup-*.md",
+      "docs/workload-profiles.md",
+      "scripts/start-sslz-agent.sh",
+      "scripts/startup-*",
+      "scripts/aks-ingress-contract.mjs",
+      "scripts/defender-workspace-placement.mjs",
+      "scripts/generate-agent-adapters.mjs",
+      "scripts/greenfield-workload-execution.mjs",
+      "scripts/production-executor-readiness.mjs",
+      "scripts/regional-attempt.mjs",
+      "scripts/subscription-topology.mjs",
+      "scripts/terraform-plan-provenance.mjs",
+      "scripts/validate-agent-contracts.mjs",
+      "scripts/validate-greenfield-journey.mjs",
+      "tests/startup-*",
+      "tests/sslz-agent.mjs",
+      "tests/website-launcher.mjs",
+      "tests/greenfield-*",
+      "tests/cool-*",
+      "infra/bicep/cool-*",
+      "infra/bicep/modules/cool-*",
+      "infra/terraform/cool-*/",
+      "infra/terraform/sslz.deployment.tfrc",
+      "examples/greenfield-acceptance/",
+      "_includes/agent-sidebar.html",
+      "_layouts/agent.html",
+      "_layouts/redirect.html",
+      ".github/workflows/deploy-bicep.yml",
+      ".github/workflows/deploy-terraform.yml",
+      ".github/workflows/validate-website.yml"
+    ]
+  },
   "rewrites": [
     {
       "from": "https://github.com/ricmmartins/sslz",
@@ -198,6 +252,10 @@
     {
       "name": "Terraform test (networking module)",
       "run": "terraform -chdir=infra/terraform/modules/networking init -backend=false -input=false >/dev/null && terraform -chdir=infra/terraform/modules/networking validate && terraform -chdir=infra/terraform/modules/networking test"
+    },
+    {
+      "name": "Terraform test (security contact upgrade, finding 11)",
+      "run": "terraform -chdir=infra/terraform init -backend=false -input=false -test-directory=tests/upgrade >/dev/null && terraform -chdir=infra/terraform test -test-directory=tests/upgrade"
     },
     {
       "name": "Terraform validate and test (examples, tests required)",

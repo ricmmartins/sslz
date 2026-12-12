@@ -55,11 +55,11 @@ if command -v terraform &>/dev/null; then
   if [[ -z "$TF_VERSION" ]]; then
     TF_VERSION=$(terraform version 2>/dev/null | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
   fi
-  # Check minimum version 1.5.0
-  if [[ -n "$TF_VERSION" ]] && printf '%s\n' "1.5.0" "$TF_VERSION" | sort -V | head -1 | grep -q "1.5.0"; then
-    pass "Terraform $TF_VERSION (>= 1.5.0)"
+  # Check minimum version 1.8.0 (the landing zone uses a moved block from azurerm to azapi)
+  if [[ -n "$TF_VERSION" ]] && printf '%s\n' "1.8.0" "$TF_VERSION" | sort -V | head -1 | grep -qx "1.8.0"; then
+    pass "Terraform $TF_VERSION (>= 1.8.0)"
   else
-    fail "Terraform ${TF_VERSION:-unknown} is below minimum 1.5.0"
+    fail "Terraform ${TF_VERSION:-unknown} is below minimum 1.8.0"
   fi
 elif [[ "$TOOL" == "terraform" ]]; then
   fail "Terraform not found — required for --tool terraform"

@@ -21,9 +21,18 @@ if (args[0] === "account" && args[1] === "show") {
   const query = args[args.indexOf("--query") + 1];
   if (query !== "[?name=='rg-acme-nonprod-monitoring' || name=='rg-acme-nonprod-networking'].name") process.exit(7);
   if (!process.env.SSLZ_TEST_NO_GROUPS) console.log("rg-acme-nonprod-monitoring\\nrg-acme-nonprod-networking");
+} else if (args[0] === "group" && args[1] === "show") {
+  const backends = (process.env.SSLZ_TEST_BACKEND_RGS || "").split(",").filter(Boolean);
+  if (!backends.includes(args[args.indexOf("--name") + 1])) process.exit(3);
+} else if (args[0] === "lock" && args[1] === "list") {
+  console.log("/subscriptions/isolated-mock-subscription/resourceGroups/" + args[args.indexOf("--resource-group") + 1] + "/providers/Microsoft.Authorization/locks/state-lock");
+} else if (args[0] === "lock" && args[1] === "delete") {
+  const id = args[args.indexOf("--ids") + 1];
+  if (!id.startsWith("/subscriptions/isolated-mock-subscription/resourceGroups/") || !id.endsWith("/providers/Microsoft.Authorization/locks/state-lock")) process.exit(12);
 } else if (args[0] === "group" && args[1] === "delete") {
   const name = args[args.indexOf("--name") + 1];
-  if (!["rg-acme-nonprod-monitoring", "rg-acme-nonprod-networking"].includes(name)) process.exit(8);
+  const backends = (process.env.SSLZ_TEST_BACKEND_RGS || "").split(",").filter(Boolean);
+  if (!["rg-acme-nonprod-monitoring", "rg-acme-nonprod-networking", ...backends].includes(name)) process.exit(8);
 } else if (args[0] === "security" && args[1] === "pricing" && args[2] === "show") {
   console.log("Free");
 } else if (args[0] === "rest" && args.includes("get")) {
@@ -47,7 +56,8 @@ require("node:fs").appendFileSync(process.env.SSLZ_TEST_LOG, JSON.stringify(["te
     const result = spawnSync("bash", [script, ...args], {
       encoding: "utf8", timeout: 30000, cwd: options.cwd,
       env: { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}`, SSLZ_TEST_LOG: log, SSLZ_TEST_WORKSPACE: workspace,
-        ...(options.noGroups ? { SSLZ_TEST_NO_GROUPS: "1" } : {}) },
+        ...(options.noGroups ? { SSLZ_TEST_NO_GROUPS: "1" } : {}),
+        SSLZ_TEST_BACKEND_RGS: options.backendGroups ?? "" },
     });
     assert.ifError(result.error);
     return { ...result, calls: readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) };
@@ -58,7 +68,7 @@ require("node:fs").appendFileSync(process.env.SSLZ_TEST_LOG, JSON.stringify(["te
     assert.equal(result.calls.length, 0, "Invalid deletion scope must fail before Azure calls.");
   }
   const result = run(["--tool", "bicep", "--env", "nonprod", "--company", "acme", "--yes"]);
-  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.deepEqual(result.calls.filter(a => a[1] === "delete").map(a => a[a.indexOf("--name") + 1]),
     ["rg-acme-nonprod-monitoring", "rg-acme-nonprod-networking"]);
   assert(!result.stdout.includes("az role assignment list --all"));
@@ -148,6 +158,34 @@ require("node:fs").appendFileSync(process.env.SSLZ_TEST_LOG, JSON.stringify(["te
     const match = run(tf, "", { cwd: tfRoot });
     assert.equal(match.status, 0, match.stdout + match.stderr);
     assert.deepEqual(match.calls.filter(a => a[0] === "terraform").map(a => a[1]), ["init", "destroy"]);
+    assert(!match.calls.some(a => a[0] === "group" || a[0] === "lock"), "Without --remove-backend the backend is not touched.");
+
+    // --remove-backend: default group, and the group named with --backend-resource-group (finding 13).
+    const backendDeletes = r => r.calls.filter(a => (a[0] === "group" && a[1] === "delete") || (a[0] === "lock" && a[1] === "delete"))
+      .map(a => a[0] === "lock" ? `lock ${a[a.indexOf("--ids") + 1].split("/")[4]}` : `group ${a[a.indexOf("--name") + 1]}`);
+    const both = { cwd: tfRoot, backendGroups: "rg-terraform-state,rg-sslztest-tfstate" };
+    const byDefault = run([...tf, "--remove-backend"], "", both);
+    assert.equal(byDefault.status, 0, byDefault.stdout + byDefault.stderr);
+    assert.deepEqual(backendDeletes(byDefault), ["lock rg-terraform-state", "group rg-terraform-state"]);
+    assert(byDefault.stdout.includes("Backend:     resource group rg-terraform-state"));
+    const custom = run([...tf, "--remove-backend", "--backend-resource-group", "rg-sslztest-tfstate"], "", both);
+    assert.equal(custom.status, 0, custom.stdout + custom.stderr);
+    assert.deepEqual(backendDeletes(custom), ["lock rg-sslztest-tfstate", "group rg-sslztest-tfstate"], "Only the named backend group is removed.");
+    assert(!custom.calls.some(a => a.includes("rg-terraform-state")), "The default backend group is never touched when another is named.");
+    const missing = run([...tf, "--remove-backend", "--backend-resource-group", "rg-sslztest-tfstate"], "", { cwd: tfRoot });
+    assert.equal(missing.status, 0, missing.stdout + missing.stderr);
+    assert.equal(backendDeletes(missing).length, 0);
+    assert(missing.stdout.includes("Backend resource group rg-sslztest-tfstate not found"));
+    for (const [args, message] of [
+      [[...tf, "--backend-resource-group", "rg-sslztest-tfstate"], "only applies with --remove-backend"],
+      [[...tf, "--remove-backend", "--backend-resource-group", "rg bad;name"], "must be a valid resource group name"],
+      [[...tf, "--remove-backend", "--backend-resource-group", ""], "needs a resource group name"],
+    ]) {
+      const bad = run(args, "", both);
+      assert.equal(bad.status, 1);
+      assert.equal(bad.calls.length, 0, `${message}: must stop before any Azure call`);
+      assert(bad.stdout.includes(message), bad.stdout);
+    }
   } finally {
     rmSync(tfRoot, { recursive: true, force: true });
   }
@@ -156,7 +194,7 @@ require("node:fs").appendFileSync(process.env.SSLZ_TEST_LOG, JSON.stringify(["te
   assert.equal(none.status, 0, none.stderr);
   assert.equal(restDeletes(none).length, 0);
   assert(none.stdout.includes("Defender workspace setting: none"));
-  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI; --reset-defender-plans deleted the Defender workspace setting only when it pointed to law-<company>-<env>; each group was deleted once and the NOTE listed only what the run left in place; a wrong --subscription, a tfvars subscription mismatch, or a subscription without the groups stopped the run before any write. No Azure writes.");
+  console.log("Actual Bash teardown rejected missing/invalid company before Azure calls and selected only two exact baseline groups through a mocked Azure CLI; --reset-defender-plans deleted the Defender workspace setting only when it pointed to law-<company>-<env>; each group was deleted once and the NOTE listed only what the run left in place; a wrong --subscription, a tfvars subscription mismatch, or a subscription without the groups stopped the run before any write; --remove-backend removed only the group named by --backend-resource-group (default rg-terraform-state). No Azure writes.");
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

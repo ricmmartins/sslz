@@ -192,7 +192,7 @@ workspace. It is omitted when Defender for Servers is disabled.
 | **Email** | Configured via `securityContactEmail` parameter |
 | **Notifications** | Enabled |
 | **Notify roles** | Owner |
-| **Minimum severity** | Medium (Bicep). High with Terraform: `azurerm_security_center_contact` cannot set it, so Azure applies its default. |
+| **Minimum severity** | Medium (Bicep and Terraform; Terraform manages the contact with `azapi_resource` because `azurerm_security_center_contact` cannot set it) |
 | **Alert source** | Alert |
 
 ---

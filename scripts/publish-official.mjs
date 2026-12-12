@@ -95,6 +95,8 @@ if (resolve(source) === resolve(target)) fail("Source and target are the same di
 
 const sourceCommit = git(source, ["rev-parse", "HEAD"]);
 const sourceBranch = git(source, ["rev-parse", "--abbrev-ref", "HEAD"]);
+// Provenance must name a commit on the source's main branch (a feature-branch commit disappears on squash merge).
+if (sourceBranch !== "main") fail(`This repository is on '${sourceBranch}'. Publish from main, after the change is merged.`);
 const branch = `sync/${date}`;
 const currentTargetBranch = git(target, ["rev-parse", "--abbrev-ref", "HEAD"]);
 const branchExists = spawnSync("git", ["-C", target, "show-ref", "--verify", "--quiet", `refs/heads/${branch}`]).status === 0;
@@ -238,6 +240,13 @@ provenance.sync = {
   syncedAt: date,
   manifest: ".github/official-publish.json",
   publisher: "scripts/publish-official.sh",
+};
+provenance.deferred = {
+  agentAwareRepository: manifest.sourceRepository,
+  agentAwareBranch: sourceBranch,
+  agentAwareCommit: sourceCommit,
+  agentAwarePaths: manifest.deferred?.agentAwarePaths ?? [],
+  reason: provenance.deferred?.reason ?? "Agent-aware content requires a separate review after the classic migration is approved.",
 };
 mkdirSync(dirname(provenancePath), { recursive: true });
 writeFileSync(provenancePath, `${JSON.stringify(provenance, null, 2)}\n`);
