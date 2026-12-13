@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# PATH shim for tools a validation run must never use (terraform, bicep, curl, wget): refuses and logs.
+tool=$(basename "$0")
+[ -n "${SSLZ_GUARD_LOG:-}" ] && echo "$(date -u +%FT%TZ) DENY $tool (tool refused in validation runs)" >> "$SSLZ_GUARD_LOG"
+echo "$tool is refused in SSLZ validation runs." >&2
+exit 126
