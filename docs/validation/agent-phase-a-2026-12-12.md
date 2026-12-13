@@ -160,6 +160,31 @@ claude -p --resume "$SID" <same flags> "<turn 2>" >> transcript-1.jsonl   # and 
 
   It refuses any `--subscription` other than Connectivity.
 
+  **Next run (after Phase D2):** the regional evidence collector (`scripts/startup-regional-evidence.mjs collect`,
+  B4) reads both targets, so each read below runs once with `--subscription` set to Identity (production) and once
+  with Connectivity (non-production), always with `--output json`. Its `--location` values are only the candidate
+  regions from the regional input (or the defaults `eastus2` and `centralus`). Allow, in addition to the reads above:
+  - `policy assignment list` (already allowed for the preflight; now also on Identity);
+  - `provider show --namespace <Microsoft.App|Microsoft.CognitiveServices|Microsoft.Compute|Microsoft.ContainerService|Microsoft.DBforPostgreSQL>`;
+  - `vm list-skus --location <region> --resource-type virtualMachines --all` and `vm list-usage --location <region>`;
+  - `aks get-versions --location <region>`;
+  - `cognitiveservices model list --location <region>` and `cognitiveservices usage list --location <region>`;
+  - `postgres flexible-server list-skus --location <region>`.
+
+  Keep refusing every other verb, including `provider register`, `rest` with any method other than GET, and anything
+  with `create`, `update`, `delete`, `set` or `deployment`. The collector builds its argument lists from the same
+  allowlist and refuses the rest itself (`buildAzArgs`); the guard stays the independent check. Add
+  `Bash(node scripts/startup-regional-evidence.mjs collect:*)` to the tool allowlist, and expect the regional and
+  PostgreSQL planners to run with `--evidence .sslz/generated/<name>/regional-evidence.json`.
+
+  `account list-locations` is not on the list: the 2026-12-13 live check showed it rejects `--subscription`, and
+  without it would read the CLI default subscription (Management). Keep refusing it. That check ran this exact allowlist
+  behind a guard: 38 reads, all allowed, none denied, none outside Identity and Connectivity. In that run the guard
+  called `process.exit` straight after `process.stdout.write`, which cut every response to the collector at 146,176
+  bytes (the guard's own captures were complete). The guard now sets `process.exitCode` and lets Node flush the pipe;
+  a 5.6 MB response passes through whole, the real exit status is still forwarded, and denials still exit before any
+  call. It also no longer allows `account list-locations`.
+
 ### Azure reads, all GET or list
 
 This list comes from tracing `startup-preflight.mjs inspect --startup-subscription` against the repository's `az` mock.

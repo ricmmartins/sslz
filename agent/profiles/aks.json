@@ -24,6 +24,10 @@
     "gpuSkuEvidence": false,
     "foundryDeploymentEvidence": false
   },
+  "sizing": {
+    "baselineNodeCount": 3,
+    "rationale": "Baseline for quota sizing when the founder states no node count: three nodes, one per availability zone, shared by the system and user node pools. The founder overrides it with workload.aksNodeCount."
+  },
   "costAssumptions": [
     "Production uses the AKS Standard tier and uptime SLA.",
     "The baseline includes one system node pool and one user node pool.",

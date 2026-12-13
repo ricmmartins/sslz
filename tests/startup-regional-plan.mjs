@@ -279,6 +279,126 @@ assert(
   "A stale failing check must retain its specific remediation action",
 );
 
+// B7: empty or partial evidence is reported per item as blocked: missing evidence, never a planner failure.
+const emptyEvidenceInput = structuredClone(baseInput);
+emptyEvidenceInput.evidence.regions = [];
+const emptyEvidencePlan = planRegions(emptyEvidenceInput);
+validateDocument(planSchema, emptyEvidencePlan);
+assert.equal(emptyEvidencePlan.status, "blocked");
+assert.equal(emptyEvidencePlan.selectedPrimary, null);
+for (const candidate of emptyEvidencePlan.rankedCandidates) {
+  assert.equal(candidate.disposition, "unresolved");
+  assert.equal(candidate.estimatedMonthlyCost, null);
+  assert(candidate.missingEvidence.includes("quota"));
+  assert(candidate.checks.every(({ summary }) => summary.startsWith("Blocked: missing evidence")));
+}
+assert(emptyEvidencePlan.requiredActions.some(({ id }) => id === "evidence.collect.eastus2"));
+
+const partialEvidenceInput = structuredClone(baseInput);
+partialEvidenceInput.evidence.regions = [
+  {
+    region: "eastus2",
+    observedAt: baseInput.evidence.regions[0].observedAt,
+    availableServices: baseInput.evidence.regions[0].availableServices,
+    availabilityZonesSupported: true,
+    quota: { required: null, available: 24, unit: "vCPUs" },
+  },
+];
+validateDocument(inputSchema, partialEvidenceInput);
+const partialEvidencePlan = planRegions(partialEvidenceInput);
+validateDocument(planSchema, partialEvidencePlan);
+const partialPrimary = partialEvidencePlan.rankedCandidates.find(({ region }) => region === "eastus2");
+assert.equal(partialPrimary.disposition, "unresolved");
+assert.equal(checkById(partialPrimary, "region.services.available").classification, "pass");
+assert.equal(checkById(partialPrimary, "region.availability-zones.supported").classification, "pass");
+for (const [id, classification, text] of [
+  ["region.policy.allowed-locations", "unresolved", "Blocked: missing evidence: allowed-location policy."],
+  ["region.data-residency.compatible", "unresolved", "Blocked: missing evidence: data-residency boundary."],
+  // Review before deploy, never a blocker: quota with no required count, and unknown or absent capacity.
+  ["quota.workload.headroom", "review", "Needs review before deploy: 24 vCPUs available; no required vCPUs count is known to compare."],
+  ["capacity.workload.available", "review", "Needs review before deploy: point-in-time capacity is unknown. Quota and SKU listings do not guarantee capacity at deploy time."],
+]) {
+  assert.equal(checkById(partialPrimary, id).classification, classification, id);
+  assert.equal(checkById(partialPrimary, id).summary, text, id);
+}
+assert.deepEqual(partialPrimary.missingEvidence, [
+  "allowedByPolicy",
+  "eligibleComputeSkus",
+  "eligibleGpuSkus",
+  "capacity",
+  "residencyBoundaries",
+  "proposedVnetCidr",
+  "foundryDeployments",
+  "latencyRank",
+  "estimatedMonthlyCost",
+]);
+assert.equal(partialPrimary.proposedVnetCidr, "unresolved");
+const unknownCapacity = planRegions(
+  merge(baseInput, {}),
+);
+assert.equal(unknownCapacity.status, planRegions(baseInput).status, "Full evidence still plans as before.");
+const capacityUnknownInput = structuredClone(baseInput);
+capacityUnknownInput.evidence.regions[0].capacity.status = "unknown";
+assert.match(
+  checkById(
+    planRegions(capacityUnknownInput).rankedCandidates.find(({ region }) => region === "eastus2"),
+    "capacity.workload.available",
+  ).summary,
+  /Quota and SKU listings do not guarantee capacity at deploy time\./,
+);
+
+// B6: several Foundry models (chat plus embeddings), each checked separately.
+const twoModelInput = structuredClone(baseInput);
+twoModelInput.startupInput.workload.usesFoundryModels = true;
+twoModelInput.startupInput.workload.managedModelFit = "yes";
+twoModelInput.workloadPlan = planWorkload(twoModelInput.startupInput);
+twoModelInput.regionalRequirements.foundry = [
+  { model: "gpt-4.1", deploymentType: "GlobalStandard" },
+  { model: "text-embedding-3-small", deploymentType: "GlobalStandard" },
+];
+for (const region of twoModelInput.evidence.regions) {
+  region.foundryDeployments = [
+    { model: "gpt-4.1", deploymentType: "GlobalStandard", available: true },
+    ...(region.region === "eastus2"
+      ? [{ model: "text-embedding-3-small", deploymentType: "GlobalStandard", available: true }]
+      : []),
+  ];
+}
+validateDocument(inputSchema, twoModelInput);
+const twoModelPlan = planRegions(twoModelInput);
+validateDocument(planSchema, twoModelPlan);
+const twoModelEast = twoModelPlan.rankedCandidates.find(({ region }) => region === "eastus2");
+const twoModelCentral = twoModelPlan.rankedCandidates.find(({ region }) => region === "centralus");
+assert.equal(checkById(twoModelEast, "region.foundry-model.available").classification, "pass");
+assert.deepEqual(
+  twoModelEast.foundryModelChecks.map(({ model, classification }) => [model, classification]),
+  [["gpt-4.1", "pass"], ["text-embedding-3-small", "pass"]],
+);
+assert.equal(checkById(twoModelCentral, "region.foundry-model.available").classification, "fail");
+assert.deepEqual(
+  twoModelCentral.foundryModelChecks.map(({ model, classification }) => [model, classification]),
+  [["gpt-4.1", "pass"], ["text-embedding-3-small", "fail"]],
+);
+assert.match(
+  checkById(twoModelCentral, "region.foundry-model.available").summary,
+  /gpt-4\.1 with GlobalStandard is available\. text-embedding-3-small with GlobalStandard has no availability evidence in this region\./,
+);
+assert.equal(twoModelCentral.disposition, "rejected");
+const singleObjectInput = structuredClone(twoModelInput);
+singleObjectInput.regionalRequirements.foundry = { model: "gpt-4.1", deploymentType: "GlobalStandard" };
+assert.equal(
+  checkById(
+    planRegions(singleObjectInput).rankedCandidates.find(({ region }) => region === "centralus"),
+    "region.foundry-model.available",
+  ).classification,
+  "pass",
+  "A single model object is still accepted.",
+);
+assert.throws(
+  () => validateDocument(inputSchema, { ...twoModelInput, regionalRequirements: { ...twoModelInput.regionalRequirements, foundry: [] } }),
+  /oneOf/,
+);
+
 const source = readFileSync(script, "utf8");
 assert.doesNotMatch(source, /node:(?:child_process|http|https)/);
 assert.doesNotMatch(

@@ -77,24 +77,25 @@
         "gpuSku": {
           "type": ["string", "null"]
         },
+        "requiredVcpus": {
+          "description": "Optional. The vCPUs the workload needs in the selected VM family. The evidence collector copies it into quota.required; without it the quota check is blocked: missing evidence.",
+          "type": "integer",
+          "minimum": 1
+        },
         "foundry": {
+          "description": "The Foundry models the workload needs. An array lists several models (for example chat and embeddings), each checked separately; a single object is still accepted.",
           "oneOf": [
             {
               "type": "null"
             },
             {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["model", "deploymentType"],
-              "properties": {
-                "model": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "deploymentType": {
-                  "type": "string",
-                  "minLength": 1
-                }
+              "$ref": "#/$defs/foundryModel"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/foundryModel"
               }
             }
           ]
@@ -133,8 +134,8 @@
       "required": ["regions"],
       "properties": {
         "regions": {
+          "description": "Point-in-time evidence per candidate region. May be empty or partial: each missing item is reported as blocked: missing evidence.",
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/regionEvidence"
           }
@@ -143,6 +144,21 @@
     }
   },
   "$defs": {
+    "foundryModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "deploymentType"],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deploymentType": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "regionName": {
       "type": "string",
       "pattern": "^[a-z0-9-]+$"
@@ -150,23 +166,7 @@
     "regionEvidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "region",
-        "observedAt",
-        "allowedByPolicy",
-        "availableServices",
-        "availabilityZonesSupported",
-        "eligibleComputeSkus",
-        "eligibleGpuSkus",
-        "quota",
-        "capacity",
-        "residencyBoundaries",
-        "proposedVnetCidr",
-        "foundryDeployments",
-        "alternates",
-        "latencyRank",
-        "estimatedMonthlyCost"
-      ],
+      "required": ["region", "observedAt"],
       "properties": {
         "region": {
           "$ref": "#/$defs/regionName"
@@ -219,6 +219,11 @@
               "minimum": 0
             },
             "unit": {
+              "type": "string",
+              "minLength": 1
+            },
+            "assumption": {
+              "description": "An assumption behind the required count, repeated in the quota check summary (for example the default AKS node count).",
               "type": "string",
               "minLength": 1
             }

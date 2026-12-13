@@ -80,7 +80,7 @@
               "required": ["code", "classification", "summary"],
               "properties": {
                 "code": { "$ref": "#/$defs/reference" },
-                "classification": { "enum": ["fail", "unresolved"] },
+                "classification": { "enum": ["fail", "unresolved", "review"] },
                 "summary": { "type": "string", "minLength": 1 }
               }
             }
@@ -152,6 +152,21 @@
     "deploymentBoundary": { "const": "planning-only" },
     "azureOperations": { "const": "none" },
     "capacityReservationClaimed": { "const": false },
+    "reviewItems": {
+      "description": "Present only when the selected region has items to review before deploy (extensions, recovery minimums, quota, capacity, cost, exact minor version). They do not block selection; deploy readiness still requires every check to pass.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["region", "code", "summary"],
+        "properties": {
+          "region": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "code": { "type": "string", "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$" },
+          "summary": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "decisionDigest": { "$ref": "#/$defs/digest" }
   },
   "$defs": {
@@ -188,7 +203,7 @@
             "workload.postgresql.provider-parity"
           ]
         },
-        "classification": { "enum": ["pass", "fail", "unresolved"] },
+        "classification": { "enum": ["pass", "fail", "unresolved", "review"] },
         "freshness": { "enum": ["current", "stale", "not-applicable"] },
         "evidenceTimestamp": {
           "oneOf": [

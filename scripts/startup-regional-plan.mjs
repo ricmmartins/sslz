@@ -170,9 +170,32 @@ function buildRequirements(input) {
   };
 }
 
+// B7: evidence may be empty or partial. Every absent item is reported as "Blocked: missing evidence" on its own
+// check instead of failing the whole plan, so the founder sees exactly what to collect or supply next.
+const EVIDENCE_FIELDS = [
+  "allowedByPolicy",
+  "availableServices",
+  "availabilityZonesSupported",
+  "eligibleComputeSkus",
+  "eligibleGpuSkus",
+  "quota",
+  "capacity",
+  "residencyBoundaries",
+  "proposedVnetCidr",
+  "foundryDeployments",
+  "latencyRank",
+  "estimatedMonthlyCost",
+];
+
 function missingEvidenceCandidate(input, region, role, preferenceRank) {
   const checks = CHECK_ORDER.map((id) =>
-    check(input, id, "unresolved", null, `No supplied evidence exists for ${region}.`),
+    check(
+      input,
+      id,
+      "unresolved",
+      null,
+      `Blocked: missing evidence: nothing was collected or supplied for ${region}.`,
+    ),
   );
   return finalizeCandidate(
     {
@@ -182,11 +205,27 @@ function missingEvidenceCandidate(input, region, role, preferenceRank) {
       checks,
       alternateOptions: [],
       proposedVnetCidr: "unresolved",
-      estimatedMonthlyCost: 0,
+      estimatedMonthlyCost: null,
+      missingEvidence: [...EVIDENCE_FIELDS],
     },
     preferenceRank,
     0,
   );
+}
+
+const REVIEW_FIELDS = {
+  latencyRank: {
+    id: "review.latency-rank",
+    summary: "Needs review before deploy: no latency rank was supplied; candidates are ordered by preference only.",
+  },
+  estimatedMonthlyCost: {
+    id: "review.monthly-cost",
+    summary: "Needs review before deploy: no monthly cost estimate was supplied for this region.",
+  },
+};
+
+function missingCheck(input, id, evidence, label) {
+  return check(input, id, "unresolved", evidence.observedAt, `Blocked: missing evidence: ${label}.`);
 }
 
 function skuCheck(input, evidence, requirements) {
@@ -206,6 +245,8 @@ function skuCheck(input, evidence, requirements) {
     const computeSku = input.regionalRequirements.computeSku;
     if (!computeSku) {
       missingSelections.push("compute SKU");
+    } else if (!evidence.eligibleComputeSkus) {
+      return missingCheck(input, CHECK_IDS.skus, evidence, `eligibility of ${computeSku}`);
     } else if (!evidence.eligibleComputeSkus.includes(computeSku)) {
       ineligibleSelections.push(computeSku);
     }
@@ -214,6 +255,8 @@ function skuCheck(input, evidence, requirements) {
     const gpuSku = input.regionalRequirements.gpuSku;
     if (!gpuSku) {
       missingSelections.push("GPU SKU");
+    } else if (!evidence.eligibleGpuSkus) {
+      return missingCheck(input, CHECK_IDS.skus, evidence, `eligibility of ${gpuSku}`);
     } else if (!evidence.eligibleGpuSkus.includes(gpuSku)) {
       ineligibleSelections.push(gpuSku);
     }
@@ -247,15 +290,26 @@ function skuCheck(input, evidence, requirements) {
 }
 
 function quotaCheck(input, evidence) {
+  if (!evidence.quota) {
+    return missingCheck(input, CHECK_IDS.quota, evidence, "quota headroom");
+  }
   const { required, available, unit } = evidence.quota;
-  if (required === null || available === null) {
+  // An assumption behind the required count (the default AKS node count) is repeated where the founder reads it.
+  const assumed = (summary) => (evidence.quota.assumption ? `${summary} ${evidence.quota.assumption}.` : summary);
+  // Quota blocks only when the required number is known; without it the headroom is a review item.
+  if (required === null) {
     return check(
       input,
       CHECK_IDS.quota,
-      "unresolved",
+      "review",
       evidence.observedAt,
-      `Quota evidence in ${unit} is incomplete.`,
+      available === null
+        ? `Needs review before deploy: no required ${unit} count is known and available ${unit} were not observed.`
+        : `Needs review before deploy: ${available} ${unit} available; no required ${unit} count is known to compare.`,
     );
+  }
+  if (available === null) {
+    return missingCheck(input, CHECK_IDS.quota, evidence, `available ${unit}`);
   }
   if (available < required) {
     return check(
@@ -263,7 +317,7 @@ function quotaCheck(input, evidence) {
       CHECK_IDS.quota,
       "fail",
       evidence.observedAt,
-      `Quota headroom is insufficient: ${available} ${unit} available, ${required} required.`,
+      assumed(`Quota headroom is insufficient: ${available} ${unit} available, ${required} required.`),
     );
   }
   return check(
@@ -271,22 +325,30 @@ function quotaCheck(input, evidence) {
     CHECK_IDS.quota,
     "pass",
     evidence.observedAt,
-    `Quota headroom is sufficient: ${available} ${unit} available, ${required} required.`,
+    assumed(`Quota headroom is sufficient: ${available} ${unit} available, ${required} required.`),
   );
 }
 
+// Capacity cannot be observed by any read-only call, so unknown or absent capacity is a review item before deploy,
+// not a planning blocker. Reported unavailability still fails.
+const CAPACITY_REVIEW =
+  "Needs review before deploy: point-in-time capacity is unknown. Quota and SKU listings do not guarantee capacity at deploy time.";
+
 function capacityCheck(input, evidence) {
+  if (!evidence.capacity) {
+    return check(input, CHECK_IDS.capacity, "review", evidence.observedAt, CAPACITY_REVIEW);
+  }
   const classifications = {
     available: "pass",
     unavailable: "fail",
-    unknown: "unresolved",
+    unknown: "review",
   };
   const summaries = {
     available:
       "Point-in-time capacity evidence reports availability; this is not a reservation.",
     unavailable:
       "Point-in-time capacity evidence reports that the selected capacity is unavailable.",
-    unknown: "Point-in-time capacity availability is unresolved.",
+    unknown: CAPACITY_REVIEW,
   };
   return check(
     input,
@@ -297,54 +359,91 @@ function capacityCheck(input, evidence) {
   );
 }
 
-function foundryCheck(input, evidence, requirements) {
-  if (!requirements.requireFoundry) {
-    return check(
-      input,
-      CHECK_IDS.foundry,
-      "not-required",
-      null,
-      "The selected workload profile does not require Foundry deployment evidence.",
-    );
-  }
-
+// B6: regionalRequirements.foundry may list several models (for example a chat model and an embeddings model).
+// Each one is checked separately; the region passes only when every selected model passes.
+function selectedFoundryModels(input) {
   const selection = input.regionalRequirements.foundry;
-  if (!selection) {
-    return check(
-      input,
-      CHECK_IDS.foundry,
-      "unresolved",
-      evidence.observedAt,
-      "The required Foundry model and deployment type were not selected.",
-    );
-  }
+  if (!selection) return [];
+  return Array.isArray(selection) ? selection : [selection];
+}
 
+function foundryModelCheck(evidence, selection) {
+  const label = `${selection.model} with ${selection.deploymentType}`;
   const deployment = evidence.foundryDeployments.find(
     (item) =>
       item.model === selection.model &&
       item.deploymentType === selection.deploymentType,
   );
   if (!deployment) {
-    return check(
-      input,
-      CHECK_IDS.foundry,
-      "fail",
-      evidence.observedAt,
-      `${selection.model} with ${selection.deploymentType} has no availability evidence in this region.`,
-    );
+    return { ...selection, classification: "fail", summary: `${label} has no availability evidence in this region.` };
+  }
+  const classification = classificationFromBoolean(deployment.available);
+  return {
+    ...selection,
+    classification,
+    summary:
+      classification === "pass"
+        ? `${label} is available.`
+        : classification === "fail"
+          ? `${label} is unavailable.`
+          : `${label} availability is unresolved.`,
+  };
+}
+
+function foundryCheck(input, evidence, requirements) {
+  if (!requirements.requireFoundry) {
+    return {
+      check: check(
+        input,
+        CHECK_IDS.foundry,
+        "not-required",
+        null,
+        "The selected workload profile does not require Foundry deployment evidence.",
+      ),
+      models: [],
+    };
   }
 
-  return check(
-    input,
-    CHECK_IDS.foundry,
-    classificationFromBoolean(deployment.available),
-    evidence.observedAt,
-    deployment.available === true
-      ? `${selection.model} with ${selection.deploymentType} is available.`
-      : deployment.available === false
-        ? `${selection.model} with ${selection.deploymentType} is unavailable.`
-        : `${selection.model} with ${selection.deploymentType} availability is unresolved.`,
-  );
+  const selections = selectedFoundryModels(input);
+  if (selections.length === 0) {
+    return {
+      check: check(
+        input,
+        CHECK_IDS.foundry,
+        "unresolved",
+        evidence.observedAt,
+        "The required Foundry model and deployment type were not selected.",
+      ),
+      models: [],
+    };
+  }
+  if (!evidence.foundryDeployments) {
+    return {
+      check: missingCheck(input, CHECK_IDS.foundry, evidence, "Foundry model availability"),
+      models: selections.map((selection) => ({
+        ...selection,
+        classification: "unresolved",
+        summary: `Blocked: missing evidence: availability of ${selection.model} with ${selection.deploymentType}.`,
+      })),
+    };
+  }
+
+  const models = selections.map((selection) => foundryModelCheck(evidence, selection));
+  const classification = models.some((item) => item.classification === "fail")
+    ? "fail"
+    : models.some((item) => item.classification === "unresolved")
+      ? "unresolved"
+      : "pass";
+  return {
+    check: check(
+      input,
+      CHECK_IDS.foundry,
+      classification,
+      evidence.observedAt,
+      models.map((item) => item.summary).join(" "),
+    ),
+    models,
+  };
 }
 
 function addressSpaceCheck(input, evidence, role, primaryEvidence) {
@@ -360,7 +459,7 @@ function addressSpaceCheck(input, evidence, role, primaryEvidence) {
       "Cross-region address-space validation is not required for this candidate role and mode.",
     );
   }
-  if (!primaryEvidence) {
+  if (!primaryEvidence?.proposedVnetCidr) {
     return check(
       input,
       CHECK_IDS.addressSpace,
@@ -368,6 +467,9 @@ function addressSpaceCheck(input, evidence, role, primaryEvidence) {
       evidence.observedAt,
       "A primary VNet proposal is required before secondary overlap can be evaluated.",
     );
+  }
+  if (!evidence.proposedVnetCidr) {
+    return missingCheck(input, CHECK_IDS.addressSpace, evidence, "proposed VNet CIDR");
   }
 
   const overlap = cidrsOverlap(
@@ -407,9 +509,11 @@ function evaluateCandidate(
     return missingEvidenceCandidate(input, region, role, preferenceRank);
   }
 
-  const missingServices = requirements.services.filter(
-    (service) => !evidence.availableServices.includes(service),
-  );
+  const missingEvidence = EVIDENCE_FIELDS.filter((field) => evidence[field] === undefined);
+  const foundry = foundryCheck(input, evidence, requirements);
+  const missingServices = evidence.availableServices
+    ? requirements.services.filter((service) => !evidence.availableServices.includes(service))
+    : null;
   const policyClassification = classificationFromBoolean(
     evidence.allowedByPolicy,
   );
@@ -427,17 +531,21 @@ function evaluateCandidate(
         ? "Allowed-location policy permits this region."
         : policyClassification === "fail"
           ? "Allowed-location policy rejects this region."
-          : "Allowed-location policy evidence is unresolved.",
+          : evidence.allowedByPolicy === undefined
+            ? "Blocked: missing evidence: allowed-location policy."
+            : "Allowed-location policy evidence is unresolved.",
     ),
-    check(
-      input,
-      CHECK_IDS.services,
-      missingServices.length === 0 ? "pass" : "fail",
-      evidence.observedAt,
-      missingServices.length === 0
-        ? "All selected-profile services are available."
-        : `Required services are unavailable: ${missingServices.join(", ")}.`,
-    ),
+    missingServices === null
+      ? missingCheck(input, CHECK_IDS.services, evidence, "service availability")
+      : check(
+          input,
+          CHECK_IDS.services,
+          missingServices.length === 0 ? "pass" : "fail",
+          evidence.observedAt,
+          missingServices.length === 0
+            ? "All selected-profile services are available."
+            : `Required services are unavailable: ${missingServices.join(", ")}.`,
+        ),
     check(
       input,
       CHECK_IDS.zones,
@@ -449,24 +557,28 @@ function evaluateCandidate(
           ? "Availability-zone support is present."
           : zoneClassification === "fail"
             ? "Availability-zone support is absent."
-            : "Availability-zone support is unresolved.",
+            : evidence.availabilityZonesSupported === undefined
+              ? "Blocked: missing evidence: availability-zone support."
+              : "Availability-zone support is unresolved.",
     ),
     skuCheck(input, evidence, requirements),
     quotaCheck(input, evidence),
     capacityCheck(input, evidence),
-    foundryCheck(input, evidence, requirements),
-    check(
-      input,
-      CHECK_IDS.residency,
-      evidence.residencyBoundaries.includes(residencyBoundary) ? "pass" : "fail",
-      evidence.observedAt,
-      evidence.residencyBoundaries.includes(residencyBoundary)
-        ? `The region is compatible with the ${residencyBoundary} data-residency boundary.`
-        : `The region is not compatible with the ${residencyBoundary} data-residency boundary.`,
-    ),
+    foundry.check,
+    !evidence.residencyBoundaries
+      ? missingCheck(input, CHECK_IDS.residency, evidence, "data-residency boundary")
+      : check(
+          input,
+          CHECK_IDS.residency,
+          evidence.residencyBoundaries.includes(residencyBoundary) ? "pass" : "fail",
+          evidence.observedAt,
+          evidence.residencyBoundaries.includes(residencyBoundary)
+            ? `The region is compatible with the ${residencyBoundary} data-residency boundary.`
+            : `The region is not compatible with the ${residencyBoundary} data-residency boundary.`,
+        ),
     addressSpaceCheck(input, evidence, role, primaryEvidence),
   ];
-  const alternateOptions = evidence.alternates
+  const alternateOptions = (evidence.alternates ?? [])
     .filter((alternate) => alternate.available)
     .map(({ type, value }) => ({ type, value }))
     .sort((left, right) =>
@@ -480,11 +592,13 @@ function evaluateCandidate(
       role,
       checks,
       alternateOptions,
-      proposedVnetCidr: evidence.proposedVnetCidr,
-      estimatedMonthlyCost: evidence.estimatedMonthlyCost,
+      proposedVnetCidr: evidence.proposedVnetCidr ?? "unresolved",
+      estimatedMonthlyCost: evidence.estimatedMonthlyCost ?? null,
+      missingEvidence,
+      ...(foundry.models.length ? { foundryModelChecks: foundry.models } : {}),
     },
     preferenceRank,
-    evidence.latencyRank,
+    evidence.latencyRank ?? 0,
   );
 }
 
@@ -528,7 +642,7 @@ function rankCandidates(candidates) {
         left.score.unresolved - right.score.unresolved ||
         left.score.stale - right.score.stale ||
         left.score.latencyRank - right.score.latencyRank ||
-        left.estimatedMonthlyCost - right.estimatedMonthlyCost ||
+        (left.estimatedMonthlyCost ?? Infinity) - (right.estimatedMonthlyCost ?? Infinity) ||
         left.score.preferenceRank - right.score.preferenceRank ||
         left.region.localeCompare(right.region),
     )
@@ -678,6 +792,25 @@ function overallFreshness(candidate) {
     : "current";
 }
 
+// Items that do not decide whether a region works but must be reviewed before deploy: unknown capacity, quota with no
+// required count, and a missing latency rank or cost estimate. They never block the plan; a plan that has them is
+// review-required, not ready, so deploy readiness still needs them resolved.
+function planReviewItems(candidates) {
+  return candidates.flatMap((candidate) => [
+    ...candidate.checks
+      .filter(({ classification }) => classification === "review")
+      .map(({ id, summary }) => ({ region: candidate.region, role: candidate.role, id, summary })),
+    ...(candidate.missingEvidence ?? [])
+      .filter((field) => REVIEW_FIELDS[field])
+      .map((field) => ({
+        region: candidate.region,
+        role: candidate.role,
+        id: REVIEW_FIELDS[field].id,
+        summary: REVIEW_FIELDS[field].summary,
+      })),
+  ]);
+}
+
 function planRegions(input) {
   validateDocument(regionalInputSchema, input);
   if (input.workloadPlan.status !== "ready") {
@@ -733,12 +866,17 @@ function planRegions(input) {
     ) ?? null;
   const requestedRegionalMode = input.startupInput.reliability.regionalMode;
   const reviewOnly = requestedRegionalMode !== "single-region-ready";
+  const reviewItems = planReviewItems(
+    [selectedPrimary, reviewOnly ? secondaryRecommendation : null].filter(Boolean),
+  );
   const status = reviewOnly
     ? selectedPrimary && secondaryRecommendation
       ? "review-required"
       : "blocked"
     : selectedPrimary
-      ? "ready"
+      ? reviewItems.length > 0
+        ? "review-required"
+        : "ready"
       : "blocked";
   const evidenceCandidate = selectedPrimary ?? primaryCandidates[0] ?? null;
   const evidenceRecord = evidenceCandidate
@@ -772,7 +910,7 @@ function planRegions(input) {
       planningAt: input.planningAt,
       maxEvidenceAgeHours: input.maxEvidenceAgeHours,
       primaryPointInTimeCapacityAt:
-        evidenceRecord?.capacity.observedAt ?? null,
+        evidenceRecord?.capacity?.observedAt ?? null,
       overallFreshness: overallFreshness(evidenceCandidate),
     },
     costAssumptions: {
@@ -791,6 +929,7 @@ function planRegions(input) {
       secondaryCandidates,
       requestedRegionalMode,
     ),
+    reviewItems,
     unresolvedDecisions: unresolvedDecisions(input),
     iacGenerated: false,
     azureOperations: "none",
@@ -800,9 +939,10 @@ function planRegions(input) {
 function usage() {
   return [
     "Usage:",
-    "  startup-regional-plan.mjs plan --input <path|-> [--output json]",
+    "  startup-regional-plan.mjs plan --input <path|-> [--evidence <regional-evidence.json> [--evidence-environment prod|nonprod|startup]] [--output json]",
     "",
     "The planner evaluates supplied evidence only. It makes no Azure calls and generates no IaC.",
+    "--evidence replaces the input's evidence with the regions collected by startup-regional-evidence.mjs.",
   ].join("\n");
 }
 
@@ -815,11 +955,19 @@ function parseArguments(args) {
   }
 
   let inputPath;
+  let evidencePath;
+  let evidenceEnvironment;
   let output = "json";
   for (let index = 1; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--input") {
       inputPath = args[index + 1];
+      index += 1;
+    } else if (argument === "--evidence") {
+      evidencePath = args[index + 1];
+      index += 1;
+    } else if (argument === "--evidence-environment") {
+      evidenceEnvironment = args[index + 1];
       index += 1;
     } else if (argument === "--output") {
       output = args[index + 1];
@@ -834,7 +982,27 @@ function parseArguments(args) {
   if (output !== "json") {
     throw new Error("The only supported output is json.");
   }
-  return { help: false, inputPath };
+  if (evidenceEnvironment && !["prod", "nonprod", "startup"].includes(evidenceEnvironment)) {
+    throw new Error("--evidence-environment must be prod, nonprod or startup.");
+  }
+  return { help: false, inputPath, evidencePath, evidenceEnvironment };
+}
+
+// Replaces the input's evidence with the regions from a startup-regional-evidence.mjs document.
+function collectedSection(collected, environment) {
+  if (collected?.kind !== "sslz-regional-evidence" || typeof collected.environments !== "object") {
+    throw new Error("--evidence must be a startup-regional-evidence.mjs output (kind sslz-regional-evidence).");
+  }
+  const name = environment ?? (collected.environments.prod ? "prod" : "startup");
+  const section = collected.environments[name];
+  if (!section) {
+    throw new Error(`--evidence has no ${name} section. Sections: ${Object.keys(collected.environments).join(", ")}.`);
+  }
+  return section;
+}
+
+function withCollectedEvidence(input, collected, environment) {
+  return { ...input, evidence: { regions: collectedSection(collected, environment).regional.regions } };
 }
 
 function main() {
@@ -848,7 +1016,15 @@ function main() {
       options.inputPath === "-"
         ? readFileSync(0, "utf8")
         : readFileSync(resolve(process.cwd(), options.inputPath), "utf8");
-    const plan = planRegions(JSON.parse(source));
+    let input = JSON.parse(source);
+    if (options.evidencePath) {
+      input = withCollectedEvidence(
+        input,
+        JSON.parse(readFileSync(resolve(process.cwd(), options.evidencePath), "utf8")),
+        options.evidenceEnvironment,
+      );
+    }
+    const plan = planRegions(input);
     process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;
   } catch (error) {
@@ -857,7 +1033,7 @@ function main() {
   }
 }
 
-export { planRegions };
+export { collectedSection, planRegions, withCollectedEvidence };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main();

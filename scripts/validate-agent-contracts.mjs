@@ -366,6 +366,7 @@ function main() {
   const postgresqlRegionalPlanInputSchema = load(
     "agent/schemas/postgresql-regional-plan-input.schema.json",
   );
+  const regionalEvidenceSchema = load("agent/schemas/regional-evidence.schema.json");
   const postgresqlRegionalPlanSchema = load(
     "agent/schemas/postgresql-regional-plan.schema.json",
   );
@@ -512,6 +513,7 @@ function main() {
   const regionalPlanningInput = load(
     "agent/examples/regional-planning-input.json",
   );
+  const regionalEvidence = load("agent/examples/regional-evidence.json");
   const postgresqlRegionalPlanInput = load(
     "agent/examples/postgresql-regional-plan-input.json",
   );
@@ -600,6 +602,18 @@ function main() {
   validateDocument(startupInputSchema, startupInput);
   validateDocument(workloadProfilePlanSchema, workloadProfilePlan);
   validateDocument(regionalPlanningInputSchema, regionalPlanningInput);
+  validateDocument(regionalEvidenceSchema, regionalEvidence);
+  // The collected evidence must be accepted by both planners' input contracts.
+  for (const section of Object.values(regionalEvidence.environments)) {
+    validateDocument(regionalPlanningInputSchema, {
+      ...regionalPlanningInput,
+      evidence: { regions: section.regional.regions },
+    });
+    validateDocument(postgresqlRegionalPlanInputSchema, {
+      ...postgresqlRegionalPlanInput,
+      evidence: section.postgresql,
+    });
+  }
   validateDocument(
     postgresqlRegionalPlanInputSchema,
     postgresqlRegionalPlanInput,

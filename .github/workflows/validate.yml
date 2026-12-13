@@ -28,6 +28,7 @@ on:
       - 'scripts/startup-workload-plan.*'
       - 'scripts/aks-ingress-contract.mjs'
       - 'scripts/startup-regional-plan.*'
+      - 'scripts/startup-regional-evidence.*'
       - 'scripts/startup-postgresql-plan.*'
       - 'scripts/startup-postgresql-migration-plan.*'
       - 'scripts/startup-postgresql-rehearsal-plan.*'
@@ -75,6 +76,7 @@ on:
       - 'scripts/startup-workload-plan.*'
       - 'scripts/aks-ingress-contract.mjs'
       - 'scripts/startup-regional-plan.*'
+      - 'scripts/startup-regional-evidence.*'
       - 'scripts/startup-postgresql-plan.*'
       - 'scripts/startup-postgresql-migration-plan.*'
       - 'scripts/startup-postgresql-rehearsal-plan.*'
@@ -151,6 +153,9 @@ jobs:
 
       - name: Test read-only regional planner
         run: node tests/startup-regional-plan.mjs
+
+      - name: Test read-only regional evidence collector (mocked Azure CLI)
+        run: node tests/startup-regional-evidence.mjs
 
       - name: Test deterministic PostgreSQL regional fallback
         run: node tests/startup-postgresql-plan.mjs

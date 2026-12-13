@@ -22,6 +22,7 @@
     "evidence",
     "costAssumptions",
     "requiredActions",
+    "reviewItems",
     "unresolvedDecisions",
     "iacGenerated",
     "azureOperations"
@@ -202,6 +203,21 @@
         "$ref": "#/$defs/action"
       }
     },
+    "reviewItems": {
+      "description": "Items to review before deploy that do not decide whether a region works: unknown capacity, quota with no required count, a missing latency rank or cost. A single-region plan with any is review-required, not ready.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["region", "role", "id", "summary"],
+        "properties": {
+          "region": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "role": { "enum": ["primary", "secondary"] },
+          "id": { "type": "string", "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$" },
+          "summary": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "unresolvedDecisions": {
       "type": "array",
       "items": {
@@ -232,7 +248,7 @@
           "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$"
         },
         "classification": {
-          "enum": ["pass", "fail", "unresolved", "not-required"]
+          "enum": ["pass", "fail", "unresolved", "review", "not-required"]
         },
         "freshness": {
           "enum": ["current", "stale", "unresolved", "not-applicable"]
@@ -341,8 +357,29 @@
           "minLength": 1
         },
         "estimatedMonthlyCost": {
-          "type": "number",
+          "type": ["number", "null"],
           "minimum": 0
+        },
+        "foundryModelChecks": {
+          "description": "One result per selected Foundry model; the region's Foundry check passes only when all pass.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["model", "deploymentType", "classification", "summary"],
+            "properties": {
+              "model": { "type": "string", "minLength": 1 },
+              "deploymentType": { "type": "string", "minLength": 1 },
+              "classification": { "enum": ["pass", "fail", "unresolved"] },
+              "summary": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "missingEvidence": {
+          "description": "Evidence items absent for this candidate; each one blocks its check as missing evidence.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
         }
       }
     },

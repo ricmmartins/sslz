@@ -180,6 +180,24 @@ const customerManagedGpu = planWorkload(
   }),
 );
 assert.equal(customerManagedGpu.computeProfile, "aks");
+// D2: without workload.aksNodeCount the plan states the assumed node count and how to change it.
+assert.deepEqual(customerManagedGpu.computeSizing, {
+  nodeCount: 3,
+  source: "profile-default",
+  assumption: "3 nodes assumed; set workload.aksNodeCount to change",
+});
+const sizedAks = planWorkload(
+  merge(baseInput, {
+    workload: {
+      requiresCustomerManagedGpu: true,
+      managedModelFit: "no",
+      incidentOwnerConfirmed: true,
+      aksIngress: privateIngress,
+      aksNodeCount: 5,
+    },
+  }),
+);
+assert.deepEqual(sizedAks.computeSizing, { nodeCount: 5, source: "startup-input" });
 assert(customerManagedGpu.profileExtensions.includes("gpu"));
 
 const unknownManagedModelFit = planWorkload(

@@ -127,6 +127,7 @@ for (const command of [
   "node scripts/validate-greenfield-journey.mjs",
   "node scripts/startup-preflight.mjs inspect",
   "node scripts/startup-workload-plan.mjs plan",
+  "node scripts/startup-regional-evidence.mjs collect",
   "node scripts/startup-regional-plan.mjs plan",
   "node scripts/startup-postgresql-plan.mjs plan",
   "node scripts/startup-postgresql-migration-plan.mjs plan",
@@ -141,6 +142,17 @@ for (const command of [
   "node scripts/startup-deployment-integration.mjs preview",
 ]) {
   assert(agent.body.includes(command), `Agent profile is missing command: ${command}`);
+}
+
+// D2: the collector runs after the preflight, then the planners read its evidence.
+for (const text of [
+  "run the regional evidence collector, then the regional and PostgreSQL planners",
+  "quota and SKU listings do not guarantee capacity at deploy time",
+  "blocked: missing evidence",
+  "needs review before deploy",
+  "--evidence <saved evidence>",
+]) {
+  assert(agent.body.includes(text), `Agent profile is missing D2 text: ${text}`);
 }
 
 assert(!/Optional Agent-Aware Experience/i.test(profile));
