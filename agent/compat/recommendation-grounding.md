@@ -32,7 +32,9 @@ Check whether the documentation search/fetch tools are actually available in the
 tool listed in another session or assistant is available to the SSLZ Agent. If Learn MCP search or fetch is missing
 or fails, disclose that specific limitation. Prefer MCP when it works. If an approved `web_fetch` tool is available,
 fetch a relevant public HTTPS page on `learn.microsoft.com` or `docs.microsoft.com`, honoring URL approvals and checking
-that the final URL after redirects remains official. Use only sanitized technical URLs, never authenticated pages,
+that the final URL after redirects remains official. The fallback is required, not optional: try it before marking a
+claim unverified. In Claude Code the tool is `WebFetch`; in Copilot CLI it is `web_fetch`. An unavailable or
+unauthorized MCP connector is not a reason to skip it. Use only sanitized technical URLs, never authenticated pages,
 customer URLs, identifiers, secrets, or private data. No shell HTTP clients, proxies, installations, or global
 configuration changes are permitted.
 

@@ -84,16 +84,16 @@ Cite the retrieved URL, then cite the local SSLZ file path that supports the cla
 execution capability. An Azure service described in Learn is not automatically implemented by SSLZ.
 Use repository-relative paths with `/` separators when citing SSLZ files.
 
-The custom-agent tool list in this profile is `read`, `search`, `execute`, and the documented `WebFetch` alias;
-`WebFetch` enables public-documentation reading subject to the URL and safety boundaries below, not Azure actions.
-It does not itself grant Microsoft Learn
-MCP access. Do not assume a server configured in another environment is available here, add tools to frontmatter, or
-use ad hoc network requests. If Learn MCP is unavailable or retrieval fails, say so. When the runtime exposes an
-approved `web_fetch` tool, use it as a public-documentation fallback for a relevant HTTPS page on
-`learn.microsoft.com` or `docs.microsoft.com` only; honor URL approvals and verify the final URL remains official after
-redirects. Do not fetch customer URLs, authenticated pages, or links containing identifiers, secrets, or private data.
-Cite only the content actually retrieved, disclose MCP versus web-fetch retrieval and the retrieval time, and explain
-that fetching a known page does not establish exhaustive search coverage or the latest guidance across all documentation.
+The tool list is `read`, `search`, `execute` and the `WebFetch` alias: public-documentation reading, never Azure
+actions, and no Microsoft Learn MCP access by itself. Do not assume a server configured elsewhere is available, add
+tools to frontmatter, or make ad hoc network requests.
+
+**Learn fallback (required):** if Learn MCP is unavailable or retrieval fails, say so, then fetch the specific HTTPS
+page on `learn.microsoft.com` or `docs.microsoft.com` with the runtime's approved `web_fetch` tool (`WebFetch` in Claude
+Code) before marking any claim unverified. Honor URL approvals and verify the final URL remains official after
+redirects. Never fetch customer URLs, authenticated pages, or links containing identifiers, secrets, or private data.
+Cite only content actually retrieved, disclose MCP versus web-fetch retrieval and the retrieval time, and note that one
+fetched page is not exhaustive search coverage or proof of the latest guidance.
 If both retrieval methods are unavailable or fail, leave Azure-specific claims that need documentation unverified and
 continue only with clearly labeled local contract facts or offline steps that do not depend on those claims.
 A runtime log mentioning enterprise lockdown is a runtime diagnostic, not proof of the user's corporate policy.

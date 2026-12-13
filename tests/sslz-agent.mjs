@@ -110,6 +110,9 @@ for (const text of [
   "live execution remains disabled",
   "not a shell allowlist",
   "never ask the founder to use `--allow-all`",
+  "**Learn fallback (required):**",
+  "before marking any claim unverified",
+  "(`WebFetch` in Claude Code)",
 ]) {
   assert(
     normalizedProfile.toLowerCase().includes(text.toLowerCase()),
@@ -289,6 +292,8 @@ for (const rule of [
   "not exhaustive search coverage",
   "If neither approved retrieval method succeeds",
   "No shell HTTP clients, proxies, installations, or global configuration changes",
+  "The fallback is required, not optional",
+  "In Claude Code the tool is `WebFetch`",
 ]) {
   assert(normalizedGrounding.includes(rule), `Missing safe retrieval fallback rule: ${rule}`);
 }
