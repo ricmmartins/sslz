@@ -83,6 +83,11 @@ assert.equal(
   (await az("vm", "list-usage", "--location", "eastus2", "--subscription", PROD, "--output", "json", "--debug")).code,
   126,
 );
+// The assignee may not smuggle extra arguments or a query.
+assert.equal(
+  (await az("role", "assignment", "list", "--assignee", "x@y.example --query", "--include-inherited", "--subscription", PROD, "--all", "--output", "json")).code,
+  126,
+);
 assert.equal((await az("provider", "show", "--namespace", "Microsoft.Web", "--subscription", PROD, "--output", "json")).code, 126);
 assert.equal(callCount(), 0);
 
@@ -107,6 +112,8 @@ const reads = [
   ["account", "list", "--all", "--output", "json"],
   ["account", "show", "--subscription", PROD, "--output", "json"],
   ["role", "assignment", "list", "--assignee", OTHER, "--include-inherited", "--subscription", NONPROD, "--all", "--output", "json"],
+  // A user signs in with a sign-in name, which the preflight passes as the assignee.
+  ["role", "assignment", "list", "--assignee", "founder@contoso.example", "--include-inherited", "--subscription", PROD, "--all", "--output", "json"],
   ["policy", "assignment", "list", "--subscription", PROD, "--output", "json"],
   ["provider", "list", "--subscription", NONPROD, "--output", "json"],
   ["rest", "--method", "get", "--url", "https://graph.microsoft.com/v1.0/domains"],
@@ -125,6 +132,8 @@ const logText = readFileSync(guardLog, "utf8");
 assert.match(logText, /DENY not an allowed read shape: group create/);
 assert.match(logText, /ALLOW vm list-skus: .*<nonprod>/);
 assert.doesNotMatch(logText, new RegExp(`${PROD}|${NONPROD}|${OTHER}`));
+assert.doesNotMatch(logText, /founder@contoso\.example/, "Sign-in names are redacted in the log.");
+assert.match(logText, /--assignee <signed-in user>/);
 
 // Without SSLZ_GUARD_REAL_AZ the guard refuses rather than looking up "az" on PATH (itself).
 const noReal = spawnSync(guardShim, ["account", "show", "--output", "json"], {

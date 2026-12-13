@@ -29,6 +29,9 @@ const roleOf = new Map(
 
 const GUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 const SUB = `(?<sub>${GUID})`;
+// The preflight passes the signed-in principal from "account show": an object id, or a user's sign-in name.
+const ASSIGNEE = `(?:${GUID}|[A-Za-z0-9._%+#'-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})`;
+const EMAIL = /[A-Za-z0-9._%+#'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const LOC = "(?<loc>[a-z][a-z0-9]{1,40})";
 const NAMESPACES =
   "(?:Microsoft\\.App|Microsoft\\.CognitiveServices|Microsoft\\.Compute|Microsoft\\.ContainerService|Microsoft\\.DBforPostgreSQL)";
@@ -40,7 +43,7 @@ const SHAPES = [
   ["account show", "^account show --output json$"],
   ["account list", "^account list --all --output json$"],
   ["account show (target)", `^account show --subscription ${SUB} --output json$`],
-  ["role assignment list", `^role assignment list --assignee ${GUID} --include-inherited --subscription ${SUB} --all --output json$`],
+  ["role assignment list", `^role assignment list --assignee ${ASSIGNEE} --include-inherited --subscription ${SUB} --all --output json$`],
   ["policy assignment list", `^policy assignment list --subscription ${SUB} --output json$`],
   ["provider list", `^provider list --subscription ${SUB} --output json$`],
   ["rest GET domains", "^rest --method get --url https://graph\\.microsoft\\.com/v1\\.0/domains$"],
@@ -65,7 +68,9 @@ const SHAPES = [
 function shown() {
   return args
     .map((arg) =>
-      arg.replace(new RegExp(GUID, "g"), (id) => (roleOf.has(id.toLowerCase()) ? `<${roleOf.get(id.toLowerCase())}>` : "<id>")),
+      arg
+        .replace(new RegExp(GUID, "g"), (id) => (roleOf.has(id.toLowerCase()) ? `<${roleOf.get(id.toLowerCase())}>` : "<id>"))
+        .replace(EMAIL, "<signed-in user>"),
     )
     .join(" ");
 }
