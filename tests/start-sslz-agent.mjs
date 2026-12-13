@@ -88,7 +88,7 @@ function launch(args, { input = "", environment = {}, subscriptions = [], signed
   };
 }
 
-const three = [["Identity", prod], ["Connectivity", nonprod], ["Management", other]];
+const three = [["contoso-prod", prod], ["contoso-nonprod", nonprod], ["contoso-shared", other]];
 const journeyNote = /^Start a new founder journey\. Launcher note: two subscriptions are set/;
 
 try {
@@ -100,7 +100,7 @@ try {
   assert.match(copilot.args[3], journeyNote);
   assert.equal(copilot.prod, prod);
   assert.equal(copilot.nonprod, nonprod);
-  assert.match(copilot.output, /1\) Identity\n  2\) Connectivity\n  3\) Management/);
+  assert.match(copilot.output, /1\) contoso-prod\n  2\) contoso-nonprod\n  3\) contoso-shared/);
   assert.match(copilot.output, /Signed in to Azure\./);
   assert.doesNotMatch(copilot.output, /Active Azure tenant/);
 
