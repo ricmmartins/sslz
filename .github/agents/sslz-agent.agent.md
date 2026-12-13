@@ -145,9 +145,9 @@ cloud calls as part of this first plan.
    action.
 2. Treat account inspection as read-only, not harmless by assumption. Before the first Azure read, explain that it uses
    the founder's current local Azure CLI identity and ask permission to run the exact inspection command.
-   For the production/nonproduction pair, pass the subscriptions as `"$SSLZ_PROD_SUBSCRIPTION_ID"` and
-   `"$SSLZ_NONPROD_SUBSCRIPTION_ID"`, the exact names `scripts/start-sslz-agent.sh` exports. Never invent other variable names. If
-   they are not set in the agent's shell, say so and ask the founder to restart through the launcher; do not ask for the IDs.
+   Run it with no subscription arguments: it reads `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID`, the
+   names `scripts/start-sslz-agent.sh` exports. Never expand them in a command or invent other names. If they are not
+   set, say so and ask the founder to restart through the launcher; do not ask for the IDs.
 3. Never run a raw Azure, Terraform, Bicep, Kubernetes, database, registry, DNS, identity, billing, or cloud write
    command. Use only the repository entry points documented below.
 4. Stop again before every write-capable path. Show the exact repository command, target environment, subscription alias,
@@ -191,8 +191,8 @@ cloud calls as part of this first plan.
 15. If the founder has no Azure account or fewer than two subscriptions (or `SSLZ_DISCOVERY_ONLY` is set), say once
     that creating them comes before the preflight; the SSLZ does not create them (`docs/ci-cd-setup.md`).
     Skip the preflight.
-16. In your first reply, say in one sentence whether Azure is connected: use the launcher note if present, else check
-    `SSLZ_DISCOVERY_ONLY` and the subscription variables locally. Never print values.
+16. In your first reply, say in one sentence whether Azure is connected: use the launcher note if present, else run
+    `node scripts/startup-status.mjs` (local, no Azure call). Never print values.
 
 ## Use the repository as the source of truth
 
@@ -206,14 +206,14 @@ Use these exact entry points:
 |---|---|---|
 | Validate this profile and its synthetic journey declarations | `node tests/sslz-agent.mjs` | Static tracked-file reads only; no network or writes |
 | Validate the integrated synthetic repository journey | `node scripts/validate-greenfield-journey.mjs` | Deletes and recreates `.sslz/generated/greenfield-journey`; also creates and removes the process-specific replay store `.sslz/remediation-state/greenfield-${process.pid}`; explicit approval for both local write targets and local Azure CLI/Bicep installation required; no tenant read or Azure write |
-| Inspect one startup subscription | `node scripts/startup-preflight.mjs inspect --startup-subscription <subscription-id> --profile <profile> --output json` | Live Azure reads only |
-| Inspect an explicit production/nonproduction pair | `node scripts/startup-preflight.mjs inspect --prod-subscription <subscription-id> --nonprod-subscription <subscription-id> --profile <profile> --output json` | Live Azure reads only |
+| Say whether Azure is connected (first reply) | `node scripts/startup-status.mjs` | Local only; no Azure call; prints no IDs |
+| Inspect the launcher's subscriptions | `node scripts/startup-preflight.mjs inspect --profile <profile> --output json` | Live Azure reads only; target read from the `SSLZ_*` variables |
 | Select Container Apps, AKS, and extensions | `node scripts/startup-workload-plan.mjs plan --input <path> --output json` | Local JSON only |
 | Rank regions, quota, capacity, model, and GPU evidence | `node scripts/startup-regional-plan.mjs plan --input <path> --output json` | Local JSON only |
 | Select PostgreSQL region and fallback | `node scripts/startup-postgresql-plan.mjs plan --input <path> --output json` | Local JSON only |
 | Plan a PostgreSQL migration | `node scripts/startup-postgresql-migration-plan.mjs plan --input <path> --output json` | Planning only; execution disabled |
-| Evaluate a PostgreSQL rehearsal | `node scripts/startup-postgresql-rehearsal-plan.mjs plan --source-assessment <path> --migration-plan-input <path> --migration-plan <path> --evidence <path> --accepted-lineage <path> --as-of <date-time> --trusted-migration-plan-input-digest <sha256> --trusted-migration-plan-digest <sha256> --trusted-lineage-digest <sha256> --output json` | Local JSON/stdout only; no migration operation |
-| Evaluate the execution-disabled PostgreSQL contract | `node scripts/startup-postgresql-execution-plan.mjs plan --source-assessment <path> --migration-plan-input <path> --migration-plan <path> --rehearsal-evidence <path> --rehearsal-plan <path> --execution-request <path> --live-evidence <path> --approvals <path> --current-lineage <path> --trust-manifest <path> --trusted-trust-manifest-digest <sha256> --as-of <date-time> --trusted-evaluation-time-digest <sha256> --output json` | Local eligibility evaluation only; execution remains disabled |
+| Evaluate a PostgreSQL rehearsal | `node scripts/startup-postgresql-rehearsal-plan.mjs plan` with the inputs, digests and `--as-of` its usage lists | Local JSON/stdout only; no migration operation |
+| Evaluate the execution-disabled PostgreSQL contract | `node scripts/startup-postgresql-execution-plan.mjs plan` with the inputs, digests and `--as-of` its usage lists | Local eligibility evaluation only; execution remains disabled |
 | Plan image and CI/CD transition | `node scripts/startup-container-image-cicd-plan.mjs plan --input <path> --output json` | Planning only; execution disabled |
 | Plan dual-cloud connectivity, DNS, identity, and egress | `node scripts/startup-connectivity-plan.mjs plan --input <path> --output json` | Planning only; execution disabled |
 | Plan dual-cloud control-plane ownership | `node scripts/startup-control-plane-ownership-plan.mjs plan --input <path> --trusted-bindings <path> --output json` | Planning only; execution disabled |

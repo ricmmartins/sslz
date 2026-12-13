@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildTopologyDecision } from "./subscription-topology.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -40,9 +40,44 @@ function usage(message) {
     console.error(message);
   }
   console.error(
-    "Usage: startup-preflight.sh inspect (--startup-subscription <id> | --prod-subscription <id> --nonprod-subscription <id>) [--profile <id>]... [--output json|text]",
+    "Usage: startup-preflight.sh inspect [--startup-subscription <id> | --prod-subscription <id> --nonprod-subscription <id>] [--profile <id>]... [--output json|text]",
+  );
+  console.error(
+    "With no subscription arguments, the target comes from SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID, or SSLZ_STARTUP_SUBSCRIPTION_ID for one subscription.",
   );
   process.exit(2);
+}
+
+const TARGET_VARIABLES = {
+  prod: "SSLZ_PROD_SUBSCRIPTION_ID",
+  nonprod: "SSLZ_NONPROD_SUBSCRIPTION_ID",
+  startup: "SSLZ_STARTUP_SUBSCRIPTION_ID",
+};
+
+// Reads the target subscriptions that scripts/start-sslz-agent.sh exports, so agents can run a fixed command with no
+// shell expansion. Values are never printed. Returns { error } for an unusable combination and { missing } when unset.
+function targetFromEnvironment(environment = process.env) {
+  const value = (name) => (environment[name] ?? "").trim();
+  const prod = value(TARGET_VARIABLES.prod);
+  const nonprod = value(TARGET_VARIABLES.nonprod);
+  const startup = value(TARGET_VARIABLES.startup);
+  if (startup && (prod || nonprod)) {
+    return {
+      error: `Both ${TARGET_VARIABLES.startup} and the production/non-production variables are set. Unset one mode and run again.`,
+    };
+  }
+  if (startup) {
+    return { startupSubscriptionId: startup };
+  }
+  if (prod && nonprod) {
+    return { prodSubscriptionId: prod, nonprodSubscriptionId: nonprod };
+  }
+  if (prod || nonprod) {
+    return {
+      error: `Only one of ${TARGET_VARIABLES.prod} and ${TARGET_VARIABLES.nonprod} is set. Set both, or restart through scripts/start-sslz-agent.sh.`,
+    };
+  }
+  return { missing: true };
 }
 
 function parseArguments(argv) {
@@ -74,6 +109,23 @@ function parseArguments(argv) {
     }
   }
 
+  if (
+    !options.startupSubscriptionId &&
+    !options.prodSubscriptionId &&
+    !options.nonprodSubscriptionId
+  ) {
+    const fromEnvironment = targetFromEnvironment();
+    if (fromEnvironment.error) {
+      usage(fromEnvironment.error);
+    }
+    if (fromEnvironment.missing) {
+      usage(
+        "No target subscriptions were given as arguments or in the SSLZ_* environment variables.",
+      );
+    }
+    Object.assign(options, fromEnvironment);
+    options.targetSource = "environment";
+  }
   const hasExplicitPair =
     options.prodSubscriptionId && options.nonprodSubscriptionId;
   if (
@@ -977,11 +1029,19 @@ function printText(result) {
   }
 }
 
-const options = parseArguments(process.argv.slice(2));
-const result = evaluate(options);
-if (options.output === "json") {
-  console.log(JSON.stringify(result, null, 2));
-} else {
-  printText(result);
+function main() {
+  const options = parseArguments(process.argv.slice(2));
+  const result = evaluate(options);
+  if (options.output === "json") {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    printText(result);
+  }
+  process.exitCode = ["blocked", "error"].includes(result.overallStatus) ? 1 : 0;
 }
-process.exitCode = ["blocked", "error"].includes(result.overallStatus) ? 1 : 0;
+
+export { TARGET_VARIABLES, targetFromEnvironment };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main();
+}

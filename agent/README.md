@@ -112,6 +112,10 @@ gates unless the operator explicitly uses the Phase 4-6 commands.
   --output text
 ```
 
+Without subscription arguments the command reads `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` (or
+`SSLZ_STARTUP_SUBSCRIPTION_ID`), as exported by `scripts/start-sslz-agent.sh`. `node scripts/startup-status.mjs`
+reports locally whether they are set, without printing them or calling Azure.
+
 Use `--output json` for the contract defined by `schemas/preflight-result.schema.json`. The command never registers a
 provider, assigns a role, changes billing, or deploys resources.
 Repeat `--profile` for every selected compute or extension profile. When omitted, preflight preserves the baseline

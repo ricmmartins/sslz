@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,11 @@ const topologySchema = JSON.parse(
   ),
 );
 
+// The suite must not inherit a developer's launcher session.
+const cleanEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("SSLZ_")),
+);
+
 function run(
   fixture,
   subscriptionArguments = [
@@ -33,6 +38,7 @@ function run(
     nonprod,
   ],
   extraArguments = [],
+  environment = {},
 ) {
   const trace = join(mkdtempSync(join(tmpdir(), "sslz-preflight-")), "az.trace");
   const result = spawnSync(
@@ -48,7 +54,8 @@ function run(
     {
       encoding: "utf8",
       env: {
-        ...process.env,
+        ...cleanEnvironment,
+        ...environment,
         AZURE_CLI_PATH: process.execPath,
         AZURE_CLI_PREFIX_ARGS: JSON.stringify([mockAz]),
         AZ_FIXTURE: fixture,
@@ -61,7 +68,7 @@ function run(
   return {
     ...result,
     json: result.stdout ? JSON.parse(result.stdout) : null,
-    trace: readFileSync(trace, "utf8"),
+    trace: existsSync(trace) ? readFileSync(trace, "utf8") : "",
   };
 }
 
@@ -240,6 +247,36 @@ const invalidSubscription = spawnSync(
 );
 assert.equal(invalidSubscription.status, 2);
 assert.match(invalidSubscription.stderr, /canonical UUIDs/);
+
+// B2: with no subscription arguments, the target comes from the launcher's SSLZ_* variables.
+const fromEnvironmentPair = run("az-success.json", [], [], {
+  SSLZ_PROD_SUBSCRIPTION_ID: prod,
+  SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod,
+});
+assert.equal(fromEnvironmentPair.status, success.status);
+assert.deepEqual(fromEnvironmentPair.json, success.json);
+const fromEnvironmentOne = run("az-one-subscription.json", [], [], {
+  SSLZ_STARTUP_SUBSCRIPTION_ID: prod,
+});
+assert.deepEqual(fromEnvironmentOne.json, oneSubscription.json);
+const argumentsWin = run("az-success.json", undefined, [], {
+  SSLZ_STARTUP_SUBSCRIPTION_ID: nonprod,
+});
+assert.deepEqual(argumentsWin.json, success.json);
+for (const [environment, message] of [
+  [{ SSLZ_PROD_SUBSCRIPTION_ID: prod }, /Only one of SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID/],
+  [
+    { SSLZ_PROD_SUBSCRIPTION_ID: prod, SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod, SSLZ_STARTUP_SUBSCRIPTION_ID: prod },
+    /Unset one mode/,
+  ],
+  [{ SSLZ_PROD_SUBSCRIPTION_ID: "not-an-id", SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod }, /canonical UUIDs/],
+]) {
+  const rejected = run("az-success.json", [], [], environment);
+  assert.equal(rejected.status, 2);
+  assert.match(rejected.stderr, message);
+  assert.equal(rejected.trace, "", "A rejected target must not reach Azure.");
+  assert.doesNotMatch(rejected.stderr, /[0-9a-f]{8}-[0-9a-f]{4}-/i, "Errors never echo subscription IDs.");
+}
 
 for (const result of [
   success,

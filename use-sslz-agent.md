@@ -337,7 +337,7 @@ To set the subscription IDs yourself instead of using the launcher, set them in 
 
 If the agent is already running, exit it (`/exit` or Ctrl+C twice), export the variables, and start it again. A new
 `copilot` session does not see variables you set in another terminal. To check them without printing the IDs, run
-`echo ${SSLZ_PROD_SUBSCRIPTION_ID:+ok} ${SSLZ_NONPROD_SUBSCRIPTION_ID:+ok}` in that shell; it should print `ok ok`.
+`node scripts/startup-status.mjs` in that shell. It makes no Azure call. The preflight reads the variables itself.
 You can also run the preflight yourself in another terminal and keep the JSON file.
 
 ### What to expect on a real run
