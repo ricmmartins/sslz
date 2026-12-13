@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -296,6 +296,73 @@ const textGate = spawnSync(
 );
 assert.match(textGate.stdout, /Planning: CONTINUE\. Local planning can continue\. Deployment stays blocked/);
 assert.match(textGate.stdout, /- Must fix before deploy: identity\.secondary-admin\.present/);
+
+// B10: a redacted summary for the agent, the full result saved to an ignored file, and summarize for saved files.
+const guid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const saveDirectory = `.sslz/generated/tests-preflight-${process.pid}`;
+try {
+  const saved = run("az-missing-provider.json", undefined, ["--save", `${saveDirectory}/preflight.json`]);
+  assert.equal(saved.status, 1);
+  assert.deepEqual(saved.json, missingProvider.json, "--save does not change the JSON result.");
+  const savedFile = resolve(root, saveDirectory, "preflight.json");
+  assert.deepEqual(JSON.parse(readFileSync(savedFile, "utf8")), missingProvider.json);
+  assert.equal(statSync(savedFile).mode & 0o777, 0o600);
+  assert.equal(spawnSync("git", ["check-ignore", "-q", `${saveDirectory}/preflight.json`], { cwd: root }).status, 0);
+
+  const summaryRun = spawnSync(
+    process.execPath,
+    [script, "inspect", "--output", "summary", "--save", `${saveDirectory}/summary-run.json`],
+    {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...cleanEnvironment,
+        SSLZ_PROD_SUBSCRIPTION_ID: prod,
+        SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod,
+        AZURE_CLI_PATH: process.execPath,
+        AZURE_CLI_PREFIX_ARGS: JSON.stringify([mockAz]),
+        AZ_FIXTURE: "az-missing-provider.json",
+        PREFLIGHT_RUN_ID: "test-run",
+        PREFLIGHT_GENERATED_AT: "2026-08-07T12:00:00.000Z",
+      },
+    },
+  );
+  assert.equal(summaryRun.status, 1);
+  assert.doesNotMatch(summaryRun.stdout, guid, "The summary carries no IDs.");
+  assert.doesNotMatch(summaryRun.stdout, /commandPreview|\/subscriptions\//);
+  const summary = JSON.parse(summaryRun.stdout);
+  assert.equal(summary.redacted, true);
+  assert.equal(summary.savedTo, `${saveDirectory}/summary-run.json`);
+  assert.equal(summary.overallStatus, "blocked");
+  assert.equal(summary.subscriptionTopology, "separate-prod-nonprod-subscriptions");
+  assert.equal(summary.planningGate.status, "continue");
+  assert.deepEqual(
+    summary.checks.map(({ id, status }) => [id, status]),
+    missingProvider.json.checks.map(({ id, status }) => [id, status]),
+  );
+  assert(summary.actions.some(({ id, type }) => id.startsWith("provider.register.") && type === "azureWrite"));
+  assert.deepEqual(summary.counts, missingProvider.json.summary);
+
+  const summarized = spawnSync(process.execPath, [script, "summarize", "--input", `${saveDirectory}/summary-run.json`], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...cleanEnvironment, AZURE_CLI_PATH: "/nonexistent/az" },
+  });
+  assert.equal(summarized.status, 0, summarized.stderr);
+  assert.deepEqual(JSON.parse(summarized.stdout), { ...summary, savedTo: null }, "summarize makes no Azure call.");
+  for (const [args, message] of [
+    [["summarize", "--input", `${saveDirectory}/missing.json`], /Cannot summarize/],
+    [["inspect", "--prod-subscription", prod, "--nonprod-subscription", nonprod, "--save", "docs/preflight.json"], /inside \.sslz\/generated/],
+    [["inspect", "--prod-subscription", prod, "--nonprod-subscription", nonprod, "--save", `${saveDirectory}/x.txt`], /\.json file/],
+  ]) {
+    const refused = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8", env: cleanEnvironment });
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, message);
+  }
+  assert.equal(existsSync(resolve(root, "docs/preflight.json")), false);
+} finally {
+  rmSync(resolve(root, saveDirectory), { recursive: true, force: true });
+}
 
 // B2: with no subscription arguments, the target comes from the launcher's SSLZ_* variables.
 const fromEnvironmentPair = run("az-success.json", [], [], {

@@ -168,6 +168,44 @@
         }
       }
     },
+    "security": {
+      "description": "Founder decisions recorded during planning. Not Azure evidence: IaC generation still requires the evidence-backed Defender workspace placement decision.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["defender"],
+      "properties": {
+        "defender": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["paidPlans", "workspacePlacement"],
+          "properties": {
+            "paidPlans": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["defenderForServers", "defenderForContainers", "defenderForDatabases", "defenderForKeyVault", "defenderForResourceManager", "defenderForStorage"],
+              "properties": {
+                "defenderForServers": { "type": "boolean" },
+                "defenderForContainers": { "type": "boolean" },
+                "defenderForDatabases": { "type": "boolean" },
+                "defenderForKeyVault": { "type": "boolean" },
+                "defenderForResourceManager": { "type": "boolean" },
+                "defenderForStorage": { "type": "boolean" }
+              }
+            },
+            "workspacePlacement": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode"],
+              "properties": {
+                "mode": { "enum": ["new", "existing", "not-needed", "undecided"] },
+                "environment": { "enum": ["prod", "nonprod"] },
+                "region": { "type": "string", "pattern": "^[a-z][a-z0-9]{2,39}$" }
+              }
+            }
+          }
+        }
+      }
+    },
     "architecture": {
       "type": "object",
       "additionalProperties": false,

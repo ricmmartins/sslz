@@ -33,6 +33,23 @@
     "currency": "USD",
     "monthlyPlatformMaximum": 500
   },
+  "security": {
+    "defender": {
+      "paidPlans": {
+        "defenderForServers": true,
+        "defenderForContainers": false,
+        "defenderForDatabases": false,
+        "defenderForKeyVault": true,
+        "defenderForResourceManager": true,
+        "defenderForStorage": false
+      },
+      "workspacePlacement": {
+        "mode": "new",
+        "environment": "prod",
+        "region": "eastus2"
+      }
+    }
+  },
   "architecture": {
     "regulatedControlsBeyondBaseline": false,
     "activeActiveMultiRegionWrites": false,

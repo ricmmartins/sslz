@@ -356,6 +356,22 @@ The output must not include:
 
 Redact sensitive values before writing artifacts or logs. A redaction failure makes the overall result `error`.
 
+### Redacted summary for agents
+
+An agent needs the outcome, not the identifiers. Save the full result and read only the summary:
+
+```bash
+node scripts/startup-preflight.mjs inspect --profile aks \
+  --save .sslz/generated/my-plan/preflight.json --output summary
+node scripts/startup-preflight.mjs summarize --input .sslz/generated/my-plan/preflight.json
+```
+
+`--save` writes the full JSON result (mode 600) to a `.json` path inside `.sslz/generated/`, which is git-ignored, and
+refuses any other path or a symbolic link. `--output summary` prints the overall status, topology and benefit states,
+`planningGate`, and each check and action with its id, status and summary. It omits `target`, the topology decision,
+check evidence, scopes and command previews, and replaces any identifier-shaped text as a last guard. `summarize`
+prints the same summary for a saved file without calling Azure.
+
 ## Initial check identifiers
 
 | ID | Category | Blocking |

@@ -144,6 +144,61 @@ function costAssumptions(input, selectedProfiles) {
   };
 }
 
+// B11: the Defender plan selection and workspace placement are recorded in the startup input so they survive the
+// conversation. Defender for Servers needs an explicit new or existing workspace; Azure's default is never accepted.
+function defenderDecision(input) {
+  const defender = input.security?.defender;
+  if (!defender) {
+    return {
+      decision: {
+        status: "not-recorded",
+        source: "none",
+        workspaceRequired: null,
+        paidPlans: null,
+        workspacePlacement: null,
+      },
+      unresolved: [
+        {
+          id: "security.defender.selection-required",
+          severity: "advisory",
+          question:
+            "Which paid Defender plans do you want, and if Defender for Servers is on, should its workspace be new or existing, and where?",
+          reason:
+            "No Defender plan selection or workspace placement is recorded in the input; Azure's default workspace placement is not accepted.",
+        },
+      ],
+    };
+  }
+  const workspaceRequired = defender.paidPlans.defenderForServers === true;
+  const placement = defender.workspacePlacement;
+  const unresolved = [];
+  if (workspaceRequired && !["new", "existing"].includes(placement.mode)) {
+    unresolved.push({
+      id: "security.defender-workspace.placement-required",
+      severity: "blocking",
+      question: "Defender for Servers is selected: should its workspace be new or existing, and in which region?",
+      reason: "Defender for Servers needs an explicit workspace placement; Azure's default placement is not accepted.",
+    });
+  } else if (placement.mode === "new" && !placement.region) {
+    unresolved.push({
+      id: "security.defender-workspace.region-required",
+      severity: "blocking",
+      question: "In which region should the new Defender workspace be created?",
+      reason: "A new workspace placement needs a region.",
+    });
+  }
+  return {
+    decision: {
+      status: unresolved.length ? "placement-required" : "recorded",
+      source: "founder-decision",
+      workspaceRequired,
+      paidPlans: structuredClone(defender.paidPlans),
+      workspacePlacement: structuredClone(placement),
+    },
+    unresolved,
+  };
+}
+
 function architectureReviewPlan(input, reasons) {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -318,6 +373,9 @@ function planWorkload(input) {
     });
   }
 
+  const defender = defenderDecision(input);
+  unresolvedDecisions.push(...defender.unresolved);
+
   const selectedProfiles = [computeProfile, ...extensions];
   const requiredChecks = unique(
     selectedProfiles.flatMap((profileId) => profiles[profileId].requiredChecks),
@@ -338,6 +396,7 @@ function planWorkload(input) {
     requiredChecks,
     unresolvedDecisions,
     costAssumptions: costAssumptions(input, selectedProfiles),
+    defenderDecision: defender.decision,
     architectureReview: {
       required: architectureUnresolved ? "unresolved" : false,
       reasons: [],

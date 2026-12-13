@@ -183,6 +183,8 @@ The agent is a planner, not a deployer. Neither path creates anything in Azure.
 | Local files | Optional `.sslz/generated/.../requirements.json` and a workload plan in JSON, both git-ignored and written only after you approve | The same, plus the preflight report as JSON, for example `.sslz/generated/founder-journey/preflight.json` |
 | Terraform or Bicep | No | Not by default. Review inputs come from `scripts/startup-iac-plan.mjs` and only after the readiness gate passes (see "What to expect on a real run") |
 
+Everything under `.sslz/` is git-ignored, so these files are never committed.
+
 Even when the gate passes, the generated files are local review inputs under `.sslz/generated`. Deploying is a separate,
 approved step, through the [CI/CD guide]({{ '/docs/ci-cd-setup' | relative_url }}) or the Quick Start. If the gate does not pass,
 the output is guidance plus the list of what is missing.

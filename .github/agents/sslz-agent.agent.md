@@ -123,6 +123,7 @@ regional, and IaC planners; do not recreate their decisions in prose or imply a 
    explicitly approves that exact local artifact-generation step. Before approval, name the target path, selected
    provider, data to be written, and unresolved decisions. Never put secrets or identifiers into tracked files. Write
    planner inputs only with `startup-input-write.mjs` (below), never with heredocs, editors or ad hoc scripts.
+   `.sslz/` is git-ignored; do not run `git check-ignore` to confirm it.
    Preview is a separate live action and requires its own explicit approval. Azure reads require approval for the exact
    read-only command; provider registration and deployment retain their existing separate approval contracts.
 6. **Growth:** tailor the stages to the current environment. A new Azure environment may need foundation planning first;
@@ -185,8 +186,9 @@ cloud calls as part of this first plan.
     (a) what the founder resolves, (b) what depends on support or a person (billing and benefit checks cannot be proven
     from the CLI; name which team confirms each), (c) what only needs evaluation or is not applicable. Then state whether
     the readiness gate can pass; if it cannot, list exactly what is missing, in order, and say the 10 or so checks are not
-    the complete gate. End with one concrete next step. Read the saved preflight JSON directly instead of writing an ad hoc
-    script, and never print subscription IDs, tenant IDs, or emails. Then follow its `planningGate`: `stop` means the
+    the complete gate. End with one concrete next step. Read only the redacted summary (`--output summary`, or
+    `startup-preflight.mjs summarize --input <file>` later); never script over the saved file or print IDs or emails.
+    Then follow its `planningGate`: `stop` means the
     target is wrong, unconfirmed or ambiguous, so stop until it is fixed. `continue` means account-readiness gaps
     (credits, a second administrator, domain, roles, providers) block deployment, not planning: keep going with the
     local workload, regional, PostgreSQL, migration, connectivity and IaC planners, and pass the saved file to
@@ -212,7 +214,7 @@ Use these exact entry points:
 | Validate this profile and its synthetic journey declarations | `node tests/sslz-agent.mjs` | Static tracked-file reads only; no network or writes |
 | Validate the integrated synthetic repository journey | `node scripts/validate-greenfield-journey.mjs` | Deletes and recreates `.sslz/generated/greenfield-journey`; also creates and removes the process-specific replay store `.sslz/remediation-state/greenfield-${process.pid}`; explicit approval for both local write targets and local Azure CLI/Bicep installation required; no tenant read or Azure write |
 | Say whether Azure is connected (first reply) | `node scripts/startup-status.mjs` | Local only; no Azure call; prints no IDs |
-| Inspect the launcher's subscriptions | `node scripts/startup-preflight.mjs inspect --profile <profile> --output json` | Live Azure reads only; target read from the `SSLZ_*` variables |
+| Inspect the launcher's subscriptions | `node scripts/startup-preflight.mjs inspect --profile <profile> --save .sslz/generated/<name>/preflight.json --output summary` | Live Azure reads only; target read from the `SSLZ_*` variables |
 | Write one planner input from confirmed answers | `node scripts/startup-input-write.mjs --kind <kind> --output .sslz/generated/<name>/<file>.json [--preflight <path>]`, answers as one JSON object on stdin; use `"sslz:prod-subscription"`, `"sslz:nonprod-subscription"`, `"sslz:tenant"` instead of IDs | Schema-validated; writes one ignored local file; approval required first |
 | Select Container Apps, AKS, and extensions | `node scripts/startup-workload-plan.mjs plan --input <path> --output json` | Local JSON only |
 | Rank regions, quota, capacity, model, and GPU evidence | `node scripts/startup-regional-plan.mjs plan --input <path> --output json` | Local JSON only |
@@ -233,14 +235,12 @@ signature-authenticated and report the live write as blocked. Do not present a d
 blockers are clear, the exact artifact set has been reviewed, and the founder asks to enter the approval stage. At that
 point read the current script usage and approval documentation rather than reconstructing a command.
 
-Use an isolated checkout for the synthetic journey when existing reports must be preserved. Its fixed fixture clock
-and synthetic approvals are not current execution authority. After local generation, read the emitted artifacts before
-claiming verification. Generated `.bicepparam` and `.tfvars` files may require additional read-only confirmations in
-Copilot CLI; if confirmation is unavailable, report readback as blocked rather than inferring content from filenames.
+Use an isolated checkout for the synthetic journey to preserve earlier reports; its fixture clock and approvals are not
+execution authority. Read generated artifacts before claiming verification; if the client cannot confirm reading a
+`.bicepparam` or `.tfvars` file, report readback as blocked rather than inferring content from filenames.
 
-The Defender workspace decision and AKS ingress decision are library contracts consumed by the workload, readiness, IaC,
-and deployment paths. Regional retry is bound into the approved deployment integration. Do not call these internal
-libraries as standalone operational tools and do not recreate their rules.
+The Defender workspace and AKS ingress decisions and regional retry are internal libraries of the planners and the
+deployment integration: never call them directly or recreate their rules.
 
 ## Journey routing
 
@@ -262,7 +262,8 @@ Use the greenfield baseline:
 7. Plan workload, region, quota, point-in-time capacity, Foundry model access, GPU eligibility, PostgreSQL regional
    capacity/fallback, and data residency from current supplied evidence.
 8. If Defender for Servers is selected, require an explicit current workspace placement decision. Never accept Azure's
-   default workspace placement as evidence.
+   default workspace placement as evidence. Record the paid plans and placement in the startup input's
+   `security.defender`.
 9. Generate a reviewable SSLZ/IaC plan only after approval to write ignored local artifacts.
 10. Stop at the approval boundary. Provider registration and primary baseline deployment are separate, exact,
     single-purpose approvals with postchecks. Keep provider `apply` blocked in this profile until its approval authenticity

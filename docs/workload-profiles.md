@@ -225,6 +225,15 @@ default for a latency-sensitive production endpoint.
 | Custom GPU inference with Kubernetes requirements | AKS + GPU pool + storage |
 | AI application with defined regional recovery | Compute profile + Foundry + data profile + Hot/Cool plan |
 
+## Defender decision
+
+Record the Defender decision in the input's optional `security.defender`: the six paid-plan choices and the workspace
+placement (`new` with a region, `existing`, `not-needed` or `undecided`). The plan echoes it as `defenderDecision`.
+When Defender for Servers is on, a placement other than `new` or `existing`, or a new workspace without a region,
+blocks the plan. Without the section, the plan carries the advisory decision `security.defender.selection-required`.
+This is a planning record, not evidence: IaC generation still needs the evidence-backed Defender workspace placement
+decision.
+
 ## Stop conditions
 
 The agent stops for architecture review when any of these apply:

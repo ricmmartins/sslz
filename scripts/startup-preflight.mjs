@@ -2,14 +2,25 @@
 
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildTopologyDecision } from "./subscription-topology.mjs";
+import { validateDocument } from "./validate-agent-contracts.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = JSON.parse(
   readFileSync(resolve(root, "agent/checks/check-catalog.json"), "utf8"),
+);
+const preflightResultSchema = JSON.parse(
+  readFileSync(resolve(root, "agent/schemas/preflight-result.schema.json"), "utf8"),
 );
 const catalogById = new Map(catalog.checks.map((check) => [check.id, check]));
 const baselineProviders = [
@@ -40,7 +51,10 @@ function usage(message) {
     console.error(message);
   }
   console.error(
-    "Usage: startup-preflight.sh inspect [--startup-subscription <id> | --prod-subscription <id> --nonprod-subscription <id>] [--profile <id>]... [--output json|text]",
+    "Usage: startup-preflight.sh inspect [--startup-subscription <id> | --prod-subscription <id> --nonprod-subscription <id>] [--profile <id>]... [--output json|text|summary] [--save .sslz/generated/<name>/preflight.json]",
+  );
+  console.error(
+    "       startup-preflight.sh summarize --input .sslz/generated/<name>/preflight.json   (redacted summary, no Azure calls)",
   );
   console.error(
     "With no subscription arguments, the target comes from SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID, or SSLZ_STARTUP_SUBSCRIPTION_ID for one subscription.",
@@ -81,8 +95,14 @@ function targetFromEnvironment(environment = process.env) {
 }
 
 function parseArguments(argv) {
+  if (argv[0] === "summarize") {
+    if (argv.length !== 3 || argv[1] !== "--input" || !argv[2]) {
+      usage("summarize needs exactly --input <saved preflight.json>.");
+    }
+    return { mode: "summarize", inputPath: argv[2] };
+  }
   if (argv[0] !== "inspect") {
-    usage("Only inspect mode is supported.");
+    usage("Only inspect and summarize modes are supported.");
   }
 
   const options = { mode: "inspect", output: "text", profiles: [] };
@@ -106,6 +126,9 @@ function parseArguments(argv) {
       index += 1;
     } else if (argument === "--output" && value) {
       options.output = value;
+      index += 1;
+    } else if (argument === "--save" && value) {
+      options.savePath = value;
       index += 1;
     } else if (argument === "--profile" && value) {
       options.profiles.push(value);
@@ -156,8 +179,11 @@ function parseArguments(argv) {
   }
   options.prodSubscriptionId = options.prodSubscriptionId.toLowerCase();
   options.nonprodSubscriptionId = options.nonprodSubscriptionId.toLowerCase();
-  if (!["json", "text"].includes(options.output)) {
-    usage("--output must be json or text.");
+  if (!["json", "text", "summary"].includes(options.output)) {
+    usage("--output must be json, text or summary.");
+  }
+  if (options.savePath) {
+    options.saveAbsolutePath = generatedOutputPath(options.savePath);
   }
   options.profiles =
     options.profiles.length > 0
@@ -1136,23 +1162,96 @@ function targetRequiredMessage(environment = process.env) {
   ];
 }
 
+// B10: the agent needs the outcome, not the identifiers. The summary keeps check and action ids, statuses and
+// founder-facing text, and drops the target, topology evidence, check evidence and command previews. Any
+// identifier-shaped value left in text is replaced as a last guard.
+function redactedSummary(result, savedTo = null) {
+  const scrub = (value) => String(value).replace(guidPattern, "<id>").replace(emailPattern, "[REDACTED-EMAIL]");
+  const gate = result.planningGate ?? planningGate(result.checks);
+  const gateItem = ({ id, status, summary }) => ({ id, status, summary: scrub(summary) });
+  return {
+    redacted: true,
+    note: "Identifiers, evidence and command previews are omitted. The full result stays in the saved file.",
+    savedTo,
+    runId: result.runId,
+    generatedAt: result.generatedAt,
+    overallStatus: result.overallStatus,
+    selectionMode: result.topologyDecision?.subscriptionTopology?.selectionMode ?? null,
+    subscriptionTopology: result.topologyDecision?.subscriptionTopology?.state ?? null,
+    benefitAssociation: result.topologyDecision?.benefitAssociation?.state ?? null,
+    planningGate: {
+      status: gate.status,
+      summary: scrub(gate.summary),
+      hardStops: gate.hardStops.map(gateItem),
+      mustFixBeforeDeploy: gate.mustFixBeforeDeploy.map(gateItem),
+    },
+    checks: result.checks.map(({ id, status, summary }) => ({ id, status, summary: scrub(summary) })),
+    actions: result.actions.map(({ id, type, summary }) => ({ id, type, summary: scrub(summary) })),
+    counts: result.summary,
+  };
+}
+
+const guidPattern = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
+const generatedRoot = resolve(root, ".sslz/generated");
+
+function generatedOutputPath(path) {
+  const absolute = resolve(root, path);
+  const fromGenerated = relative(generatedRoot, absolute);
+  if (!fromGenerated || fromGenerated.startsWith("..") || isAbsolute(fromGenerated) || !absolute.endsWith(".json")) {
+    usage("--save must name a .json file inside .sslz/generated/.");
+  }
+  let current = root;
+  for (const part of relative(root, absolute).split(sep)) {
+    current = resolve(current, part);
+    if (existsSync(current) && lstatSync(current).isSymbolicLink()) {
+      usage("--save must not pass through a symbolic link.");
+    }
+  }
+  return absolute;
+}
+
+function saveResult(absolute, result) {
+  mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
+  const temporary = `${absolute}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+  renameSync(temporary, absolute);
+  return relative(root, absolute).split(sep).join("/");
+}
+
 function main() {
   const options = parseArguments(process.argv.slice(2));
+  if (options.mode === "summarize") {
+    let saved;
+    try {
+      saved = JSON.parse(readFileSync(resolve(process.cwd(), options.inputPath), "utf8"));
+      validateDocument(preflightResultSchema, saved);
+    } catch (error) {
+      console.error(`Cannot summarize: the file is missing or is not a preflight result (${sanitize(error.message).replace(guidPattern, "<id>")}).`);
+      process.exitCode = 2;
+      return;
+    }
+    console.log(JSON.stringify(redactedSummary(saved), null, 2));
+    return;
+  }
   if (options.targetMissing) {
     for (const line of targetRequiredMessage()) console.error(line);
     process.exitCode = 2;
     return;
   }
   const result = evaluate(options);
+  const savedTo = options.saveAbsolutePath ? saveResult(options.saveAbsolutePath, result) : null;
   if (options.output === "json") {
     console.log(JSON.stringify(result, null, 2));
+  } else if (options.output === "summary") {
+    console.log(JSON.stringify(redactedSummary(result, savedTo), null, 2));
   } else {
     printText(result);
+    if (savedTo) console.log(`\nFull result saved to ${savedTo} (git-ignored).`);
   }
   process.exitCode = ["blocked", "error"].includes(result.overallStatus) ? 1 : 0;
 }
 
-export { HARD_STOP_CHECK_IDS, TARGET_VARIABLES, planningGate, targetFromEnvironment };
+export { HARD_STOP_CHECK_IDS, TARGET_VARIABLES, planningGate, redactedSummary, targetFromEnvironment };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main();

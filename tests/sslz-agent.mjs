@@ -113,6 +113,9 @@ for (const text of [
   "**Learn fallback (required):**",
   "before marking any claim unverified",
   "(`WebFetch` in Claude Code)",
+  "`.sslz/` is git-ignored",
+  "Read only the redacted summary",
+  "`security.defender`",
 ]) {
   assert(
     normalizedProfile.toLowerCase().includes(text.toLowerCase()),
