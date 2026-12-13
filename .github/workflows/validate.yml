@@ -22,6 +22,7 @@ on:
       - 'scripts/startup-preflight.*'
       - 'scripts/startup-status.mjs'
       - 'scripts/startup-input-write.mjs'
+      - 'scripts/start-sslz-agent.sh'
       - 'scripts/subscription-topology.mjs'
       - 'scripts/defender-workspace-placement.mjs'
       - 'scripts/startup-workload-plan.*'
@@ -68,6 +69,7 @@ on:
       - 'scripts/startup-preflight.*'
       - 'scripts/startup-status.mjs'
       - 'scripts/startup-input-write.mjs'
+      - 'scripts/start-sslz-agent.sh'
       - 'scripts/subscription-topology.mjs'
       - 'scripts/defender-workspace-placement.mjs'
       - 'scripts/startup-workload-plan.*'
@@ -137,6 +139,9 @@ jobs:
 
       - name: Test planner input writer
         run: node tests/startup-input-write.mjs
+
+      - name: Test the agent launcher for Copilot CLI, Claude Code and Codex
+        run: node tests/start-sslz-agent.mjs
 
       - name: Test read-only workload planner
         run: node tests/startup-workload-plan.mjs
