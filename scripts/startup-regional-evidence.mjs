@@ -435,6 +435,7 @@ function requirementsFrom(regionalInput, postgresqlInput) {
     requiredVcpusOverride: requirements.requiredVcpus ?? null,
     nodeCount: sizing?.nodeCount ?? null,
     nodeCountSource: sizing?.source ?? null,
+    nodeCountAssumption: sizing?.assumption ?? null,
     foundry,
     postgresqlSku: postgresqlInput?.requirements?.sku ?? null,
   };
@@ -450,6 +451,7 @@ function requiredVcpus(requirements, computeState) {
     return {
       value: requirements.nodeCount * computeState.vcpus,
       source: `${requirements.nodeCount} nodes (${requirements.nodeCountSource}) x ${computeState.vcpus} vCPUs`,
+      ...(requirements.nodeCountAssumption ? { assumption: requirements.nodeCountAssumption } : {}),
     };
   }
   return { value: null, source: requirements.nodeCount === null ? "no node count" : "VM size vCPUs not observed" };
@@ -550,6 +552,7 @@ function collectEnvironment(name, subscriptionId, requirements, collectedAt, exp
     const required = requiredVcpus(requirements, sizeStates[0]);
     if (quota) {
       evidence.quota = { required: required.value, available: quota.available, unit: "vCPUs" };
+      if (required.assumption) evidence.quota.assumption = required.assumption;
     }
     evidence.capacity = { status: "unknown", observedAt: collectedAt };
     const boundaries = residencyBoundaries(region);

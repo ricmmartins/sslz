@@ -150,7 +150,12 @@ for (const name of ["prod", "nonprod"]) {
     assert.deepEqual(evidence.residencyBoundaries, ["United States", "UnitedStates"]);
     assert.deepEqual(evidence.eligibleComputeSkus, ["Standard_D4ds_v5"]);
     // Required vCPUs derived from the workload plan: 3 nodes (AKS profile baseline) x 4 vCPUs. Quota is 0.
-    assert.deepEqual(evidence.quota, { required: 12, available: 0, unit: "vCPUs" });
+    assert.deepEqual(evidence.quota, {
+      required: 12,
+      available: 0,
+      unit: "vCPUs",
+      assumption: "3 nodes assumed; set workload.aksNodeCount to change",
+    });
     assert.equal(section(live, name).details[region].vcpuQuota.requiredSource, "3 nodes (profile-default) x 4 vCPUs");
     assert.equal(evidence.proposedVnetCidr, name === "prod" ? "10.0.0.0/16" : "10.1.0.0/16");
     assert.deepEqual(evidence.foundryDeployments.map(({ available }) => available), [true, true]);
@@ -176,7 +181,10 @@ assert.deepEqual(section(live).details.eastus2.aksVersions.slice(-2), ["1.36", "
 assert.equal(live.regionalPlan.status, "blocked");
 for (const region of ["eastus2", "centralus"]) {
   assert.equal(checkOf(live.regionalPlan, region, "quota.workload.headroom").classification, "fail");
-  assert.match(checkOf(live.regionalPlan, region, "quota.workload.headroom").summary, /0 vCPUs available, 12 required/);
+  assert.equal(
+    checkOf(live.regionalPlan, region, "quota.workload.headroom").summary,
+    "Quota headroom is insufficient: 0 vCPUs available, 12 required. 3 nodes assumed; set workload.aksNodeCount to change.",
+  );
 }
 // PostgreSQL: eastus2 reports zone-redundant HA disabled at region level although the SKU lists it.
 assert.deepEqual(
@@ -268,7 +276,12 @@ const override = run(variant("override", (responses) => grantQuota(responses, "8
 assert.deepEqual(regionEvidence(override, "centralus").quota, { required: 8, available: 8, unit: "vCPUs" });
 assert.equal(section(override).details.centralus.vcpuQuota.requiredSource, "override");
 const sized = run(variant("sized", (responses) => grantQuota(responses)), { regional: regionalInput({ nodeCount: 5 }) });
-assert.equal(regionEvidence(sized, "centralus").quota.required, 20, "5 nodes x 4 vCPUs.");
+assert.deepEqual(regionEvidence(sized, "centralus").quota, { required: 20, available: 100, unit: "vCPUs" }, "5 nodes x 4 vCPUs.");
+assert.equal(
+  checkOf(sized.regionalPlan, "centralus", "quota.workload.headroom").summary,
+  "Quota headroom is sufficient: 100 vCPUs available, 20 required.",
+  "A node count the founder set carries no assumption.",
+);
 const noSizing = regionalInput();
 delete noSizing.workloadPlan.computeSizing;
 const unsized = run(LIVE, { regional: noSizing });

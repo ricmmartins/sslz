@@ -294,6 +294,8 @@ function quotaCheck(input, evidence) {
     return missingCheck(input, CHECK_IDS.quota, evidence, "quota headroom");
   }
   const { required, available, unit } = evidence.quota;
+  // An assumption behind the required count (the default AKS node count) is repeated where the founder reads it.
+  const assumed = (summary) => (evidence.quota.assumption ? `${summary} ${evidence.quota.assumption}.` : summary);
   // Quota blocks only when the required number is known; without it the headroom is a review item.
   if (required === null) {
     return check(
@@ -315,7 +317,7 @@ function quotaCheck(input, evidence) {
       CHECK_IDS.quota,
       "fail",
       evidence.observedAt,
-      `Quota headroom is insufficient: ${available} ${unit} available, ${required} required.`,
+      assumed(`Quota headroom is insufficient: ${available} ${unit} available, ${required} required.`),
     );
   }
   return check(
@@ -323,7 +325,7 @@ function quotaCheck(input, evidence) {
     CHECK_IDS.quota,
     "pass",
     evidence.observedAt,
-    `Quota headroom is sufficient: ${available} ${unit} available, ${required} required.`,
+    assumed(`Quota headroom is sufficient: ${available} ${unit} available, ${required} required.`),
   );
 }
 

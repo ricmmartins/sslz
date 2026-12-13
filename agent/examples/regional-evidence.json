@@ -99,7 +99,8 @@
             "quota": {
               "required": 12,
               "available": 0,
-              "unit": "vCPUs"
+              "unit": "vCPUs",
+              "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
               "status": "unknown",
@@ -143,7 +144,8 @@
             "quota": {
               "required": 12,
               "available": 0,
-              "unit": "vCPUs"
+              "unit": "vCPUs",
+              "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
               "status": "unknown",
@@ -504,7 +506,8 @@
             "quota": {
               "required": 12,
               "available": 0,
-              "unit": "vCPUs"
+              "unit": "vCPUs",
+              "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
               "status": "unknown",
@@ -548,7 +551,8 @@
             "quota": {
               "required": 12,
               "available": 0,
-              "unit": "vCPUs"
+              "unit": "vCPUs",
+              "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
               "status": "unknown",

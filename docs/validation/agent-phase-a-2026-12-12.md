@@ -179,9 +179,11 @@ claude -p --resume "$SID" <same flags> "<turn 2>" >> transcript-1.jsonl   # and 
 
   `account list-locations` is not on the list: the 2026-12-13 live check showed it rejects `--subscription`, and
   without it would read the CLI default subscription (Management). Keep refusing it. That check ran this exact allowlist
-  behind a guard: 38 reads, all allowed, none denied, none outside Identity and Connectivity. Write large responses to
-  the pipe before the guard exits (synchronously, or by setting `process.exitCode`): calling `process.exit` straight
-  after `process.stdout.write` truncated the 146 KB and larger responses in that run.
+  behind a guard: 38 reads, all allowed, none denied, none outside Identity and Connectivity. In that run the guard
+  called `process.exit` straight after `process.stdout.write`, which cut every response to the collector at 146,176
+  bytes (the guard's own captures were complete). The guard now sets `process.exitCode` and lets Node flush the pipe;
+  a 5.6 MB response passes through whole, the real exit status is still forwarded, and denials still exit before any
+  call. It also no longer allows `account list-locations`.
 
 ### Azure reads, all GET or list
 

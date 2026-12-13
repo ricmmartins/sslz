@@ -159,7 +159,12 @@
       "required": ["nodeCount", "source"],
       "properties": {
         "nodeCount": { "type": "integer", "minimum": 1, "maximum": 1000 },
-        "source": { "enum": ["startup-input", "profile-default"] }
+        "source": { "enum": ["startup-input", "profile-default"] },
+        "assumption": {
+          "description": "Present only for the profile default: tells the founder how to change the assumed node count.",
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "architectureReview": {

@@ -363,9 +363,16 @@ function planWorkload(input) {
   // D2: AKS node count for quota sizing. The founder's workload.aksNodeCount wins; otherwise the AKS profile's
 // documented baseline. Required vCPUs are node count x the selected VM size's vCPUs (resolved from SKU evidence).
 function aksSizing(workload) {
-  return workload.aksNodeCount !== undefined
-    ? { nodeCount: workload.aksNodeCount, source: "startup-input" }
-    : { nodeCount: profiles.aks.sizing.baselineNodeCount, source: "profile-default" };
+  if (workload.aksNodeCount !== undefined) {
+    return { nodeCount: workload.aksNodeCount, source: "startup-input" };
+  }
+  const nodeCount = profiles.aks.sizing.baselineNodeCount;
+  return { nodeCount, source: "profile-default", assumption: nodeCountAssumption(nodeCount) };
+}
+
+// The wording a founder sees wherever the default node count sizes quota.
+function nodeCountAssumption(nodeCount) {
+  return `${nodeCount} nodes assumed; set workload.aksNodeCount to change`;
 }
 
 // B5: an absent architecture section leaves the review boundary unresolved; it never means "no review needed".

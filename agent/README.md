@@ -160,7 +160,10 @@ It runs only these read-only Azure CLI commands, each with `--subscription` and 
 built from that allowlist, and the builder refuses any other command, parameter, unsafe value or write verb.
 `account list-locations` is not used: it rejects `--subscription`, and without it would read the CLI default
 subscription. Residency geography comes from `agent/reference/azure-region-geographies.json` (Microsoft Learn region
-list) instead.
+list) instead. That file is reference data, not an observation: refresh it from the
+[regions list](https://learn.microsoft.com/azure/reliability/regions-list) and update its `sourceUpdated` date when
+Azure adds a region. A region missing from it has no residency evidence, so the region is blocked: missing evidence
+until the file lists it.
 
 Per target and region it collects:
 
@@ -169,8 +172,9 @@ Per target and region it collects:
 - service availability and provider registration from the resource providers;
 - VM size availability, restrictions, usable zones and vCPUs;
 - vCPU quota and usage for the VM family, bounded by the regional total. The required count is the workload plan's
-  AKS node count (`workload.aksNodeCount`, or the AKS profile baseline of 3) times the VM size's vCPUs;
-  `regionalRequirements.requiredVcpus` overrides it;
+  AKS node count (`workload.aksNodeCount`, or the AKS profile baseline of 3, one node per zone) times the VM size's
+  vCPUs; `regionalRequirements.requiredVcpus` overrides it. With the baseline, the workload plan and the regional quota
+  check both say "3 nodes assumed; set workload.aksNodeCount to change";
 - AKS versions;
 - Foundry model and deployment-type availability, model lifecycle, and model quota, one result per model, joined on
   each SKU's `usageName`;
