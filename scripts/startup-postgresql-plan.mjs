@@ -607,13 +607,17 @@ function planPostgresql(input) {
 function parseArguments(args) {
   if (args[0] !== "plan") {
     throw new Error(
-      "Usage: startup-postgresql-plan.mjs plan --input <path> [--output json]",
+      "Usage: startup-postgresql-plan.mjs plan --input <path> [--evidence <regional-evidence.json>] [--output json]",
     );
   }
   let inputPath = null;
+  let evidencePath = null;
   for (let index = 1; index < args.length; index += 1) {
     if (args[index] === "--input") {
       inputPath = args[index + 1];
+      index += 1;
+    } else if (args[index] === "--evidence" && args[index + 1]) {
+      evidencePath = args[index + 1];
       index += 1;
     } else if (args[index] === "--output" && args[index + 1] === "json") {
       index += 1;
@@ -624,13 +628,27 @@ function parseArguments(args) {
   if (!inputPath) {
     throw new Error("--input is required.");
   }
-  return { inputPath };
+  return { inputPath, evidencePath };
+}
+
+// Replaces the input's evidence with the PostgreSQL items from a startup-regional-evidence.mjs document.
+function withCollectedEvidence(input, collected) {
+  if (collected?.kind !== "sslz-regional-evidence" || !Array.isArray(collected.postgresql)) {
+    throw new Error("--evidence must be a startup-regional-evidence.mjs output (kind sslz-regional-evidence).");
+  }
+  if (collected.postgresql.length === 0) {
+    throw new Error("--evidence holds no PostgreSQL regions. Collect evidence for at least one candidate region.");
+  }
+  return { ...input, evidence: collected.postgresql };
 }
 
 function main() {
   try {
-    const { inputPath } = parseArguments(process.argv.slice(2));
-    const input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
+    const { inputPath, evidencePath } = parseArguments(process.argv.slice(2));
+    let input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
+    if (evidencePath) {
+      input = withCollectedEvidence(input, JSON.parse(readFileSync(resolve(evidencePath), "utf8")));
+    }
     const plan = planPostgresql(input);
     process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;
@@ -646,6 +664,7 @@ export {
   canonicalJson,
   digest as postgresqlDecisionDigest,
   planPostgresql,
+  withCollectedEvidence,
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

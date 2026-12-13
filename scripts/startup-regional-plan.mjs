@@ -895,9 +895,10 @@ function planRegions(input) {
 function usage() {
   return [
     "Usage:",
-    "  startup-regional-plan.mjs plan --input <path|-> [--output json]",
+    "  startup-regional-plan.mjs plan --input <path|-> [--evidence <regional-evidence.json>] [--output json]",
     "",
     "The planner evaluates supplied evidence only. It makes no Azure calls and generates no IaC.",
+    "--evidence replaces the input's evidence with the regions collected by startup-regional-evidence.mjs.",
   ].join("\n");
 }
 
@@ -910,11 +911,15 @@ function parseArguments(args) {
   }
 
   let inputPath;
+  let evidencePath;
   let output = "json";
   for (let index = 1; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--input") {
       inputPath = args[index + 1];
+      index += 1;
+    } else if (argument === "--evidence") {
+      evidencePath = args[index + 1];
       index += 1;
     } else if (argument === "--output") {
       output = args[index + 1];
@@ -929,7 +934,15 @@ function parseArguments(args) {
   if (output !== "json") {
     throw new Error("The only supported output is json.");
   }
-  return { help: false, inputPath };
+  return { help: false, inputPath, evidencePath };
+}
+
+// Replaces the input's evidence with the regions from a startup-regional-evidence.mjs document.
+function withCollectedEvidence(input, collected) {
+  if (collected?.kind !== "sslz-regional-evidence" || !Array.isArray(collected.regional?.regions)) {
+    throw new Error("--evidence must be a startup-regional-evidence.mjs output (kind sslz-regional-evidence).");
+  }
+  return { ...input, evidence: { regions: collected.regional.regions } };
 }
 
 function main() {
@@ -943,7 +956,14 @@ function main() {
       options.inputPath === "-"
         ? readFileSync(0, "utf8")
         : readFileSync(resolve(process.cwd(), options.inputPath), "utf8");
-    const plan = planRegions(JSON.parse(source));
+    let input = JSON.parse(source);
+    if (options.evidencePath) {
+      input = withCollectedEvidence(
+        input,
+        JSON.parse(readFileSync(resolve(process.cwd(), options.evidencePath), "utf8")),
+      );
+    }
+    const plan = planRegions(input);
     process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;
   } catch (error) {
@@ -952,7 +972,7 @@ function main() {
   }
 }
 
-export { planRegions };
+export { planRegions, withCollectedEvidence };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main();

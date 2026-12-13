@@ -1,0 +1,392 @@
+{
+  "schemaVersion": "1.0.0",
+  "kind": "sslz-regional-evidence",
+  "collector": {
+    "name": "startup-regional-evidence",
+    "version": "1.0.0"
+  },
+  "collectedAt": "2026-08-11T17:00:00.000Z",
+  "expiresAt": "2026-08-12T17:00:00.000Z",
+  "pointInTimeNotice": "Point-in-time evidence: quota and SKU listings do not guarantee capacity at deploy time.",
+  "target": {
+    "mode": "prod-nonprod",
+    "environment": "prod"
+  },
+  "requirements": {
+    "regions": [
+      "eastus2",
+      "centralus"
+    ],
+    "regionsSource": "input",
+    "computeSku": "Standard_D4ds_v5",
+    "gpuSku": null,
+    "requiredVcpus": 8,
+    "foundry": [
+      {
+        "model": "gpt-4.1",
+        "deploymentType": "GlobalStandard"
+      },
+      {
+        "model": "text-embedding-3-small",
+        "deploymentType": "GlobalStandard"
+      }
+    ],
+    "postgresqlSku": "Standard_D4ds_v5"
+  },
+  "readOnlyCommands": [
+    "account list-locations",
+    "aks get-versions",
+    "cognitiveservices model list",
+    "cognitiveservices usage list",
+    "postgres flexible-server list-skus",
+    "provider show",
+    "vm list-skus",
+    "vm list-usage"
+  ],
+  "providers": [
+    {
+      "namespace": "Microsoft.App",
+      "registrationState": "Registered"
+    },
+    {
+      "namespace": "Microsoft.CognitiveServices",
+      "registrationState": "Registered"
+    },
+    {
+      "namespace": "Microsoft.Compute",
+      "registrationState": "Registered"
+    },
+    {
+      "namespace": "Microsoft.ContainerService",
+      "registrationState": "Registered"
+    },
+    {
+      "namespace": "Microsoft.DBforPostgreSQL",
+      "registrationState": "Registered"
+    }
+  ],
+  "regional": {
+    "regions": [
+      {
+        "region": "eastus2",
+        "observedAt": "2026-08-11T17:00:00.000Z",
+        "availableServices": [
+          "Microsoft.App/managedEnvironments",
+          "Microsoft.CognitiveServices/accounts",
+          "Microsoft.Compute/virtualMachines",
+          "Microsoft.ContainerService/managedClusters",
+          "Microsoft.DBforPostgreSQL/flexibleServers"
+        ],
+        "availabilityZonesSupported": true,
+        "eligibleComputeSkus": [
+          "Standard_D4ds_v5"
+        ],
+        "eligibleGpuSkus": [],
+        "quota": {
+          "required": 8,
+          "available": 46,
+          "unit": "vCPUs"
+        },
+        "capacity": {
+          "status": "unknown",
+          "observedAt": "2026-08-11T17:00:00.000Z"
+        },
+        "residencyBoundaries": [
+          "United States",
+          "UnitedStates"
+        ],
+        "foundryDeployments": [
+          {
+            "model": "gpt-4.1",
+            "deploymentType": "GlobalStandard",
+            "available": true
+          },
+          {
+            "model": "text-embedding-3-small",
+            "deploymentType": "GlobalStandard",
+            "available": true
+          }
+        ],
+        "alternates": []
+      },
+      {
+        "region": "centralus",
+        "observedAt": "2026-08-11T17:00:00.000Z",
+        "availableServices": [
+          "Microsoft.App/managedEnvironments",
+          "Microsoft.CognitiveServices/accounts",
+          "Microsoft.Compute/virtualMachines",
+          "Microsoft.ContainerService/managedClusters",
+          "Microsoft.DBforPostgreSQL/flexibleServers"
+        ],
+        "availabilityZonesSupported": true,
+        "eligibleComputeSkus": [
+          "Standard_D4ds_v5"
+        ],
+        "eligibleGpuSkus": [],
+        "quota": {
+          "required": 8,
+          "available": 46,
+          "unit": "vCPUs"
+        },
+        "capacity": {
+          "status": "unknown",
+          "observedAt": "2026-08-11T17:00:00.000Z"
+        },
+        "residencyBoundaries": [
+          "United States",
+          "UnitedStates"
+        ],
+        "foundryDeployments": [
+          {
+            "model": "gpt-4.1",
+            "deploymentType": "GlobalStandard",
+            "available": true
+          },
+          {
+            "model": "text-embedding-3-small",
+            "deploymentType": "GlobalStandard",
+            "available": true
+          }
+        ],
+        "alternates": []
+      }
+    ]
+  },
+  "postgresql": [
+    {
+      "region": "eastus2",
+      "preferenceRank": 1,
+      "source": {
+        "type": "azure-resource-provider",
+        "reference": "az.postgres.flexible-server.list-skus:eastus2",
+        "observedAt": "2026-08-11T17:00:00.000Z",
+        "expiresAt": "2026-08-12T17:00:00.000Z"
+      },
+      "serviceAvailability": "available",
+      "supportedEditions": [
+        {
+          "tier": "Burstable",
+          "sku": "Standard_B2s"
+        },
+        {
+          "tier": "GeneralPurpose",
+          "sku": "Standard_D4ds_v5"
+        }
+      ],
+      "supportedMajorVersions": [
+        15,
+        16
+      ],
+      "zoneSupport": {
+        "available": true,
+        "zones": [
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "residencyBoundaries": [
+        "UnitedStates"
+      ]
+    },
+    {
+      "region": "centralus",
+      "preferenceRank": 2,
+      "source": {
+        "type": "azure-resource-provider",
+        "reference": "az.postgres.flexible-server.list-skus:centralus",
+        "observedAt": "2026-08-11T17:00:00.000Z",
+        "expiresAt": "2026-08-12T17:00:00.000Z"
+      },
+      "serviceAvailability": "available",
+      "supportedEditions": [
+        {
+          "tier": "Burstable",
+          "sku": "Standard_B2s"
+        },
+        {
+          "tier": "GeneralPurpose",
+          "sku": "Standard_D4ds_v5"
+        }
+      ],
+      "supportedMajorVersions": [
+        15,
+        16
+      ],
+      "zoneSupport": {
+        "available": true,
+        "zones": [
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "residencyBoundaries": [
+        "UnitedStates"
+      ]
+    }
+  ],
+  "details": {
+    "eastus2": {
+      "displayName": "East US 2",
+      "vmSizes": [
+        {
+          "name": "Standard_D4ds_v5",
+          "listed": true,
+          "restricted": false,
+          "reasons": [],
+          "zones": [
+            "1",
+            "2",
+            "3"
+          ],
+          "family": "standardDDSv5Family"
+        }
+      ],
+      "vcpuQuota": {
+        "available": 46,
+        "families": [
+          {
+            "family": "standardDDSv5Family",
+            "limit": 50,
+            "currentValue": 4,
+            "available": 46
+          }
+        ],
+        "regional": {
+          "limit": 100,
+          "currentValue": 4,
+          "available": 96
+        }
+      },
+      "aksVersions": [
+        "1.31",
+        "1.32"
+      ],
+      "foundryQuota": [
+        {
+          "model": "gpt-4.1",
+          "deploymentType": "GlobalStandard",
+          "listed": true,
+          "limit": 50,
+          "currentValue": 0,
+          "available": 50,
+          "unit": "Count"
+        },
+        {
+          "model": "text-embedding-3-small",
+          "deploymentType": "GlobalStandard",
+          "listed": true,
+          "limit": 150,
+          "currentValue": 10,
+          "available": 140,
+          "unit": "Count"
+        }
+      ],
+      "postgresql": {
+        "selectedSku": "Standard_D4ds_v5",
+        "supportedMajorVersions": [
+          15,
+          16
+        ],
+        "zoneRedundantHaSupported": true,
+        "zones": [
+          "1",
+          "2",
+          "3"
+        ],
+        "editions": [
+          "Burstable",
+          "GeneralPurpose"
+        ]
+      }
+    },
+    "centralus": {
+      "displayName": "Central US",
+      "vmSizes": [
+        {
+          "name": "Standard_D4ds_v5",
+          "listed": true,
+          "restricted": false,
+          "reasons": [],
+          "zones": [
+            "1",
+            "2",
+            "3"
+          ],
+          "family": "standardDDSv5Family"
+        }
+      ],
+      "vcpuQuota": {
+        "available": 46,
+        "families": [
+          {
+            "family": "standardDDSv5Family",
+            "limit": 50,
+            "currentValue": 4,
+            "available": 46
+          }
+        ],
+        "regional": {
+          "limit": 100,
+          "currentValue": 4,
+          "available": 96
+        }
+      },
+      "aksVersions": [
+        "1.31",
+        "1.32"
+      ],
+      "foundryQuota": [
+        {
+          "model": "gpt-4.1",
+          "deploymentType": "GlobalStandard",
+          "listed": true,
+          "limit": 50,
+          "currentValue": 0,
+          "available": 50,
+          "unit": "Count"
+        },
+        {
+          "model": "text-embedding-3-small",
+          "deploymentType": "GlobalStandard",
+          "listed": true,
+          "limit": 150,
+          "currentValue": 10,
+          "available": 140,
+          "unit": "Count"
+        }
+      ],
+      "postgresql": {
+        "selectedSku": "Standard_D4ds_v5",
+        "supportedMajorVersions": [
+          15,
+          16
+        ],
+        "zoneRedundantHaSupported": true,
+        "zones": [
+          "1",
+          "2",
+          "3"
+        ],
+        "editions": [
+          "Burstable",
+          "GeneralPurpose"
+        ]
+      }
+    }
+  },
+  "notCollected": [
+    "allowedByPolicy",
+    "proposedVnetCidr",
+    "latencyRank",
+    "estimatedMonthlyCost",
+    "capacity (always unknown: no read-only call reports deploy-time capacity)",
+    "postgresql.supportedExtensions",
+    "postgresql.recovery",
+    "postgresql.quota",
+    "postgresql.estimatedMonthlyCost"
+  ],
+  "readErrors": []
+}

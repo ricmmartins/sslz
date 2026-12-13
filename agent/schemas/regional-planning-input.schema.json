@@ -77,6 +77,11 @@
         "gpuSku": {
           "type": ["string", "null"]
         },
+        "requiredVcpus": {
+          "description": "Optional. The vCPUs the workload needs in the selected VM family. The evidence collector copies it into quota.required; without it the quota check is blocked: missing evidence.",
+          "type": "integer",
+          "minimum": 1
+        },
         "foundry": {
           "description": "The Foundry models the workload needs. An array lists several models (for example chat and embeddings), each checked separately; a single object is still accepted.",
           "oneOf": [

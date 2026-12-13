@@ -19,6 +19,7 @@ boundaries, synthetic and hosted validation, historical live preview evidence, a
 | `schemas/deployment-plan.schema.json` | Reviewable SSLZ deployment plan |
 | `schemas/workload-profile-plan.schema.json` | Read-only workload profile selection |
 | `schemas/regional-planning-input.schema.json` | Timestamped, supplied regional evidence |
+| `schemas/regional-evidence.schema.json` | Point-in-time regional evidence from the read-only collector, with no identifiers |
 | `schemas/regional-capacity-plan.schema.json` | Read-only regional and capacity recommendation |
 | `schemas/postgresql-source-assessment.schema.json` | Non-secret PostgreSQL source inventory and operational evidence |
 | `schemas/postgresql-migration-plan-input.schema.json` | Read-only PostgreSQL migration assessment and target evidence input |
@@ -136,6 +137,46 @@ provider, assigns a role, changes billing, or deploys resources.
 Repeat `--profile` for every selected compute or extension profile. When omitted, preflight preserves the baseline
 Container Apps behavior. AKS inspection therefore requests `--profile aks` and checks
 `Microsoft.ContainerService` without imposing that provider on unrelated workloads.
+
+## Collect regional evidence (read-only)
+
+```bash
+node scripts/startup-regional-evidence.mjs collect \
+  --input agent/examples/regional-planning-input.json \
+  --save .sslz/generated/<name>/regional-evidence.json
+```
+
+The collector reads the target subscription from `SSLZ_PROD_SUBSCRIPTION_ID` (or `SSLZ_STARTUP_SUBSCRIPTION_ID`) and
+takes no subscription argument. It takes the candidate regions, VM size, `requiredVcpus` and Foundry models from
+`--input`; without it the documented defaults are `eastus2` and `centralus` with `Standard_D4ds_v5`. Add
+`--postgresql-input <path>` to read zone and HA support for that input's exact PostgreSQL SKU and its allowed locations.
+
+It runs only these read-only Azure CLI commands, each with `--subscription` and `--output json`:
+`account list-locations`, `provider show --namespace`, `vm list-skus --location --resource-type virtualMachines --all`,
+`vm list-usage --location`, `aks get-versions --location`, `cognitiveservices model list --location`,
+`cognitiveservices usage list --location` and `postgres flexible-server list-skus --location`. Every argument list is
+built from that allowlist, and the builder refuses any other command, parameter, unsafe value or write verb.
+
+It collects vCPU quota and usage for the selected VM family (bounded by the regional total), VM size availability,
+restrictions and usable zones, AKS versions, Foundry model and deployment-type availability with model quota usage (one
+result per model), PostgreSQL Flexible Server editions, SKUs, major versions, zone-redundant HA and zones, provider
+registration state, and the region's geography for residency. A failed read is recorded in `readErrors` and its item is
+left out, so the planners report it as blocked: missing evidence.
+
+Point-in-time evidence: quota and SKU listings do not guarantee capacity at deploy time. Capacity is always
+`unknown`. Allowed-location policy, the proposed VNet, latency rank, estimated cost, PostgreSQL extensions, recovery
+minimums and quota are never collected; supply them or leave them blocked.
+
+The default output is a redacted summary with no identifiers; `--output json` prints the full evidence, which contains
+no tenant or subscription identifiers either. Saved files go only under `.sslz/generated/` with mode `600`. Feed the
+evidence to the planners:
+
+```bash
+node scripts/startup-regional-plan.mjs plan --input <regional-input.json> \
+  --evidence .sslz/generated/<name>/regional-evidence.json
+node scripts/startup-postgresql-plan.mjs plan --input <postgresql-input.json> \
+  --evidence .sslz/generated/<name>/regional-evidence.json
+```
 
 ## Plan a workload profile
 
