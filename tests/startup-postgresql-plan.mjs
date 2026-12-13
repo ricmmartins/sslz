@@ -201,7 +201,7 @@ const quotaUnknown = candidateByRegion(
 );
 assert.equal(
   checkById(quotaUnknown, POSTGRESQL_CHECK_IDS.quota).classification,
-  "unresolved",
+  "review",
 );
 
 const capacityFailure = candidateByRegion(
@@ -218,7 +218,7 @@ const capacityUnknown = candidateByRegion(
 );
 assert.equal(
   checkById(capacityUnknown, POSTGRESQL_CHECK_IDS.capacity).classification,
-  "unresolved",
+  "review",
 );
 
 const recoveryFailure = candidateByRegion(
@@ -306,21 +306,40 @@ partialInput.evidence = [
 ];
 const partialPlan = planPostgresql(partialInput);
 validateDocument(outputSchema, partialPlan);
-assert.equal(partialPlan.status, "blocked");
 const partialTarget = partialPlan.candidates.find(({ region }) => region === "eastus2");
-assert.equal(partialTarget.disposition, "unresolved");
+// Collected evidence alone (editions, major versions, zones, policy, residency) is usable: the region is eligible
+// and every item that only needs review before deploy is listed, not blocking.
+assert.equal(partialTarget.disposition, "eligible");
+assert.equal(partialPlan.status, "ready");
 assert.deepEqual(
-  partialTarget.reasons.map(({ code }) => code),
+  partialTarget.reasons.map(({ code, classification }) => [code, classification]),
   [
-    "postgresql.evidence.missing.capacity",
-    "postgresql.evidence.missing.estimatedmonthlycost",
-    "postgresql.evidence.missing.quota",
-    "postgresql.evidence.missing.recovery",
-    "postgresql.evidence.missing.supportedextensions",
-    "postgresql.version.minor-unobserved",
+    ["postgresql.review.capacity", "review"],
+    ["postgresql.review.estimatedmonthlycost", "review"],
+    ["postgresql.review.quota", "review"],
+    ["postgresql.review.recovery", "review"],
+    ["postgresql.review.supportedextensions", "review"],
+    ["postgresql.version.minor-unobserved", "review"],
   ],
 );
-assert(partialTarget.reasons.every(({ classification, summary }) => classification === "unresolved" && summary.startsWith("Blocked: missing evidence")));
+assert(partialTarget.reasons.every(({ summary }) => summary.startsWith("Needs review before deploy")));
+assert.deepEqual(
+  partialPlan.reviewItems.map(({ code }) => code),
+  partialTarget.reasons.map(({ code }) => code),
+);
+assert.deepEqual(
+  partialTarget.checks.map(({ classification }) => classification),
+  ["review", "review", "review", "review", "review", "pass"],
+);
+assert(!("reviewItems" in planPostgresql(base)), "Full evidence carries no review items.");
+// A blocking item that is missing (here the allowed-location policy) still blocks.
+const noPolicy = structuredClone(partialInput);
+delete noPolicy.evidence[0].allowedByPolicy;
+const noPolicyTarget = planPostgresql(noPolicy).candidates.find(({ region }) => region === "eastus2");
+assert.equal(noPolicyTarget.disposition, "unresolved");
+assert(noPolicyTarget.reasons.some(
+  ({ code, classification }) => code === "postgresql.evidence.missing.allowedbypolicy" && classification === "unresolved",
+));
 assert.equal(partialTarget.evidence.supportedMajorVersions.length, 2);
 // PostgreSQL HA (zone redundancy) not available: rejected, not merely unresolved.
 const noHa = partialPlan.candidates.find(({ region }) => region === "centralus");

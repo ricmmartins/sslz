@@ -360,7 +360,15 @@ function planWorkload(input) {
     });
   }
 
-  // B5: an absent architecture section leaves the review boundary unresolved; it never means "no review needed".
+  // D2: AKS node count for quota sizing. The founder's workload.aksNodeCount wins; otherwise the AKS profile's
+// documented baseline. Required vCPUs are node count x the selected VM size's vCPUs (resolved from SKU evidence).
+function aksSizing(workload) {
+  return workload.aksNodeCount !== undefined
+    ? { nodeCount: workload.aksNodeCount, source: "startup-input" }
+    : { nodeCount: profiles.aks.sizing.baselineNodeCount, source: "profile-default" };
+}
+
+// B5: an absent architecture section leaves the review boundary unresolved; it never means "no review needed".
   const architectureUnresolved = input.architecture === undefined;
   if (architectureUnresolved) {
     unresolvedDecisions.unshift({
@@ -397,6 +405,7 @@ function planWorkload(input) {
     unresolvedDecisions,
     costAssumptions: costAssumptions(input, selectedProfiles),
     defenderDecision: defender.decision,
+    ...(computeProfile === "aks" ? { computeSizing: aksSizing(workload) } : {}),
     architectureReview: {
       required: architectureUnresolved ? "unresolved" : false,
       reasons: [],

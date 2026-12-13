@@ -162,18 +162,22 @@ node scripts/startup-postgresql-plan.mjs plan \
 Candidate evidence is point-in-time and region-specific. It records service availability, exact edition/tier/SKU,
 engine major and minor version, extensions, zone support, quota eligibility, capacity state, residency, estimated monthly
 cost, and source observation/expiry. Unsupported edition or version, extension mismatch, insufficient quota, unavailable
-capacity, unknown or stale capacity, policy denial, residency rejection, unsupported recovery targets, and cost-ceiling
-breaches remain distinct blocking reasons.
+capacity, stale evidence, policy denial, residency rejection, unsupported recovery targets, and cost-ceiling
+breaches remain distinct blocking reasons; unknown quota or capacity is a review item before deploy.
 
 Every candidate also emits an auditable runtime result for each PostgreSQL catalog check: edition/version, extensions,
 quota, capacity, recovery, and Bicep/Terraform parameter parity. A fallback can be selected only when all six results pass;
 stale evidence produces unresolved evidence-backed checks, and readiness revalidates the exact check set before IaC
 planning.
 
-Evidence may be partial. Only `region`, `preferenceRank` and `source` are required. Each absent item adds an unresolved
-`postgresql.evidence.missing.<field>` reason ("Blocked: missing evidence: …"). `supportedMajorVersions` records a SKU
-listing that shows major versions only: a missing major rejects the candidate, and a listed major leaves the exact
-minor version unresolved.
+Evidence may be partial. Only `region`, `preferenceRank` and `source` are required. Blocking items (service
+availability, edition and SKU, major version, zone and HA support, policy, residency) that are absent add an unresolved
+`postgresql.evidence.missing.<field>` reason ("Blocked: missing evidence: …"). Review items (extensions, recovery
+minimums, quota, capacity, cost) that are absent or `unknown` add a `postgresql.review.<field>` reason and a `review`
+check ("Needs review before deploy: …"); they do not block selection and are listed in the plan's `reviewItems`. The
+deploy-readiness gate still requires every PostgreSQL check to pass. `supportedMajorVersions` records a SKU listing
+that shows major versions only: a missing major rejects the candidate, and a listed major leaves the exact minor
+version as a review item.
 
 **Nonprod default:**
 

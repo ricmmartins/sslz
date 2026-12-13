@@ -146,30 +146,47 @@ node scripts/startup-regional-evidence.mjs collect \
   --save .sslz/generated/<name>/regional-evidence.json
 ```
 
-The collector reads the target subscription from `SSLZ_PROD_SUBSCRIPTION_ID` (or `SSLZ_STARTUP_SUBSCRIPTION_ID`) and
-takes no subscription argument. It takes the candidate regions, VM size, `requiredVcpus` and Foundry models from
-`--input`; without it the documented defaults are `eastus2` and `centralus` with `Standard_D4ds_v5`. Add
-`--postgresql-input <path>` to read zone and HA support for that input's exact PostgreSQL SKU and its allowed locations.
+The collector reads both targets from `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` and writes each
+to its own section (`environments.prod`, `environments.nonprod`). In one-subscription mode
+(`SSLZ_STARTUP_SUBSCRIPTION_ID`) it writes one `environments.startup` section. It takes no subscription argument.
+It takes the candidate regions, VM size and Foundry models from `--input`; without it the documented defaults are
+`eastus2` and `centralus` with `Standard_D4ds_v5`. Add `--postgresql-input <path>` to read zone and HA support for that
+input's exact PostgreSQL SKU and its allowed locations.
 
 It runs only these read-only Azure CLI commands, each with `--subscription` and `--output json`:
-`account list-locations`, `provider show --namespace`, `vm list-skus --location --resource-type virtualMachines --all`,
+`policy assignment list`, `provider show --namespace`, `vm list-skus --location --resource-type virtualMachines --all`,
 `vm list-usage --location`, `aks get-versions --location`, `cognitiveservices model list --location`,
 `cognitiveservices usage list --location` and `postgres flexible-server list-skus --location`. Every argument list is
 built from that allowlist, and the builder refuses any other command, parameter, unsafe value or write verb.
+`account list-locations` is not used: it rejects `--subscription`, and without it would read the CLI default
+subscription. Residency geography comes from `agent/reference/azure-region-geographies.json` (Microsoft Learn region
+list) instead.
 
-It collects vCPU quota and usage for the selected VM family (bounded by the regional total), VM size availability,
-restrictions and usable zones, AKS versions, Foundry model and deployment-type availability with model quota usage (one
-result per model), PostgreSQL Flexible Server editions, SKUs, major versions, zone-redundant HA and zones, provider
-registration state, and the region's geography for residency. A failed read is recorded in `readErrors` and its item is
-left out, so the planners report it as blocked: missing evidence.
+Per target and region it collects:
+
+- allowed-location policy from the subscription's assignments (assignment parameters only; initiative defaults are not
+  expanded);
+- service availability and provider registration from the resource providers;
+- VM size availability, restrictions, usable zones and vCPUs;
+- vCPU quota and usage for the VM family, bounded by the regional total. The required count is the workload plan's
+  AKS node count (`workload.aksNodeCount`, or the AKS profile baseline of 3) times the VM size's vCPUs;
+  `regionalRequirements.requiredVcpus` overrides it;
+- AKS versions;
+- Foundry model and deployment-type availability, model lifecycle, and model quota, one result per model, joined on
+  each SKU's `usageName`;
+- PostgreSQL Flexible Server editions, SKUs, major versions, zones and zone-redundant HA (a region-level "Disabled"
+  wins over a SKU that lists it);
+- the proposed VNet range, set to the SSLZ default for the environment (production `10.0.0.0/16`, non-production
+  `10.1.0.0/16`). The SSLZ has no default secondary-region range, so cool or warm plans must supply a distinct one.
+
+A failed read is recorded in that section's `readErrors` and its item is left out.
 
 Point-in-time evidence: quota and SKU listings do not guarantee capacity at deploy time. Capacity is always
-`unknown`. Allowed-location policy, the proposed VNet, latency rank, estimated cost, PostgreSQL extensions, recovery
-minimums and quota are never collected; supply them or leave them blocked.
+`unknown`.
 
 The default output is a redacted summary with no identifiers; `--output json` prints the full evidence, which contains
 no tenant or subscription identifiers either. Saved files go only under `.sslz/generated/` with mode `600`. Feed the
-evidence to the planners:
+evidence to the planners (the production section by default; `--evidence-environment nonprod` for the other):
 
 ```bash
 node scripts/startup-regional-plan.mjs plan --input <regional-input.json> \
@@ -207,10 +224,19 @@ Exit status is `0` only for executable readiness, `1` for blocked or review-requ
 checked separately and reported in the candidate's `foundryModelChecks`; the region's Foundry check passes only when
 every model passes. A single `{model, deploymentType}` object is still accepted.
 
-Evidence may be empty or partial: only `region` and `observedAt` are required per region. Each absent item makes its
-check `unresolved` with the summary "Blocked: missing evidence: …", lists the field in the candidate's
-`missingEvidence`, and adds an `evidence.collect.<region>` action. The plan never fails for missing evidence, and it
-never treats a missing item as a pass.
+Evidence may be empty or partial: only `region` and `observedAt` are required per region. Missing evidence is split
+into two kinds; neither ever makes the planner fail, and neither is treated as a pass:
+
+- **Blocking** (decides whether a region works): allowed-location policy, service availability, zones, VM size
+  availability and restrictions, quota when a required count is known, each Foundry model, residency, and the address
+  space where it applies. A missing item makes its check `unresolved` ("Blocked: missing evidence: …") and adds an
+  `evidence.collect.<region>` action.
+- **Review before deploy**: unknown capacity, quota with no required count, latency rank and cost. These checks are
+  `review` ("Needs review before deploy: …") and are listed in the plan's `reviewItems`. They never block selection.
+
+A single-region plan with a selected primary and review items is `review-required`, not `ready`, so a founder with
+collected evidence and no other input gets a usable plan unless a blocking item fails. Deploy readiness is unchanged:
+its separately attested regional evidence must still pass.
 
 ## Generate local IaC review inputs
 

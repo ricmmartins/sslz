@@ -152,6 +152,16 @@
         "workspacePlacement": { "type": ["object", "null"] }
       }
     },
+    "computeSizing": {
+      "description": "AKS only: the node count used to size vCPU quota, from the startup input or the AKS profile baseline.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeCount", "source"],
+      "properties": {
+        "nodeCount": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "source": { "enum": ["startup-input", "profile-default"] }
+      }
+    },
     "architectureReview": {
       "type": "object",
       "additionalProperties": false,

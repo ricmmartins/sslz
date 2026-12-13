@@ -2,7 +2,8 @@
 
 // B4: read-only regional evidence collector.
 //
-// Reads the target subscription from SSLZ_* (the same model as startup-preflight.mjs), takes the candidate regions
+// Reads both target subscriptions from SSLZ_* (the same model as startup-preflight.mjs) into separate sections,
+// takes the candidate regions
 // from a regional planning input (or the documented defaults), and collects point-in-time evidence with read-only
 // Azure CLI calls only. Every Azure CLI argument list is built by buildAzArgs from the READ_COMMANDS allowlist, so no
 // write, delete, register, deploy or REST command can be built. The output is evidence that
@@ -36,7 +37,7 @@ const DEFAULTS = {
 // The only Azure CLI commands the collector can run. All are list/show/get reads. Each entry names the parameters
 // it may take; every value must match SAFE_VALUE, and --subscription and --output json are always appended.
 const READ_COMMANDS = Object.freeze({
-  "account list-locations": { parameters: [], flags: [] },
+  "policy assignment list": { parameters: [], flags: [] },
   "provider show": { parameters: ["--namespace"], flags: [] },
   "vm list-skus": { parameters: ["--location", "--resource-type"], flags: ["--all"] },
   "vm list-usage": { parameters: ["--location"], flags: [] },
@@ -177,23 +178,21 @@ const normalizeRegion = (value) => String(value ?? "").toLowerCase().replace(/\s
 const unique = (values) => [...new Set(values)];
 const toNumber = (value) => (value === undefined || value === null || value === "" ? null : Number(value));
 
-// Regions, residency and the display-name map from account list-locations.
-function locationIndex(locations) {
-  const byName = new Map();
-  for (const location of locations ?? []) {
-    byName.set(location.name, location);
-    byName.set(normalizeRegion(location.displayName), location);
-  }
-  return byName;
-}
+// Residency geography from checked-in reference data (Microsoft Learn's region list). Live check, 2026-12-13:
+// az account list-locations rejects --subscription, and without it reads the CLI default subscription, which is
+// never a collection target. Provider resource-type locations are display names ("East US 2"); lower-casing them
+// without spaces gives the region name.
+const REGION_GEOGRAPHIES = JSON.parse(
+  readFileSync(resolve(root, "agent/reference/azure-region-geographies.json"), "utf8"),
+);
 
-function residencyBoundaries(location) {
-  const geography = location?.metadata?.geography;
+function residencyBoundaries(region) {
+  const geography = REGION_GEOGRAPHIES.regions[region];
   if (!geography) return undefined;
   return unique([geography, geography.replace(/\s+/g, "")]);
 }
 
-function providerEvidence(providers, locations) {
+function providerEvidence(providers) {
   return PROVIDERS.map(({ namespace, resourceType }) => {
     const provider = providers[namespace];
     if (!provider) {
@@ -202,9 +201,7 @@ function providerEvidence(providers, locations) {
     const type = (provider.resourceTypes ?? []).find(
       (item) => String(item.resourceType).toLowerCase() === resourceType.toLowerCase(),
     );
-    const regions = (type?.locations ?? []).map(
-      (displayName) => locations.get(normalizeRegion(displayName))?.name ?? normalizeRegion(displayName),
-    );
+    const regions = (type?.locations ?? []).map(normalizeRegion);
     return {
       namespace,
       service: `${namespace}/${resourceType}`,
@@ -218,7 +215,7 @@ function providerEvidence(providers, locations) {
 function vmSkuState(skus, name, region) {
   const sku = (skus ?? []).find((item) => item.name?.toLowerCase() === name.toLowerCase());
   if (!sku) {
-    return { name, listed: false, restricted: true, reasons: ["not offered in this region"], zones: [], family: null };
+    return { name, listed: false, restricted: true, reasons: ["not offered in this region"], zones: [], family: null, vcpus: null };
   }
   const zonesOffered =
     (sku.locationInfo ?? []).find((info) => normalizeRegion(info.location) === region)?.zones ?? [];
@@ -241,6 +238,7 @@ function vmSkuState(skus, name, region) {
     ),
     zones,
     family: sku.family ?? null,
+    vcpus: Number((sku.capabilities ?? []).find((item) => item.name === "vCPUs")?.value) || null,
   };
 }
 
@@ -293,34 +291,42 @@ function aksVersions(result) {
 }
 
 // Foundry model and SKU availability from model list, and quota usage from usage list, one result per model.
+// Live check, 2026-12-13: each model SKU names its quota row in usageName, and that name does not always repeat the
+// model name (gpt-4.1 is counted as OpenAI.GlobalStandard.gpt4.1). Match on usageName; fall back to the
+// <kind>.<deploymentType>.<model> pattern only when a SKU has none. Usage values are floats.
 function foundryEvidence(models, usage, selections) {
   if (models === undefined) return { deployments: undefined, quota: [] };
   const quota = [];
   const deployments = selections.map(({ model, deploymentType }) => {
-    const listed = (models ?? []).some(
-      (item) =>
-        item.model?.name === model &&
-        (item.model?.skus ?? []).some((sku) => sku.name === deploymentType),
+    const entries = (models ?? []).filter((item) => item.model?.name === model);
+    const skus = entries.flatMap((item) =>
+      (item.model?.skus ?? [])
+        .filter((sku) => sku.name === deploymentType)
+        .map((sku) => ({ ...sku, kind: item.kind })),
+    );
+    const listed = skus.length > 0;
+    const usageNames = unique(
+      skus.map((sku) => sku.usageName ?? `${sku.kind}.${deploymentType}.${model}`),
     );
     const usageRow =
       usage === undefined
         ? undefined
-        : (usage ?? []).find((item) => {
-            const name = String(item.name?.value ?? "");
-            return name.endsWith(`.${deploymentType}.${model}`);
-          });
+        : (usage ?? []).find((item) => usageNames.includes(String(item.name?.value ?? "")));
     const available =
       usageRow === undefined || usageRow === null
         ? null
         : Math.max(0, (toNumber(usageRow.limit) ?? 0) - (toNumber(usageRow.currentValue) ?? 0));
+    const lifecycle = unique(entries.map((item) => item.model?.lifecycleStatus).filter(Boolean));
     quota.push({
       model,
       deploymentType,
       listed,
+      usageName: usageRow ? String(usageRow.name.value) : usageNames[0] ?? null,
       limit: usageRow ? toNumber(usageRow.limit) : null,
       currentValue: usageRow ? toNumber(usageRow.currentValue) : null,
       available,
       unit: usageRow?.unit ?? null,
+      lifecycleStatus: lifecycle.length ? lifecycle.join(", ") : null,
     });
     return {
       model,
@@ -331,37 +337,48 @@ function foundryEvidence(models, usage, selections) {
   return { deployments, quota };
 }
 
-// PostgreSQL Flexible Server editions, SKUs, major versions, HA and zone support from list-skus. Both the current
-// (supportedServerSkus) and the older (supportedServerVersions[].supportedVcores) response shapes are read.
+// PostgreSQL Flexible Server capabilities from list-skus. Live check, 2026-12-13: editions are under
+// supportedServerEditions (the older shape used supportedFlexibleServerEditions with supportedServerVersions[]
+// .supportedVcores; both are read), major versions under the top-level supportedServerVersions, and feature flags
+// are "Enabled"/"Disabled" strings. A region-level zoneRedundantHaSupported of "Disabled" wins over a SKU that
+// lists ZoneRedundant: the subscription cannot create zone-redundant HA there.
+const enabled = (value) => value === true || String(value).toLowerCase() === "enabled";
+const disabled = (value) => value === false || String(value).toLowerCase() === "disabled";
+
 function postgresqlCapabilities(capabilities, selectedSku) {
   if (capabilities === undefined) return undefined;
   const editions = [];
   const majors = new Set();
   const zones = new Set();
-  let zoneRedundantHa = false;
+  let regionHa = null;
+  let anySkuHa = false;
   let selected = null;
-  for (const capability of capabilities ?? []) {
+  const usable = (item) => !disabled(item?.status) && !enabled(item?.restricted);
+  const live = (capabilities ?? []).filter(usable);
+  for (const capability of live) {
     if (capability.zone && capability.zone !== "none") zones.add(String(capability.zone));
-    if (capability.zoneRedundantHaSupported === true) zoneRedundantHa = true;
-    if ((capability.supportedHAMode ?? capability.supportedHaMode ?? []).includes("ZoneRedundant")) {
-      zoneRedundantHa = true;
+    if (capability.zoneRedundantHaSupported !== undefined && capability.zoneRedundantHaSupported !== null) {
+      regionHa = (regionHa ?? true) && enabled(capability.zoneRedundantHaSupported);
     }
-    for (const version of capability.supportedServerVersions ?? []) majors.add(Number(version.name));
-    for (const edition of capability.supportedFlexibleServerEditions ?? []) {
+    if ((capability.supportedHAMode ?? capability.supportedHaMode ?? []).includes("ZoneRedundant")) anySkuHa = true;
+    for (const version of capability.supportedServerVersions ?? []) {
+      if (usable(version)) majors.add(Number(version.name));
+    }
+    for (const edition of [
+      ...(capability.supportedServerEditions ?? []),
+      ...(capability.supportedFlexibleServerEditions ?? []),
+    ].filter(usable)) {
       for (const version of edition.supportedServerVersions ?? []) {
         majors.add(Number(version.name));
-        for (const vcore of version.supportedVcores ?? []) {
-          editions.push({ tier: edition.name, sku: vcore.name });
-        }
+        for (const vcore of version.supportedVcores ?? []) editions.push({ tier: edition.name, sku: vcore.name });
       }
-      for (const sku of edition.supportedServerSkus ?? []) {
+      for (const sku of (edition.supportedServerSkus ?? []).filter(usable)) {
         editions.push({ tier: edition.name, sku: sku.name });
+        const skuHa = (sku.supportedHaMode ?? []).includes("ZoneRedundant");
+        if (skuHa) anySkuHa = true;
         for (const zone of sku.supportedZones ?? []) zones.add(String(zone));
         if (selectedSku && sku.name === selectedSku) {
-          selected = {
-            zones: (sku.supportedZones ?? []).map(String),
-            zoneRedundantHa: (sku.supportedHaMode ?? []).includes("ZoneRedundant"),
-          };
+          selected = { zones: (sku.supportedZones ?? []).map(String), zoneRedundantHa: skuHa };
         }
       }
     }
@@ -374,13 +391,16 @@ function postgresqlCapabilities(capabilities, selectedSku) {
     return true;
   });
   const zoneList = (selected ? selected.zones : [...zones]).filter((zone) => /^[1-3]$/.test(zone)).sort();
-  const haAvailable = selected ? selected.zoneRedundantHa : zoneRedundantHa;
+  const skuHa = selected ? selected.zoneRedundantHa : anySkuHa;
+  const haAvailable = regionHa === false ? false : skuHa;
   return {
-    serviceAvailability: (capabilities ?? []).length > 0 ? "available" : "unavailable",
+    serviceAvailability: live.length > 0 ? "available" : "unavailable",
     supportedEditions,
     supportedMajorVersions: [...majors].filter((value) => Number.isInteger(value) && value >= 11).sort((a, b) => a - b),
     zoneSupport: { available: haAvailable && zoneList.length >= 2, zones: haAvailable ? zoneList : [] },
     zoneRedundantHaSupported: haAvailable,
+    regionZoneRedundantHa: regionHa,
+    skuZoneRedundantHa: skuHa,
   };
 }
 
@@ -406,41 +426,85 @@ function requirementsFrom(regionalInput, postgresqlInput) {
     ...(requirements.secondaryCandidates ?? []),
     ...(postgresqlInput?.allowedLocations ?? []),
   ]);
+  const sizing = regionalInput?.workloadPlan?.computeSizing ?? null;
   return {
     regions: regions.length ? regions : DEFAULTS.regions,
     regionsSource: regions.length ? "input" : "defaults",
     computeSku: requirements.computeSku ?? DEFAULTS.computeSku,
     gpuSku: requirements.gpuSku ?? null,
-    requiredVcpus: requirements.requiredVcpus ?? null,
+    requiredVcpusOverride: requirements.requiredVcpus ?? null,
+    nodeCount: sizing?.nodeCount ?? null,
+    nodeCountSource: sizing?.source ?? null,
     foundry,
     postgresqlSku: postgresqlInput?.requirements?.sku ?? null,
   };
 }
 
-function collect({ regionalInput = null, postgresqlInput = null, environment = process.env, now = new Date() } = {}) {
-  const target = targetFromEnvironment(environment);
-  if (target.error) throw new UsageError(target.error);
-  if (target.missing) {
-    throw new UsageError(
-      `No target subscription is set. Restart through scripts/start-sslz-agent.sh, or set ${TARGET_VARIABLES.prod} and ${TARGET_VARIABLES.nonprod} (or ${TARGET_VARIABLES.startup}). Nothing in Azure was read or changed.`,
-    );
+// D2: required vCPUs = node count (from the workload plan) x the VM size's vCPUs (from the SKU listing).
+// regionalRequirements.requiredVcpus overrides it. Unknown stays null, which the planner lists as a review item.
+function requiredVcpus(requirements, computeState) {
+  if (requirements.requiredVcpusOverride !== null) {
+    return { value: requirements.requiredVcpusOverride, source: "override" };
   }
-  const subscriptionId = target.startupSubscriptionId ?? target.prodSubscriptionId;
-  const requirements = requirementsFrom(regionalInput, postgresqlInput);
-  for (const region of requirements.regions) {
-    if (!/^[a-z0-9]+$/.test(region)) throw new UsageError(`Region names must be plain Azure region names: ${sanitize(region)}`);
+  if (requirements.nodeCount !== null && computeState?.vcpus) {
+    return {
+      value: requirements.nodeCount * computeState.vcpus,
+      source: `${requirements.nodeCount} nodes (${requirements.nodeCountSource}) x ${computeState.vcpus} vCPUs`,
+    };
   }
-  const reader = createReader(subscriptionId);
-  const collectedAt = now.toISOString();
-  const expiresAt = new Date(now.getTime() + 24 * 3600 * 1000).toISOString();
+  return { value: null, source: requirements.nodeCount === null ? "no node count" : "VM size vCPUs not observed" };
+}
 
-  const locations = locationIndex(reader.read("locations", null, "account list-locations"));
+// Allowed-location policy from the subscription's assignments (built-in "Allowed locations" and "Allowed locations
+// for resource groups", or any assignment parameter that lists allowed locations). DoNotEnforce assignments do not
+// restrict. Only assignment-level parameters are visible: initiative defaults are not expanded.
+const ALLOWED_LOCATION_DEFINITIONS = [
+  "e56962a6-4747-49cd-b67b-bf8b01975c4c",
+  "e765b5de-1225-4ba3-bd56-1ac6695af988",
+];
+
+function allowedLocationPolicy(assignments) {
+  if (assignments === undefined) return undefined;
+  const restricting = [];
+  for (const assignment of assignments ?? []) {
+    const enforced = (assignment.enforcementMode ?? "Default") !== "DoNotEnforce";
+    const definition = String(assignment.policyDefinitionId ?? "").toLowerCase();
+    const parameters = assignment.parameters ?? {};
+    const lists = Object.entries(parameters)
+      .filter(([name, parameter]) => /allowedlocations/i.test(name) && Array.isArray(parameter?.value))
+      .map(([, parameter]) => parameter.value.map(normalizeRegion));
+    const builtIn = ALLOWED_LOCATION_DEFINITIONS.some((id) => definition.endsWith(id));
+    if (lists.length && enforced) {
+      restricting.push({
+        kind: builtIn ? "built-in allowed locations" : "assignment parameter",
+        allowed: lists.reduce((left, right) => left.filter((item) => right.includes(item))),
+      });
+    }
+  }
+  const allowedLocations = restricting.length
+    ? restricting.map(({ allowed }) => allowed).reduce((left, right) => left.filter((item) => right.includes(item)))
+    : null;
+  return {
+    assignmentsRead: (assignments ?? []).length,
+    restrictingAssignments: restricting.length,
+    allowedLocations: allowedLocations ? [...new Set(allowedLocations)].sort() : null,
+    note: "Assignment-level parameters only; initiative defaults and management-group exemptions are not expanded.",
+  };
+}
+
+// SSLZ defaults (infra/bicep/main.bicep vnetAddressPrefix): production 10.0.0.0/16, non-production 10.1.0.0/16.
+// The SSLZ has no default secondary-region range, so cool or warm plans must supply a distinct one.
+const DEFAULT_VNET_CIDR = { prod: "10.0.0.0/16", nonprod: "10.1.0.0/16", startup: "10.0.0.0/16" };
+
+function collectEnvironment(name, subscriptionId, requirements, collectedAt, expiresAt) {
+  const reader = createReader(subscriptionId);
+  const policy = allowedLocationPolicy(reader.read("policy", null, "policy assignment list"));
   const providers = {};
   for (const { namespace } of PROVIDERS) {
     const result = reader.read(`provider:${namespace}`, null, "provider show", { "--namespace": namespace });
     if (result) providers[namespace] = result;
   }
-  const providerStates = providerEvidence(providers, locations);
+  const providerStates = providerEvidence(providers);
   const serviceProvidersRead = providerStates.every((item) => item.regions !== null);
 
   const regional = [];
@@ -459,7 +523,9 @@ function collect({ regionalInput = null, postgresqlInput = null, environment = p
     const pgSkus = reader.read("postgresql-skus", region, "postgres flexible-server list-skus", { "--location": region });
 
     const evidence = { region, observedAt: collectedAt };
-    const location = locations.get(region);
+    if (policy) {
+      evidence.allowedByPolicy = policy.allowedLocations ? policy.allowedLocations.includes(region) : true;
+    }
     if (serviceProvidersRead) {
       evidence.availableServices = providerStates
         .filter((item) => item.registrationState !== null && item.regions.includes(region))
@@ -467,7 +533,7 @@ function collect({ regionalInput = null, postgresqlInput = null, environment = p
         .sort();
     }
     const selectedSizes = [requirements.computeSku, requirements.gpuSku].filter(Boolean);
-    const sizeStates = skus === undefined ? [] : selectedSizes.map((name) => vmSkuState(skus, name, region));
+    const sizeStates = skus === undefined ? [] : selectedSizes.map((sku) => vmSkuState(skus, sku, region));
     if (skus !== undefined) {
       const compute = sizeStates[0];
       evidence.availabilityZonesSupported =
@@ -481,12 +547,14 @@ function collect({ regionalInput = null, postgresqlInput = null, environment = p
     }
     const families = unique(sizeStates.map((item) => item.family).filter(Boolean));
     const quota = usage === undefined || skus === undefined ? null : vcpuQuota(usage, families);
+    const required = requiredVcpus(requirements, sizeStates[0]);
     if (quota) {
-      evidence.quota = { required: requirements.requiredVcpus, available: quota.available, unit: "vCPUs" };
+      evidence.quota = { required: required.value, available: quota.available, unit: "vCPUs" };
     }
     evidence.capacity = { status: "unknown", observedAt: collectedAt };
-    const boundaries = residencyBoundaries(location);
+    const boundaries = residencyBoundaries(region);
     if (boundaries) evidence.residencyBoundaries = boundaries;
+    evidence.proposedVnetCidr = DEFAULT_VNET_CIDR[name];
     const foundry = foundryEvidence(models, modelUsage, requirements.foundry);
     if (requirements.foundry.length === 0) {
       evidence.foundryDeployments = [];
@@ -513,14 +581,15 @@ function collect({ regionalInput = null, postgresqlInput = null, environment = p
       pgEvidence.supportedMajorVersions = pg.supportedMajorVersions;
       pgEvidence.zoneSupport = pg.zoneSupport;
     }
+    if (evidence.allowedByPolicy !== undefined) pgEvidence.allowedByPolicy = evidence.allowedByPolicy;
     // The PostgreSQL contract names boundaries without spaces (for example UnitedStates).
     if (boundaries) pgEvidence.residencyBoundaries = boundaries.filter((item) => !/\s/.test(item));
     postgresql.push(pgEvidence);
 
     details[region] = {
-      displayName: location?.displayName ?? null,
+      geography: REGION_GEOGRAPHIES.regions[region] ?? null,
       vmSizes: sizeStates,
-      vcpuQuota: quota,
+      vcpuQuota: quota ? { ...quota, required: required.value, requiredSource: required.source } : null,
       aksVersions: aksVersions(versions) ?? null,
       foundryQuota: foundry.quota,
       postgresql: pg
@@ -528,12 +597,58 @@ function collect({ regionalInput = null, postgresqlInput = null, environment = p
             selectedSku: requirements.postgresqlSku,
             supportedMajorVersions: pg.supportedMajorVersions,
             zoneRedundantHaSupported: pg.zoneRedundantHaSupported,
+            regionZoneRedundantHa: pg.regionZoneRedundantHa,
+            skuZoneRedundantHa: pg.skuZoneRedundantHa,
             zones: pg.zoneSupport.zones,
             editions: unique(pg.supportedEditions.map((item) => item.tier)),
           }
         : null,
     };
   });
+  return {
+    section: {
+      providers: providerStates.map(({ namespace, registrationState }) => ({ namespace, registrationState })),
+      policy: policy ?? null,
+      regional: { regions: regional },
+      postgresql,
+      details,
+      readErrors: reader.readErrors,
+    },
+    commandsRun: reader.commandsRun,
+    reads: reader.reads(),
+  };
+}
+
+function collect({ regionalInput = null, postgresqlInput = null, environment = process.env, now = new Date() } = {}) {
+  const target = targetFromEnvironment(environment);
+  if (target.error) throw new UsageError(target.error);
+  if (target.missing) {
+    throw new UsageError(
+      `No target subscription is set. Restart through scripts/start-sslz-agent.sh, or set ${TARGET_VARIABLES.prod} and ${TARGET_VARIABLES.nonprod} (or ${TARGET_VARIABLES.startup}). Nothing in Azure was read or changed.`,
+    );
+  }
+  const requirements = requirementsFrom(regionalInput, postgresqlInput);
+  for (const region of requirements.regions) {
+    if (!/^[a-z0-9]+$/.test(region)) throw new UsageError(`Region names must be plain Azure region names: ${sanitize(region)}`);
+  }
+  const collectedAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + 24 * 3600 * 1000).toISOString();
+  // Both targets in the production/non-production model, each in its own section; one-subscription mode unchanged.
+  const targets = target.startupSubscriptionId
+    ? [["startup", target.startupSubscriptionId]]
+    : [
+        ["prod", target.prodSubscriptionId],
+        ["nonprod", target.nonprodSubscriptionId],
+      ];
+  const environments = {};
+  const commandsRun = new Set();
+  let reads = 0;
+  for (const [name, subscriptionId] of targets) {
+    const result = collectEnvironment(name, subscriptionId, requirements, collectedAt, expiresAt);
+    environments[name] = result.section;
+    for (const command of result.commandsRun) commandsRun.add(command);
+    reads += result.reads;
+  }
 
   const document = {
     schemaVersion: "1.0.0",
@@ -544,71 +659,70 @@ function collect({ regionalInput = null, postgresqlInput = null, environment = p
     pointInTimeNotice: POINT_IN_TIME_NOTICE,
     target: {
       mode: target.startupSubscriptionId ? "startup" : "prod-nonprod",
-      environment: target.startupSubscriptionId ? "startup" : "prod",
+      environments: Object.keys(environments),
     },
     requirements: {
       regions: requirements.regions,
       regionsSource: requirements.regionsSource,
       computeSku: requirements.computeSku,
       gpuSku: requirements.gpuSku,
-      requiredVcpus: requirements.requiredVcpus,
+      requiredVcpusOverride: requirements.requiredVcpusOverride,
+      nodeCount: requirements.nodeCount,
+      nodeCountSource: requirements.nodeCountSource,
       foundry: requirements.foundry,
       postgresqlSku: requirements.postgresqlSku,
     },
-    readOnlyCommands: [...reader.commandsRun].sort(),
-    providers: providerStates.map(({ namespace, registrationState }) => ({ namespace, registrationState })),
-    regional: { regions: regional },
-    postgresql,
-    details,
+    readOnlyCommands: [...commandsRun].sort(),
+    environments,
     notCollected: [
-      "allowedByPolicy",
-      "proposedVnetCidr",
-      "latencyRank",
-      "estimatedMonthlyCost",
-      "capacity (always unknown: no read-only call reports deploy-time capacity)",
-      "postgresql.supportedExtensions",
-      "postgresql.recovery",
-      "postgresql.quota",
-      "postgresql.estimatedMonthlyCost",
+      "latencyRank (review before deploy)",
+      "estimatedMonthlyCost (review before deploy)",
+      "capacity (always unknown: no read-only call reports deploy-time capacity; review before deploy)",
+      "postgresql.supportedExtensions, recovery minimums, quota and estimatedMonthlyCost (review before deploy)",
+      "proposedVnetCidr is the SSLZ default for the environment, not an observation",
     ],
-    readErrors: reader.readErrors,
   };
   validateDocument(evidenceSchema, document);
-  return { document, reads: reader.reads() };
+  return { document, reads, readErrors: Object.values(environments).flatMap(({ readErrors }) => readErrors) };
 }
 
 function redactedSummary(document, savedTo = null) {
   const scrub = (value) => sanitize(value);
-  return {
-    redacted: true,
-    note: "Identifiers are omitted. The full evidence stays in the saved file.",
-    savedTo,
-    collectedAt: document.collectedAt,
-    pointInTimeNotice: document.pointInTimeNotice,
-    regionsSource: document.requirements.regionsSource,
-    providers: document.providers,
-    regions: document.regional.regions.map((evidence) => {
-      const detail = document.details[evidence.region];
-      const pg = document.postgresql.find((item) => item.region === evidence.region);
+  const environmentSummary = (section) => ({
+    providers: section.providers,
+    allowedLocations: section.policy
+      ? section.policy.allowedLocations ?? "no restricting assignment visible"
+      : "missing evidence",
+    regions: section.regional.regions.map((evidence) => {
+      const detail = section.details[evidence.region];
+      const pg = section.postgresql.find((item) => item.region === evidence.region);
       return {
         region: evidence.region,
+        allowedByPolicy: evidence.allowedByPolicy ?? "missing evidence",
         services: evidence.availableServices ?? "missing evidence",
         availabilityZones: evidence.availabilityZonesSupported ?? "missing evidence",
-        vmSizes: detail.vmSizes.map(({ name, listed, restricted, zones, reasons }) => ({
+        vmSizes: detail.vmSizes.map(({ name, listed, restricted, zones, vcpus, reasons }) => ({
           name,
           eligible: listed && !restricted,
+          vcpus,
           zones,
           reasons: reasons.map(scrub),
         })),
-        vcpuQuota: evidence.quota
-          ? { available: evidence.quota.available, required: evidence.quota.required, unit: "vCPUs" }
+        vcpuQuota: detail.vcpuQuota
+          ? {
+              available: detail.vcpuQuota.available,
+              required: detail.vcpuQuota.required,
+              requiredSource: detail.vcpuQuota.requiredSource,
+              unit: "vCPUs",
+            }
           : "missing evidence",
         aksVersions: detail.aksVersions ?? "missing evidence",
-        foundry: detail.foundryQuota.map(({ model, deploymentType, listed, available }) => ({
+        foundry: detail.foundryQuota.map(({ model, deploymentType, listed, available, lifecycleStatus }) => ({
           model,
           deploymentType,
           listed,
           quotaAvailable: available,
+          lifecycleStatus,
         })),
         postgresql: detail.postgresql
           ? {
@@ -619,8 +733,19 @@ function redactedSummary(document, savedTo = null) {
           : pg?.serviceAvailability ?? "missing evidence",
       };
     }),
+    readErrors: section.readErrors.map(({ region, item, code }) => ({ region, item, code })),
+  });
+  return {
+    redacted: true,
+    note: "Identifiers are omitted. The full evidence stays in the saved file.",
+    savedTo,
+    collectedAt: document.collectedAt,
+    pointInTimeNotice: document.pointInTimeNotice,
+    regionsSource: document.requirements.regionsSource,
+    environments: Object.fromEntries(
+      Object.entries(document.environments).map(([name, section]) => [name, environmentSummary(section)]),
+    ),
     notCollected: document.notCollected,
-    readErrors: document.readErrors.map(({ region, item, code }) => ({ region, item, code })),
   };
 }
 
@@ -655,8 +780,8 @@ function usage() {
     "      [--postgresql-input <postgresql-regional-plan-input.json>]",
     "      [--save .sslz/generated/<name>/regional-evidence.json] [--output summary|json]",
     "",
-    "Reads the target from SSLZ_PROD_SUBSCRIPTION_ID (or SSLZ_STARTUP_SUBSCRIPTION_ID) and runs read-only Azure CLI",
-    `calls only. Without --input the candidate regions are ${DEFAULTS.regions.join(" and ")} and the VM size is ${DEFAULTS.computeSku}.`,
+    "Reads both targets from SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID (or SSLZ_STARTUP_SUBSCRIPTION_ID),",
+    `each into its own section, with read-only Azure CLI calls only. Without --input the candidate regions are ${DEFAULTS.regions.join(" and ")} and the VM size is ${DEFAULTS.computeSku}.`,
     POINT_IN_TIME_NOTICE,
   ].join("\n");
 }
@@ -690,12 +815,12 @@ function main() {
     const postgresqlInput = options.postgresqlInputPath
       ? readJsonFile(options.postgresqlInputPath, "the PostgreSQL planning input")
       : null;
-    const { document, reads } = collect({ regionalInput, postgresqlInput });
+    const { document, reads, readErrors } = collect({ regionalInput, postgresqlInput });
     const savedTo = options.saveAbsolutePath ? save(options.saveAbsolutePath, document) : null;
     console.log(
       JSON.stringify(options.output === "json" ? document : redactedSummary(document, savedTo), null, 2),
     );
-    process.exitCode = document.readErrors.length === reads ? 1 : 0;
+    process.exitCode = readErrors.length === reads ? 1 : 0;
   } catch (error) {
     console.error(error instanceof UsageError ? error.message : sanitize(error.message));
     process.exitCode = 2;

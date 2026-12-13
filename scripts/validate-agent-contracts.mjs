@@ -604,14 +604,16 @@ function main() {
   validateDocument(regionalPlanningInputSchema, regionalPlanningInput);
   validateDocument(regionalEvidenceSchema, regionalEvidence);
   // The collected evidence must be accepted by both planners' input contracts.
-  validateDocument(regionalPlanningInputSchema, {
-    ...regionalPlanningInput,
-    evidence: { regions: regionalEvidence.regional.regions },
-  });
-  validateDocument(postgresqlRegionalPlanInputSchema, {
-    ...postgresqlRegionalPlanInput,
-    evidence: regionalEvidence.postgresql,
-  });
+  for (const section of Object.values(regionalEvidence.environments)) {
+    validateDocument(regionalPlanningInputSchema, {
+      ...regionalPlanningInput,
+      evidence: { regions: section.regional.regions },
+    });
+    validateDocument(postgresqlRegionalPlanInputSchema, {
+      ...postgresqlRegionalPlanInput,
+      evidence: section.postgresql,
+    });
+  }
   validateDocument(
     postgresqlRegionalPlanInputSchema,
     postgresqlRegionalPlanInput,

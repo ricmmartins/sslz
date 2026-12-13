@@ -311,13 +311,14 @@ const partialPrimary = partialEvidencePlan.rankedCandidates.find(({ region }) =>
 assert.equal(partialPrimary.disposition, "unresolved");
 assert.equal(checkById(partialPrimary, "region.services.available").classification, "pass");
 assert.equal(checkById(partialPrimary, "region.availability-zones.supported").classification, "pass");
-for (const [id, text] of [
-  ["region.policy.allowed-locations", "Blocked: missing evidence: allowed-location policy."],
-  ["quota.workload.headroom", "Blocked: missing evidence: required vCPUs (state how many vCPUs the workload needs)."],
-  ["capacity.workload.available", "Blocked: missing evidence: point-in-time capacity."],
-  ["region.data-residency.compatible", "Blocked: missing evidence: data-residency boundary."],
+for (const [id, classification, text] of [
+  ["region.policy.allowed-locations", "unresolved", "Blocked: missing evidence: allowed-location policy."],
+  ["region.data-residency.compatible", "unresolved", "Blocked: missing evidence: data-residency boundary."],
+  // Review before deploy, never a blocker: quota with no required count, and unknown or absent capacity.
+  ["quota.workload.headroom", "review", "Needs review before deploy: 24 vCPUs available; no required vCPUs count is known to compare."],
+  ["capacity.workload.available", "review", "Needs review before deploy: point-in-time capacity is unknown. Quota and SKU listings do not guarantee capacity at deploy time."],
 ]) {
-  assert.equal(checkById(partialPrimary, id).classification, "unresolved", id);
+  assert.equal(checkById(partialPrimary, id).classification, classification, id);
   assert.equal(checkById(partialPrimary, id).summary, text, id);
 }
 assert.deepEqual(partialPrimary.missingEvidence, [

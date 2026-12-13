@@ -67,20 +67,23 @@ function addReason(reasons, code, classification, summary) {
   reasons.push({ code, classification, summary });
 }
 
-// B7: PostgreSQL evidence may be partial. The collector can observe editions, SKUs, major versions, zones and HA
-// support, but not extensions, recovery minimums, quota, capacity or cost. Each absent item is reported as
-// "Blocked: missing evidence" (unresolved), never as a pass or a rejection.
+// B7: PostgreSQL evidence may be partial. Items that decide whether a region works (service, SKU, major version,
+// zones, policy, residency) block as "Blocked: missing evidence" (unresolved). Items that only need review before
+// deploy (extensions, recovery minimums, quota, capacity, cost, the exact minor version) are "Needs review before
+// deploy" (review): they never block the plan, but the deploy-readiness gate still requires every check to pass.
 const POSTGRESQL_EVIDENCE_LABELS = {
   serviceAvailability: "PostgreSQL Flexible Server availability",
   supportedEditions: "supported editions and SKUs",
   supportedVersions: "supported engine versions",
-  supportedExtensions: "supported extensions",
   zoneSupport: "zone and HA support",
-  quota: "quota",
-  capacity: "point-in-time capacity",
   allowedByPolicy: "allowed-location policy",
   residencyBoundaries: "data-residency boundary",
+};
+const POSTGRESQL_REVIEW_LABELS = {
+  supportedExtensions: "supported extensions",
   recovery: "recovery minimums (RTO/RPO)",
+  quota: "quota",
+  capacity: "point-in-time capacity (quota and SKU listings do not guarantee capacity at deploy time)",
   estimatedMonthlyCost: "estimated monthly cost",
 };
 
@@ -159,26 +162,28 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
   const editionVersionClassification =
     editionSupported === false || version === "unsupported"
       ? "fail"
-      : editionSupported === null || version === "missing" || version === "major-only"
+      : editionSupported === null || version === "missing"
         ? "unresolved"
-        : "pass";
+        : version === "major-only"
+          ? "review"
+          : "pass";
   const missingExtensions = evidence.supportedExtensions
     ? requirements.extensions.filter(
         (extension) => !evidence.supportedExtensions.includes(extension),
       )
     : null;
   const quotaClassification = !evidence.quota
-    ? "unresolved"
+    ? "review"
     : evidence.quota.status === "unknown"
-      ? "unresolved"
+      ? "review"
       : evidence.quota.status === "shortage" ||
           evidence.quota.available < evidence.quota.required
         ? "fail"
         : "pass";
   const capacityClassification = !evidence.capacity
-    ? "unresolved"
+    ? "review"
     : evidence.capacity.status === "unknown"
-      ? "unresolved"
+      ? "review"
       : evidence.capacity.status === "unavailable"
         ? "fail"
         : "pass";
@@ -195,9 +200,11 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
   const recoveryClassification =
     zoneSupported === false || recoverySupported === false
       ? "fail"
-      : zoneSupported === null || recoverySupported === null
+      : zoneSupported === null
         ? "unresolved"
-        : "pass";
+        : recoverySupported === null
+          ? "review"
+          : "pass";
   const parameters = providerParameters(input, evidence.region, evidenceDigest);
   return [
     runtimeCheck(
@@ -209,15 +216,15 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
         : editionVersionClassification === "fail"
           ? "The exact PostgreSQL edition, tier, SKU, or engine version is unsupported."
           : version === "major-only"
-            ? "Blocked: missing evidence: the SKU listing shows the major version only, not the exact minor version."
+            ? "Needs review before deploy: the SKU listing shows the major version only, not the exact minor version."
             : "Blocked: missing evidence: supported editions, SKUs or engine versions.",
     ),
     runtimeCheck(
       POSTGRESQL_CHECK_IDS.extensions,
-      missingExtensions === null ? "unresolved" : missingExtensions.length === 0 ? "pass" : "fail",
+      missingExtensions === null ? "review" : missingExtensions.length === 0 ? "pass" : "fail",
       checkEvidence,
       missingExtensions === null
-        ? "Blocked: missing evidence: supported extensions."
+        ? "Needs review before deploy: supported extensions were not supplied."
         : missingExtensions.length === 0
           ? "Every required PostgreSQL extension is supported."
           : `Required extensions are unsupported: ${missingExtensions.join(", ")}.`,
@@ -231,8 +238,8 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
         : quotaClassification === "fail"
           ? "Quota is insufficient for the exact PostgreSQL selection."
           : evidence.quota
-            ? "Quota eligibility is unresolved."
-            : "Blocked: missing evidence: quota.",
+            ? "Needs review before deploy: quota eligibility is unknown."
+            : "Needs review before deploy: quota was not supplied.",
     ),
     runtimeCheck(
       POSTGRESQL_CHECK_IDS.capacity,
@@ -242,7 +249,7 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
         ? "Point-in-time capacity is available for the exact PostgreSQL selection."
         : capacityClassification === "fail"
           ? "Point-in-time capacity is unavailable for the exact PostgreSQL selection."
-          : "Blocked: missing evidence: point-in-time capacity. SKU listings do not guarantee capacity at deploy time.",
+          : "Needs review before deploy: point-in-time capacity is unknown. SKU listings do not guarantee capacity at deploy time.",
     ),
     runtimeCheck(
       POSTGRESQL_CHECK_IDS.recovery,
@@ -252,7 +259,9 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
         ? "Zone support and observed recovery capabilities meet the RTO/RPO constraints."
         : recoveryClassification === "fail"
           ? "Zone support or observed recovery capabilities do not meet the constraints."
-          : "Blocked: missing evidence: zone support or recovery minimums (RTO/RPO).",
+          : recoveryClassification === "review"
+            ? "Needs review before deploy: recovery minimums (RTO/RPO) were not supplied; zone support meets the constraint."
+            : "Blocked: missing evidence: zone and HA support.",
     ),
     runtimeCheck(
       POSTGRESQL_CHECK_IDS.providerParity,
@@ -310,6 +319,16 @@ function evaluateCandidate(input, evidence) {
       );
     }
   }
+  for (const [field, label] of Object.entries(POSTGRESQL_REVIEW_LABELS)) {
+    if (evidence[field] === undefined) {
+      addReason(
+        reasons,
+        `postgresql.review.${field.toLowerCase()}`,
+        "review",
+        `Needs review before deploy: ${label} not supplied.`,
+      );
+    }
+  }
   if (
     evidence.residencyBoundaries &&
     !evidence.residencyBoundaries.includes(requirements.dataResidency)
@@ -356,8 +375,8 @@ function evaluateCandidate(input, evidence) {
     addReason(
       reasons,
       "postgresql.version.minor-unobserved",
-      "unresolved",
-      `Blocked: missing evidence: PostgreSQL ${requirements.engineVersion.major} is listed, but the exact minor version ${requirements.engineVersion.major}.${requirements.engineVersion.minor} is not observable from the SKU listing.`,
+      "review",
+      `Needs review before deploy: PostgreSQL ${requirements.engineVersion.major} is listed, but the exact minor version ${requirements.engineVersion.major}.${requirements.engineVersion.minor} is not observable from the SKU listing.`,
     );
   }
   const missingExtensions = evidence.supportedExtensions
@@ -413,7 +432,7 @@ function evaluateCandidate(input, evidence) {
     addReason(
       reasons,
       "postgresql.quota.unknown",
-      "unresolved",
+      "review",
       "Quota eligibility is unknown.",
     );
   }
@@ -428,8 +447,8 @@ function evaluateCandidate(input, evidence) {
     addReason(
       reasons,
       "postgresql.capacity.unknown",
-      "unresolved",
-      "Point-in-time capacity is unknown.",
+      "review",
+      "Needs review before deploy: point-in-time capacity is unknown. SKU listings do not guarantee capacity at deploy time.",
     );
   }
   if (
@@ -456,7 +475,7 @@ function evaluateCandidate(input, evidence) {
     evidenceDigest,
   );
   const blockingChecks = checks.filter(
-    ({ classification }) => classification !== "pass",
+    ({ classification }) => !["pass", "review"].includes(classification),
   );
   const failedChecks = blockingChecks.filter(
     ({ classification }) => classification === "fail",
@@ -595,6 +614,13 @@ function planPostgresql(input) {
     capacityReservationClaimed: false,
     decisionDigest: "sha256:pending",
   };
+  // Review items do not block selection; listed only when present so full-evidence decision digests are unchanged.
+  const reviewItems = selected
+    ? selected.reasons
+        .filter(({ classification }) => classification === "review")
+        .map(({ code, summary }) => ({ region: selected.region, code, summary }))
+    : [];
+  if (reviewItems.length > 0) plan.reviewItems = reviewItems;
   plan.decisionDigest = digest(
     Object.fromEntries(
       Object.entries(plan).filter(([key]) => key !== "decisionDigest"),
@@ -607,17 +633,24 @@ function planPostgresql(input) {
 function parseArguments(args) {
   if (args[0] !== "plan") {
     throw new Error(
-      "Usage: startup-postgresql-plan.mjs plan --input <path> [--evidence <regional-evidence.json>] [--output json]",
+      "Usage: startup-postgresql-plan.mjs plan --input <path> [--evidence <regional-evidence.json> [--evidence-environment prod|nonprod|startup]] [--output json]",
     );
   }
   let inputPath = null;
   let evidencePath = null;
+  let evidenceEnvironment;
   for (let index = 1; index < args.length; index += 1) {
     if (args[index] === "--input") {
       inputPath = args[index + 1];
       index += 1;
     } else if (args[index] === "--evidence" && args[index + 1]) {
       evidencePath = args[index + 1];
+      index += 1;
+    } else if (
+      args[index] === "--evidence-environment" &&
+      ["prod", "nonprod", "startup"].includes(args[index + 1])
+    ) {
+      evidenceEnvironment = args[index + 1];
       index += 1;
     } else if (args[index] === "--output" && args[index + 1] === "json") {
       index += 1;
@@ -628,26 +661,35 @@ function parseArguments(args) {
   if (!inputPath) {
     throw new Error("--input is required.");
   }
-  return { inputPath, evidencePath };
+  return { inputPath, evidencePath, evidenceEnvironment };
 }
 
 // Replaces the input's evidence with the PostgreSQL items from a startup-regional-evidence.mjs document.
-function withCollectedEvidence(input, collected) {
-  if (collected?.kind !== "sslz-regional-evidence" || !Array.isArray(collected.postgresql)) {
+function withCollectedEvidence(input, collected, environment) {
+  if (collected?.kind !== "sslz-regional-evidence" || typeof collected.environments !== "object") {
     throw new Error("--evidence must be a startup-regional-evidence.mjs output (kind sslz-regional-evidence).");
   }
-  if (collected.postgresql.length === 0) {
+  const name = environment ?? (collected.environments.prod ? "prod" : "startup");
+  const section = collected.environments[name];
+  if (!section) {
+    throw new Error(`--evidence has no ${name} section. Sections: ${Object.keys(collected.environments).join(", ")}.`);
+  }
+  if (section.postgresql.length === 0) {
     throw new Error("--evidence holds no PostgreSQL regions. Collect evidence for at least one candidate region.");
   }
-  return { ...input, evidence: collected.postgresql };
+  return { ...input, evidence: section.postgresql };
 }
 
 function main() {
   try {
-    const { inputPath, evidencePath } = parseArguments(process.argv.slice(2));
+    const { inputPath, evidencePath, evidenceEnvironment } = parseArguments(process.argv.slice(2));
     let input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
     if (evidencePath) {
-      input = withCollectedEvidence(input, JSON.parse(readFileSync(resolve(evidencePath), "utf8")));
+      input = withCollectedEvidence(
+        input,
+        JSON.parse(readFileSync(resolve(evidencePath), "utf8")),
+        evidenceEnvironment,
+      );
     }
     const plan = planPostgresql(input);
     process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);

@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 
-// Mock Azure CLI for scripts/startup-regional-evidence.mjs. It answers only the read-only commands the collector
-// may build, refuses anything else with exit 2, and records every argument list in AZ_TRACE_FILE.
+// Mock Azure CLI for scripts/startup-regional-evidence.mjs. It replays recorded read-only responses (by default the
+// sanitized live capture in fixtures/regional-evidence/), answers only the collector's read shapes, refuses anything
+// else with exit 2, and records every argument list in AZ_TRACE_FILE.
+//
+// Fixture: { subscriptions: { prod, nonprod }, responses: { <role>: { "<command>[ <namespace|location>]": json } },
+//            errors: { "<role>:<key>" | "<key>" | "<command>": "stderr text" } }
 
 import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -15,6 +19,7 @@ const fixture = JSON.parse(readFileSync(resolve(fixtureDirectory, process.env.AZ
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const routes = [
   "account list-locations",
+  "policy assignment list",
   "provider show",
   "vm list-skus",
   "vm list-usage",
@@ -28,25 +33,21 @@ if (!command) {
   console.error(`Unsupported mock az command: ${args.join(" ")}`);
   process.exit(2);
 }
-if (option("--output") !== "json" || option("--subscription") !== fixture.subscriptionId) {
-  console.error("Mock az: every call must name the target subscription and --output json.");
+const role = Object.entries(fixture.subscriptions).find(([, id]) => id === option("--subscription"))?.[0];
+if (option("--output") !== "json" || !role) {
+  console.error("Mock az: every call must name a fixture subscription and --output json.");
   process.exit(2);
 }
-const region = option("--location");
-const error = fixture.errors?.[`${region}:${command}`] ?? fixture.errors?.[command];
+const argument = option("--namespace") ?? option("--location");
+const key = argument ? `${command} ${argument}` : command;
+const error = fixture.errors?.[`${role}:${key}`] ?? fixture.errors?.[`${role}:${command}`] ?? fixture.errors?.[key] ?? fixture.errors?.[command];
 if (error) {
   console.error(error);
-  process.exit(1);
+  process.exit(error.includes("unrecognized arguments") ? 2 : 1);
 }
-const regionData = fixture.regions[region] ?? {};
-const response = {
-  "account list-locations": fixture.locations,
-  "provider show": fixture.providers[option("--namespace")],
-  "vm list-skus": regionData.vmSkus,
-  "vm list-usage": regionData.vmUsage,
-  "aks get-versions": regionData.aksVersions,
-  "cognitiveservices model list": regionData.models,
-  "cognitiveservices usage list": regionData.modelUsage,
-  "postgres flexible-server list-skus": regionData.postgresSkus,
-}[command];
-console.log(JSON.stringify(response ?? []));
+const response = fixture.responses[role]?.[key];
+if (response === undefined) {
+  console.error(`Mock az: no recorded response for ${role} ${key}.`);
+  process.exit(2);
+}
+console.log(JSON.stringify(response));

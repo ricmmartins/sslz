@@ -110,6 +110,12 @@
         "managedModelFit": {
           "enum": ["yes", "no", "unknown"]
         },
+        "aksNodeCount": {
+          "description": "Optional AKS node count used to size vCPU quota (node count x VM size vCPUs). Without it the AKS profile's baseline is used.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
         "aksIngress": {
           "oneOf": [
             {

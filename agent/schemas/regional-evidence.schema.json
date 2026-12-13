@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aka.ms/sslz/schemas/regional-evidence.schema.json",
   "title": "SSLZ read-only regional evidence",
-  "description": "Point-in-time evidence collected by scripts/startup-regional-evidence.mjs with read-only Azure CLI calls. Quota and SKU listings do not guarantee capacity at deploy time. Contains no tenant or subscription identifiers. regional.regions is accepted by startup-regional-plan.mjs --evidence and postgresql by startup-postgresql-plan.mjs --evidence; each planner validates the items against its own input schema.",
+  "description": "Point-in-time evidence collected by scripts/startup-regional-evidence.mjs with read-only Azure CLI calls. Quota and SKU listings do not guarantee capacity at deploy time. Contains no tenant or subscription identifiers. Each environment section's regional.regions is accepted by startup-regional-plan.mjs --evidence and its postgresql by startup-postgresql-plan.mjs --evidence (prod by default; choose with --evidence-environment); each planner validates the items against its own input schema.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -15,67 +15,160 @@
     "target",
     "requirements",
     "readOnlyCommands",
-    "providers",
-    "regional",
-    "postgresql",
-    "details",
     "notCollected",
-    "readErrors"
+    "environments"
   ],
   "properties": {
-    "schemaVersion": { "const": "1.0.0" },
-    "kind": { "const": "sslz-regional-evidence" },
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "kind": {
+      "const": "sslz-regional-evidence"
+    },
     "collector": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version"],
+      "required": [
+        "name",
+        "version"
+      ],
       "properties": {
-        "name": { "const": "startup-regional-evidence" },
-        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+        "name": {
+          "const": "startup-regional-evidence"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        }
       }
     },
-    "collectedAt": { "type": "string", "format": "date-time" },
-    "expiresAt": { "type": "string", "format": "date-time" },
+    "collectedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time"
+    },
     "pointInTimeNotice": {
       "const": "Point-in-time evidence: quota and SKU listings do not guarantee capacity at deploy time."
     },
     "target": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mode", "environment"],
+      "required": [
+        "mode",
+        "environments"
+      ],
       "properties": {
-        "mode": { "enum": ["prod-nonprod", "startup"] },
-        "environment": { "enum": ["prod", "startup"] }
+        "mode": {
+          "enum": [
+            "prod-nonprod",
+            "startup"
+          ]
+        },
+        "environments": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "prod",
+              "nonprod",
+              "startup"
+            ]
+          }
+        }
       }
     },
     "requirements": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["regions", "regionsSource", "computeSku", "gpuSku", "requiredVcpus", "foundry", "postgresqlSku"],
+      "required": [
+        "regions",
+        "regionsSource",
+        "computeSku",
+        "gpuSku",
+        "requiredVcpusOverride",
+        "nodeCount",
+        "nodeCountSource",
+        "foundry",
+        "postgresqlSku"
+      ],
       "properties": {
         "regions": {
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": { "type": "string", "pattern": "^[a-z0-9]+$" }
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+$"
+          }
         },
-        "regionsSource": { "enum": ["input", "defaults"] },
-        "computeSku": { "type": "string", "minLength": 1 },
-        "gpuSku": { "type": ["string", "null"] },
-        "requiredVcpus": { "type": ["integer", "null"], "minimum": 1 },
+        "regionsSource": {
+          "enum": [
+            "input",
+            "defaults"
+          ]
+        },
+        "computeSku": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gpuSku": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "foundry": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["model", "deploymentType"],
+            "required": [
+              "model",
+              "deploymentType"
+            ],
             "properties": {
-              "model": { "type": "string", "minLength": 1 },
-              "deploymentType": { "type": "string", "minLength": 1 }
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "deploymentType": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           }
         },
-        "postgresqlSku": { "type": ["string", "null"] }
+        "postgresqlSku": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requiredVcpusOverride": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "nodeCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "nodeCountSource": {
+          "enum": [
+            "startup-input",
+            "profile-default",
+            null
+          ]
+        }
       }
     },
     "readOnlyCommands": {
@@ -83,10 +176,10 @@
       "uniqueItems": true,
       "items": {
         "enum": [
-          "account list-locations",
           "aks get-versions",
           "cognitiveservices model list",
           "cognitiveservices usage list",
+          "policy assignment list",
           "postgres flexible-server list-skus",
           "provider show",
           "vm list-skus",
@@ -94,63 +187,187 @@
         ]
       }
     },
-    "providers": {
+    "notCollected": {
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["namespace", "registrationState"],
-        "properties": {
-          "namespace": { "type": "string", "pattern": "^Microsoft\\.[A-Za-z]+$" },
-          "registrationState": { "type": ["string", "null"] }
-        }
+        "type": "string",
+        "minLength": 1
       }
     },
-    "regional": {
+    "environments": {
+      "description": "One section per target: prod and nonprod in the production/non-production model, startup in one-subscription mode.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["regions"],
+      "minProperties": 1,
       "properties": {
-        "regions": {
+        "prod": {
+          "$ref": "#/$defs/environment"
+        },
+        "nonprod": {
+          "$ref": "#/$defs/environment"
+        },
+        "startup": {
+          "$ref": "#/$defs/environment"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providers",
+        "policy",
+        "regional",
+        "postgresql",
+        "details",
+        "readErrors"
+      ],
+      "properties": {
+        "providers": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["region", "observedAt"],
+            "additionalProperties": false,
+            "required": [
+              "namespace",
+              "registrationState"
+            ],
             "properties": {
-              "region": { "type": "string", "pattern": "^[a-z0-9]+$" },
-              "observedAt": { "type": "string", "format": "date-time" }
+              "namespace": {
+                "type": "string",
+                "pattern": "^Microsoft\\.[A-Za-z]+$"
+              },
+              "registrationState": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
             }
           }
-        }
-      }
-    },
-    "postgresql": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["region", "preferenceRank", "source"],
-        "properties": {
-          "region": { "type": "string", "pattern": "^[a-z0-9]+$" },
-          "preferenceRank": { "type": "integer", "minimum": 1 }
-        }
-      }
-    },
-    "details": { "type": "object" },
-    "notCollected": {
-      "type": "array",
-      "items": { "type": "string", "minLength": 1 }
-    },
-    "readErrors": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["region", "item", "code", "message"],
-        "properties": {
-          "region": { "type": ["string", "null"] },
-          "item": { "type": "string", "minLength": 1 },
-          "code": { "type": "string", "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$" },
-          "message": { "type": "string" }
+        },
+        "policy": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "assignmentsRead",
+            "restrictingAssignments",
+            "allowedLocations",
+            "note"
+          ],
+          "properties": {
+            "assignmentsRead": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "restrictingAssignments": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "allowedLocations": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+$"
+              }
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        "regional": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "regions"
+          ],
+          "properties": {
+            "regions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "region",
+                  "observedAt"
+                ],
+                "properties": {
+                  "region": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+$"
+                  },
+                  "observedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "postgresql": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "region",
+              "preferenceRank",
+              "source"
+            ],
+            "properties": {
+              "region": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+$"
+              },
+              "preferenceRank": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "details": {
+          "type": "object"
+        },
+        "readErrors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "region",
+              "item",
+              "code",
+              "message"
+            ],
+            "properties": {
+              "region": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "item": {
+                "type": "string",
+                "minLength": 1
+              },
+              "code": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }
