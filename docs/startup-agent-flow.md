@@ -189,7 +189,9 @@ Azure. It reports quota and point-in-time capacity separately and never treats o
 
 `scripts/startup-regional-evidence.mjs collect` gathers that evidence with read-only Azure CLI list, show and get
 calls only (see [the agent README](../agent/README.md#collect-regional-evidence-read-only)). The planners take it
-through `--evidence`, and report every item the collector could not observe as blocked: missing evidence.
+through `--evidence`. A missing item that decides whether a region works is "blocked: missing evidence"; capacity,
+latency, cost and the PostgreSQL extensions, recovery minimums and quota are "needs review before deploy" and never
+block the plan.
 Point-in-time evidence: quota and SKU listings do not guarantee capacity at deploy time.
 
 For each candidate region, check:

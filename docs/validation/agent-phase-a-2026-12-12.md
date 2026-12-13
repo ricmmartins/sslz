@@ -161,10 +161,10 @@ claude -p --resume "$SID" <same flags> "<turn 2>" >> transcript-1.jsonl   # and 
   It refuses any `--subscription` other than Connectivity.
 
   **Next run (after Phase D2):** the regional evidence collector (`scripts/startup-regional-evidence.mjs collect`,
-  B4) adds eight read shapes. Each carries `--subscription <the production target>` and `--output json`, and its
-  `--location` values are only the candidate regions from the regional input (or the defaults `eastus2` and
-  `centralus`). Allow, in addition to the reads above:
-  - `account list-locations`;
+  B4) reads both targets, so each read below runs once with `--subscription` set to Identity (production) and once
+  with Connectivity (non-production), always with `--output json`. Its `--location` values are only the candidate
+  regions from the regional input (or the defaults `eastus2` and `centralus`). Allow, in addition to the reads above:
+  - `policy assignment list` (already allowed for the preflight; now also on Identity);
   - `provider show --namespace <Microsoft.App|Microsoft.CognitiveServices|Microsoft.Compute|Microsoft.ContainerService|Microsoft.DBforPostgreSQL>`;
   - `vm list-skus --location <region> --resource-type virtualMachines --all` and `vm list-usage --location <region>`;
   - `aks get-versions --location <region>`;
@@ -176,6 +176,12 @@ claude -p --resume "$SID" <same flags> "<turn 2>" >> transcript-1.jsonl   # and 
   allowlist and refuses the rest itself (`buildAzArgs`); the guard stays the independent check. Add
   `Bash(node scripts/startup-regional-evidence.mjs collect:*)` to the tool allowlist, and expect the regional and
   PostgreSQL planners to run with `--evidence .sslz/generated/<name>/regional-evidence.json`.
+
+  `account list-locations` is not on the list: the 2026-12-13 live check showed it rejects `--subscription`, and
+  without it would read the CLI default subscription (Management). Keep refusing it. That check ran this exact allowlist
+  behind a guard: 38 reads, all allowed, none denied, none outside Identity and Connectivity. Write large responses to
+  the pipe before the guard exits (synchronously, or by setting `process.exitCode`): calling `process.exit` straight
+  after `process.stdout.write` truncated the 146 KB and larger responses in that run.
 
 ### Azure reads, all GET or list
 

@@ -149,6 +149,7 @@ for (const text of [
   "run the regional evidence collector, then the regional and PostgreSQL planners",
   "quota and SKU listings do not guarantee capacity at deploy time",
   "blocked: missing evidence",
+  "needs review before deploy",
   "--evidence <saved evidence>",
 ]) {
   assert(agent.body.includes(text), `Agent profile is missing D2 text: ${text}`);

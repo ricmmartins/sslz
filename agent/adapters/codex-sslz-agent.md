@@ -261,7 +261,7 @@ Use the greenfield baseline:
 6. Treat multiple subscriptions under one billing account as an inventory and explicit mapping problem. Never select an
    ambiguous subscription or infer that credits follow the billing account.
 7. After the preflight, run the regional evidence collector, then the regional and PostgreSQL planners with
-   `--evidence`. Report each "blocked: missing evidence" item and who supplies it. Say it is point-in-time evidence:
+   `--evidence`. Report each "blocked: missing evidence" item and who supplies it, then the "needs review before deploy" items. Say it is point-in-time evidence:
    quota and SKU listings do not guarantee capacity at deploy time.
 8. If Defender for Servers is selected, require an explicit current workspace placement decision. Never accept Azure's
    default workspace placement as evidence. Record the paid plans and placement in the startup input's
