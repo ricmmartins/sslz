@@ -139,13 +139,27 @@
         }
       }
     },
+    "defenderDecision": {
+      "description": "Echo of the founder's recorded Defender plan selection and workspace placement (startup input security.defender). A planning record, not evidence.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "source", "workspaceRequired", "paidPlans", "workspacePlacement"],
+      "properties": {
+        "status": { "enum": ["recorded", "placement-required", "not-recorded"] },
+        "source": { "enum": ["founder-decision", "none"] },
+        "workspaceRequired": { "type": ["boolean", "null"] },
+        "paidPlans": { "type": ["object", "null"] },
+        "workspacePlacement": { "type": ["object", "null"] }
+      }
+    },
     "architectureReview": {
       "type": "object",
       "additionalProperties": false,
       "required": ["required", "reasons"],
       "properties": {
         "required": {
-          "type": "boolean"
+          "description": "true or false once the architecture section is answered; unresolved when it is missing.",
+          "enum": [true, false, "unresolved"]
         },
         "reasons": {
           "type": "array",

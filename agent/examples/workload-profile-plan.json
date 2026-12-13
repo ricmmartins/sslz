@@ -65,6 +65,24 @@
       "Backup storage, retained backups, and cross-region recovery are not priced until retention and recovery decisions are complete."
     ]
   },
+  "defenderDecision": {
+    "status": "recorded",
+    "source": "founder-decision",
+    "workspaceRequired": true,
+    "paidPlans": {
+      "defenderForServers": true,
+      "defenderForContainers": false,
+      "defenderForDatabases": false,
+      "defenderForKeyVault": true,
+      "defenderForResourceManager": true,
+      "defenderForStorage": false
+    },
+    "workspacePlacement": {
+      "mode": "new",
+      "environment": "prod",
+      "region": "eastus2"
+    }
+  },
   "architectureReview": {
     "required": false,
     "reasons": []

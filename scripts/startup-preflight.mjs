@@ -2,14 +2,25 @@
 
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildTopologyDecision } from "./subscription-topology.mjs";
+import { validateDocument } from "./validate-agent-contracts.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = JSON.parse(
   readFileSync(resolve(root, "agent/checks/check-catalog.json"), "utf8"),
+);
+const preflightResultSchema = JSON.parse(
+  readFileSync(resolve(root, "agent/schemas/preflight-result.schema.json"), "utf8"),
 );
 const catalogById = new Map(catalog.checks.map((check) => [check.id, check]));
 const baselineProviders = [
@@ -40,21 +51,71 @@ function usage(message) {
     console.error(message);
   }
   console.error(
-    "Usage: startup-preflight.sh inspect (--startup-subscription <id> | --prod-subscription <id> --nonprod-subscription <id>) [--profile <id>]... [--output json|text]",
+    "Usage: startup-preflight.sh inspect [--startup-subscription <id> | --prod-subscription <id> --nonprod-subscription <id>] [--profile <id>]... [--output json|text|summary] [--save .sslz/generated/<name>/preflight.json]",
+  );
+  console.error(
+    "       startup-preflight.sh summarize --input .sslz/generated/<name>/preflight.json   (redacted summary, no Azure calls)",
+  );
+  console.error(
+    "With no subscription arguments, the target comes from SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID, or SSLZ_STARTUP_SUBSCRIPTION_ID for one subscription.",
   );
   process.exit(2);
 }
 
+const TARGET_VARIABLES = {
+  prod: "SSLZ_PROD_SUBSCRIPTION_ID",
+  nonprod: "SSLZ_NONPROD_SUBSCRIPTION_ID",
+  startup: "SSLZ_STARTUP_SUBSCRIPTION_ID",
+};
+
+// Reads the target subscriptions that scripts/start-sslz-agent.sh exports, so agents can run a fixed command with no
+// shell expansion. Values are never printed. Returns { error } for an unusable combination and { missing } when unset.
+function targetFromEnvironment(environment = process.env) {
+  const value = (name) => (environment[name] ?? "").trim();
+  const prod = value(TARGET_VARIABLES.prod);
+  const nonprod = value(TARGET_VARIABLES.nonprod);
+  const startup = value(TARGET_VARIABLES.startup);
+  if (startup && (prod || nonprod)) {
+    return {
+      error: `Both ${TARGET_VARIABLES.startup} and the production/non-production variables are set. Unset one mode and run again.`,
+    };
+  }
+  if (startup) {
+    return { startupSubscriptionId: startup };
+  }
+  if (prod && nonprod) {
+    return { prodSubscriptionId: prod, nonprodSubscriptionId: nonprod };
+  }
+  if (prod || nonprod) {
+    return {
+      error: `Only one of ${TARGET_VARIABLES.prod} and ${TARGET_VARIABLES.nonprod} is set. Set both, or restart through scripts/start-sslz-agent.sh.`,
+    };
+  }
+  return { missing: true };
+}
+
 function parseArguments(argv) {
+  if (argv[0] === "summarize") {
+    if (argv.length !== 3 || argv[1] !== "--input" || !argv[2]) {
+      usage("summarize needs exactly --input <saved preflight.json>.");
+    }
+    return { mode: "summarize", inputPath: argv[2] };
+  }
   if (argv[0] !== "inspect") {
-    usage("Only inspect mode is supported.");
+    usage("Only inspect and summarize modes are supported.");
   }
 
   const options = { mode: "inspect", output: "text", profiles: [] };
   for (let index = 1; index < argv.length; index += 1) {
     const argument = argv[index];
     const value = argv[index + 1];
-    if (argument === "--prod-subscription" && value) {
+    if (
+      ["--prod-subscription", "--nonprod-subscription", "--startup-subscription"].includes(argument) &&
+      value === ""
+    ) {
+      // An unset shell variable expanded to nothing: treat it as no selection, never as a value.
+      index += 1;
+    } else if (argument === "--prod-subscription" && value) {
       options.prodSubscriptionId = value;
       index += 1;
     } else if (argument === "--nonprod-subscription" && value) {
@@ -66,6 +127,9 @@ function parseArguments(argv) {
     } else if (argument === "--output" && value) {
       options.output = value;
       index += 1;
+    } else if (argument === "--save" && value) {
+      options.savePath = value;
+      index += 1;
     } else if (argument === "--profile" && value) {
       options.profiles.push(value);
       index += 1;
@@ -74,6 +138,21 @@ function parseArguments(argv) {
     }
   }
 
+  if (
+    !options.startupSubscriptionId &&
+    !options.prodSubscriptionId &&
+    !options.nonprodSubscriptionId
+  ) {
+    const fromEnvironment = targetFromEnvironment();
+    if (fromEnvironment.error) {
+      usage(fromEnvironment.error);
+    }
+    if (fromEnvironment.missing) {
+      return { ...options, targetMissing: true };
+    }
+    Object.assign(options, fromEnvironment);
+    options.targetSource = "environment";
+  }
   const hasExplicitPair =
     options.prodSubscriptionId && options.nonprodSubscriptionId;
   if (
@@ -100,8 +179,11 @@ function parseArguments(argv) {
   }
   options.prodSubscriptionId = options.prodSubscriptionId.toLowerCase();
   options.nonprodSubscriptionId = options.nonprodSubscriptionId.toLowerCase();
-  if (!["json", "text"].includes(options.output)) {
-    usage("--output must be json or text.");
+  if (!["json", "text", "summary"].includes(options.output)) {
+    usage("--output must be json, text or summary.");
+  }
+  if (options.savePath) {
+    options.saveAbsolutePath = generatedOutputPath(options.savePath);
   }
   options.profiles =
     options.profiles.length > 0
@@ -900,6 +982,42 @@ function evaluate(options) {
   return finish(options, tenantId, checks, actions, topologyDecision);
 }
 
+// B13: account-readiness gaps (credits, a second administrator, the company domain, roles, providers and similar
+// hygiene) block deployment, not local planning. Only an unsafe target stops planning: an unconfirmed sign-in, a
+// subscription that is not the one requested, a tenant mismatch, or an ambiguous subscription mapping.
+const HARD_STOP_CHECK_IDS = [
+  "account.authentication.active",
+  "account.subscription.explicit-selection",
+  "account.subscription.tenant-match",
+  "account.subscription.topology-supported",
+];
+
+function planningGate(checks) {
+  const unresolved = checks.filter((check) =>
+    ["fail", "unknown", "error"].includes(check.status),
+  );
+  const item = ({ id, status, summary, remediationActionIds }) => ({
+    id,
+    status,
+    summary,
+    actionIds: remediationActionIds ?? [],
+  });
+  const hardStops = unresolved.filter((check) => HARD_STOP_CHECK_IDS.includes(check.id)).map(item);
+  const mustFixBeforeDeploy = unresolved
+    .filter((check) => !HARD_STOP_CHECK_IDS.includes(check.id) && check.severity === "blocking")
+    .map(item);
+  return {
+    status: hardStops.length ? "stop" : "continue",
+    summary: hardStops.length
+      ? "Planning stops: the target subscriptions are wrong, unconfirmed or ambiguous. Fix the target and run the preflight again."
+      : mustFixBeforeDeploy.length
+        ? "Local planning can continue. Deployment stays blocked until every must-fix item is resolved and the preflight passes."
+        : "Local planning can continue; the account checks found nothing that blocks deployment.",
+    hardStops,
+    mustFixBeforeDeploy,
+  };
+}
+
 function finish(options, tenantId, checks, actions, topologyDecision) {
   const blockingUnresolved = checks.some(
     (check) =>
@@ -928,6 +1046,7 @@ function finish(options, tenantId, checks, actions, topologyDecision) {
       secondaryRegion: null,
     },
     topologyDecision,
+    planningGate: planningGate(checks),
     checks,
     actions,
     deploymentPlan: null,
@@ -969,6 +1088,14 @@ function printText(result) {
     `\nSummary: ${needsAttention.length} need attention (these set the overall status), ` +
       `${deferred.length} deferred to later planning (not counted as blockers here).`,
   );
+  const gate = result.planningGate;
+  console.log(`\nPlanning: ${gate.status === "stop" ? "STOP" : "CONTINUE"}. ${gate.summary}`);
+  for (const stop of gate.hardStops) {
+    console.log(`- Hard stop: ${stop.id}`);
+  }
+  for (const blocker of gate.mustFixBeforeDeploy) {
+    console.log(`- Must fix before deploy: ${blocker.id}`);
+  }
   if (result.actions.length) {
     console.log("\nActions:");
     for (const action of result.actions) {
@@ -977,11 +1104,155 @@ function printText(result) {
   }
 }
 
-const options = parseArguments(process.argv.slice(2));
-const result = evaluate(options);
-if (options.output === "json") {
-  console.log(JSON.stringify(result, null, 2));
-} else {
-  printText(result);
+function displayName(value) {
+  return sanitize(value).replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 64) || "(unnamed)";
 }
-process.exitCode = ["blocked", "error"].includes(result.overallStatus) ? 1 : 0;
+
+// B8: with no target, explain the choice in founder language instead of failing on an argument. The only reads are
+// the account and the subscription list; no subscription is selected or inspected.
+function targetRequiredMessage(environment = process.env) {
+  if ((environment.SSLZ_DISCOVERY_ONLY ?? "").trim()) {
+    return [
+      "The preflight did not run: this session is in planning-only mode (SSLZ_DISCOVERY_ONLY is set), so no Azure account is read.",
+      "You can keep planning. To check an Azure account, create or choose your subscriptions (docs/ci-cd-setup.md) and restart through scripts/start-sslz-agent.sh.",
+    ];
+  }
+  const restart =
+    "Restart through the launcher, which lists them by name and asks you to choose: bash scripts/start-sslz-agent.sh";
+  const account = readEvidence(["account", "show", "--output", "json"]);
+  if (account.error || !account.value?.tenantId) {
+    return [
+      "The preflight did not run: no subscriptions are chosen, and the Azure CLI sign-in could not be confirmed.",
+      "Sign in with: az login --tenant <tenant-id>. Then choose your production and non-production subscriptions.",
+      restart,
+    ];
+  }
+  const inventory = readEvidence(["account", "list", "--all", "--output", "json"]);
+  const enabled = (Array.isArray(inventory.value) ? inventory.value : []).filter(
+    (subscription) =>
+      subscription.state === "Enabled" && subscription.tenantId === account.value.tenantId,
+  );
+  const names = enabled.map((subscription) => displayName(subscription.name)).sort();
+  const shown = names.length > 10 ? `${names.slice(0, 10).join(", ")} and ${names.length - 10} more` : names.join(", ");
+  if (inventory.error) {
+    return [
+      "The preflight did not run: no subscriptions are chosen, and the subscription list could not be read.",
+      "Choose your production and non-production subscriptions.",
+      restart,
+    ];
+  }
+  if (enabled.length === 0) {
+    return [
+      "The preflight did not run: your Azure sign-in sees no enabled subscription in this tenant.",
+      "Create a production and a non-production subscription first (docs/ci-cd-setup.md). The SSLZ does not create them. You can keep planning meanwhile.",
+    ];
+  }
+  if (enabled.length === 1) {
+    return [
+      `The preflight did not run: no subscription is chosen. Your Azure sign-in sees one enabled subscription in this tenant: ${shown}.`,
+      "To use it for both production and non-production, restart through the launcher and accept one-subscription mode, or set SSLZ_STARTUP_SUBSCRIPTION_ID in the shell that starts your agent.",
+      "For separate environments, create a second subscription first (docs/ci-cd-setup.md).",
+    ];
+  }
+  return [
+    "Choose your production and non-production subscriptions.",
+    `The preflight did not run: your Azure sign-in sees ${enabled.length} enabled subscriptions in this tenant (${shown}), and none is chosen. The SSLZ never picks one for you, and it does not use the Azure CLI default.`,
+    restart,
+    "Or set SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID in the shell that starts your agent. Nothing in Azure was changed.",
+  ];
+}
+
+// B10: the agent needs the outcome, not the identifiers. The summary keeps check and action ids, statuses and
+// founder-facing text, and drops the target, topology evidence, check evidence and command previews. Any
+// identifier-shaped value left in text is replaced as a last guard.
+function redactedSummary(result, savedTo = null) {
+  const scrub = (value) => String(value).replace(guidPattern, "<id>").replace(emailPattern, "[REDACTED-EMAIL]");
+  const gate = result.planningGate ?? planningGate(result.checks);
+  const gateItem = ({ id, status, summary }) => ({ id, status, summary: scrub(summary) });
+  return {
+    redacted: true,
+    note: "Identifiers, evidence and command previews are omitted. The full result stays in the saved file.",
+    savedTo,
+    runId: result.runId,
+    generatedAt: result.generatedAt,
+    overallStatus: result.overallStatus,
+    selectionMode: result.topologyDecision?.subscriptionTopology?.selectionMode ?? null,
+    subscriptionTopology: result.topologyDecision?.subscriptionTopology?.state ?? null,
+    benefitAssociation: result.topologyDecision?.benefitAssociation?.state ?? null,
+    planningGate: {
+      status: gate.status,
+      summary: scrub(gate.summary),
+      hardStops: gate.hardStops.map(gateItem),
+      mustFixBeforeDeploy: gate.mustFixBeforeDeploy.map(gateItem),
+    },
+    checks: result.checks.map(({ id, status, summary }) => ({ id, status, summary: scrub(summary) })),
+    actions: result.actions.map(({ id, type, summary }) => ({ id, type, summary: scrub(summary) })),
+    counts: result.summary,
+  };
+}
+
+const guidPattern = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
+const generatedRoot = resolve(root, ".sslz/generated");
+
+function generatedOutputPath(path) {
+  const absolute = resolve(root, path);
+  const fromGenerated = relative(generatedRoot, absolute);
+  if (!fromGenerated || fromGenerated.startsWith("..") || isAbsolute(fromGenerated) || !absolute.endsWith(".json")) {
+    usage("--save must name a .json file inside .sslz/generated/.");
+  }
+  let current = root;
+  for (const part of relative(root, absolute).split(sep)) {
+    current = resolve(current, part);
+    if (existsSync(current) && lstatSync(current).isSymbolicLink()) {
+      usage("--save must not pass through a symbolic link.");
+    }
+  }
+  return absolute;
+}
+
+function saveResult(absolute, result) {
+  mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
+  const temporary = `${absolute}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+  renameSync(temporary, absolute);
+  return relative(root, absolute).split(sep).join("/");
+}
+
+function main() {
+  const options = parseArguments(process.argv.slice(2));
+  if (options.mode === "summarize") {
+    let saved;
+    try {
+      saved = JSON.parse(readFileSync(resolve(process.cwd(), options.inputPath), "utf8"));
+      validateDocument(preflightResultSchema, saved);
+    } catch (error) {
+      console.error(`Cannot summarize: the file is missing or is not a preflight result (${sanitize(error.message).replace(guidPattern, "<id>")}).`);
+      process.exitCode = 2;
+      return;
+    }
+    console.log(JSON.stringify(redactedSummary(saved), null, 2));
+    return;
+  }
+  if (options.targetMissing) {
+    for (const line of targetRequiredMessage()) console.error(line);
+    process.exitCode = 2;
+    return;
+  }
+  const result = evaluate(options);
+  const savedTo = options.saveAbsolutePath ? saveResult(options.saveAbsolutePath, result) : null;
+  if (options.output === "json") {
+    console.log(JSON.stringify(result, null, 2));
+  } else if (options.output === "summary") {
+    console.log(JSON.stringify(redactedSummary(result, savedTo), null, 2));
+  } else {
+    printText(result);
+    if (savedTo) console.log(`\nFull result saved to ${savedTo} (git-ignored).`);
+  }
+  process.exitCode = ["blocked", "error"].includes(result.overallStatus) ? 1 : 0;
+}
+
+export { HARD_STOP_CHECK_IDS, TARGET_VARIABLES, planningGate, redactedSummary, targetFromEnvironment };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main();
+}

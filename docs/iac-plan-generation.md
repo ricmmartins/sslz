@@ -50,6 +50,10 @@ The input and output contracts are:
   --output-dir .sslz/generated/my-plan
 ```
 
+Add `--preflight .sslz/generated/<name>/preflight.json` to carry the saved preflight's account-readiness gaps into
+`plan-summary.json` as `deploymentBlockers.mustFixBeforeDeploy`. They do not stop generation; they block deployment.
+A preflight for a different tenant or subscriptions, or one whose `planningGate` is `stop`, ends generation instead.
+
 The output directory must be `.sslz/generated` or one of its descendants. Beneath the plan ID it writes an
 attempt-and-plan-digest directory for the summary, plus environment-specific attempt directories for provider artifacts:
 

@@ -59,6 +59,7 @@ import {
   POSTGRESQL_CHECK_ORDER,
   postgresqlDecisionDigest,
 } from "./startup-postgresql-plan.mjs";
+import { planningGate } from "./startup-preflight.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const GENERATED_ROOT = resolve(root, ".sslz/generated");
@@ -157,6 +158,7 @@ function load(relativePath) {
 }
 
 const inputSchema = load("agent/schemas/iac-plan-input.schema.json");
+const preflightResultSchema = load("agent/schemas/preflight-result.schema.json");
 const inputSchemaV2 = load("agent/schemas/iac-plan-input-v2.schema.json");
 const inputSchemaV3 = load("agent/schemas/iac-plan-input-v3.schema.json");
 const readinessEvidenceSchema = load(
@@ -2817,6 +2819,44 @@ function normalizeProviders(providers) {
   return normalized;
 }
 
+// B13: a saved preflight never stops local generation for account-readiness gaps. Its must-fix items are carried
+// into the plan as deployment blockers. A preflight for another target, or one whose target is unsafe, stops here.
+function deploymentBlockersFromPreflight(preflight, input) {
+  validateDocument(preflightResultSchema, preflight);
+  const gate = preflight.planningGate ?? planningGate(preflight.checks);
+  if (gate.status === "stop") {
+    throw new Error(
+      `IaC planning stopped: the preflight target is unsafe or ambiguous (${gate.hardStops
+        .map(({ id }) => id)
+        .join(", ")}). Fix the target and run the preflight again.`,
+    );
+  }
+  const environments = Object.fromEntries(
+    input.target.environments.map((environment) => [
+      environment.name,
+      environment.subscriptionId.toLowerCase(),
+    ]),
+  );
+  if (
+    String(preflight.target.tenantId ?? "").toLowerCase() !==
+      input.target.tenantId.toLowerCase() ||
+    String(preflight.target.prodSubscriptionId).toLowerCase() !== environments.prod ||
+    String(preflight.target.nonprodSubscriptionId).toLowerCase() !== environments.nonprod
+  ) {
+    throw new Error(
+      "IaC planning stopped: the preflight was run for a different tenant or subscriptions than this plan's target.",
+    );
+  }
+  return {
+    source: "preflight",
+    preflightRunId: preflight.runId,
+    preflightGeneratedAt: preflight.generatedAt,
+    preflightOverallStatus: preflight.overallStatus,
+    status: gate.mustFixBeforeDeploy.length ? "must-fix-before-deploy" : "none-from-preflight",
+    mustFixBeforeDeploy: gate.mustFixBeforeDeploy,
+  };
+}
+
 function generateIacPlan(
   input,
   {
@@ -2827,6 +2867,7 @@ function generateIacPlan(
     rawArtifactPath = null,
     notificationContacts = null,
     evaluatedAt = Date.now(),
+    preflight = null,
   } = {},
 ) {
   validateDocument(
@@ -2839,6 +2880,9 @@ function generateIacPlan(
   );
   assertSafeInput(input);
   assertSemanticInput(input, evaluatedAt);
+  const deploymentBlockers = preflight
+    ? deploymentBlockersFromPreflight(preflight, input)
+    : null;
 
   const selectedProviders = normalizeProviders(providers);
   const outputDirectory = ensureGeneratedPath(outputPath, "Output directory");
@@ -2896,6 +2940,7 @@ function generateIacPlan(
     planDigest: digest,
     decisionModel,
     readinessEvidence: input.readinessEvidence ?? null,
+    deploymentBlockers,
     approval: approvalFor(
       input.approval,
       input.planId,
@@ -2945,11 +2990,14 @@ function usage() {
     "    [--output-dir .sslz/generated/<name>] [--preview]",
     "    [--raw-artifact-dir .sslz/generated/<name>/raw]",
     "    [--notification-contacts-file <absolute-protected-json-path>]",
+    "    [--preflight .sslz/generated/<name>/preflight.json]",
     "",
     "The command writes ignored local parameters and sanitized summaries only.",
     "It can run read-only what-if/plan previews; it has no write-capable command.",
     "Retained Terraform plans require SSLZ_TERRAFORM_PROVENANCE_PRIVATE_KEY_FILE.",
     "Phase 6-ready artifacts require a protected notification contacts file.",
+    "--preflight lists the saved preflight's account-readiness gaps as must-fix-before-deploy blockers;",
+    "they do not stop generation. A preflight for another target, or an unsafe target, stops it.",
   ].join("\n");
 }
 
@@ -2982,6 +3030,8 @@ function parseArguments(args) {
       options.rawArtifactPath = args[++index];
     } else if (argument === "--notification-contacts-file") {
       options.notificationContactsPath = args[++index];
+    } else if (argument === "--preflight") {
+      options.preflightPath = args[++index];
     } else {
       throw new Error(`Unknown argument: ${argument}`);
     }
@@ -3026,6 +3076,9 @@ function main() {
       notificationContacts: options.notificationContactsPath
         ? readNotificationContacts(options.notificationContactsPath)
         : null,
+      preflight: options.preflightPath
+        ? JSON.parse(readFileSync(resolve(process.cwd(), options.preflightPath), "utf8"))
+        : null,
     });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     process.exitCode = result.previews.some((preview) =>
@@ -3041,6 +3094,7 @@ function main() {
 
 export {
   ReadinessEvidenceError,
+  deploymentBlockersFromPreflight,
   assertArtifactDestinationsAvailable,
   assertReadinessEvidence,
   buildDecisionModel,

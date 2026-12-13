@@ -128,6 +128,15 @@ Account inspection accepts one of two explicit local selections:
   --output json
 ```
 
+With no subscription arguments, the preflight reads the same selection from the environment:
+`SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` for the pair, or `SSLZ_STARTUP_SUBSCRIPTION_ID` for one
+subscription. `scripts/start-sslz-agent.sh` exports them, so an agent runs a fixed command with no shell expansion and
+never handles the IDs. Arguments take precedence; a half-set pair or both modes at once is rejected before any Azure read.
+If no subscription is chosen at all (or an unset variable expanded to an empty argument), the preflight reads only the
+account and the subscription list and exits 2 with a founder-readable message on stderr. It names the visible
+enabled subscriptions, never their IDs, and explains how to choose a production and non-production pair (or one
+subscription when only one exists). It never falls back to the Azure CLI default subscription.
+
 The first form is valid only when exactly one enabled subscription is visible in the active tenant; it deliberately maps
 both `prod` and `nonprod` to that subscription. The second form requires both selected subscriptions to be visible in the
 same intended tenant. The decision classifies:
@@ -300,6 +309,20 @@ identity.
 Skipped checks must include a reason in `evidence`. A check cannot be skipped merely because the agent lacks
 permission; use `unknown` and propose the permission or support action instead.
 
+## Planning gate
+
+`blocked` is a deployment gate, not a planning stop. `planningGate` separates the two:
+
+| `planningGate.status` | When | What happens next |
+|---|---|---|
+| `stop` | An unsafe target: `account.authentication.active`, `account.subscription.explicit-selection`, `account.subscription.tenant-match` or `account.subscription.topology-supported` is `fail`, `unknown` or `error` (listed in `hardStops`) | Planning stops until the target is fixed and the preflight runs again |
+| `continue` | Every other blocking gap, such as credit association, a second administrator, the company domain, roles or provider registration (listed in `mustFixBeforeDeploy`) | Local workload, regional, PostgreSQL, migration, connectivity and IaC planning continue |
+
+Pass the saved preflight to `startup-iac-plan.mjs generate --preflight <path>`: the plan summary then carries
+`deploymentBlockers.mustFixBeforeDeploy`. Generation refuses a preflight whose gate is `stop` or whose tenant and
+subscriptions differ from the plan target. Approved deployment refuses any plan that lists a must-fix item, and
+readiness-backed (contract 3) plans still require a passing preflight in their readiness evidence.
+
 ## Error classification
 
 | Error class | Example | Result |
@@ -332,6 +355,22 @@ The output must not include:
 - raw environment variables.
 
 Redact sensitive values before writing artifacts or logs. A redaction failure makes the overall result `error`.
+
+### Redacted summary for agents
+
+An agent needs the outcome, not the identifiers. Save the full result and read only the summary:
+
+```bash
+node scripts/startup-preflight.mjs inspect --profile aks \
+  --save .sslz/generated/my-plan/preflight.json --output summary
+node scripts/startup-preflight.mjs summarize --input .sslz/generated/my-plan/preflight.json
+```
+
+`--save` writes the full JSON result (mode 600) to a `.json` path inside `.sslz/generated/`, which is git-ignored, and
+refuses any other path or a symbolic link. `--output summary` prints the overall status, topology and benefit states,
+`planningGate`, and each check and action with its id, status and summary. It omits `target`, the topology decision,
+check evidence, scopes and command previews, and replaces any identifier-shaped text as a last guard. `summarize`
+prints the same summary for a saved file without calling Azure.
 
 ## Initial check identifiers
 

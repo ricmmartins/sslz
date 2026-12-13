@@ -140,17 +140,20 @@ command and review its output when you need a planner result.
 
 Use this path when you want the agent to check your Azure setup. Use Bash, WSL, macOS or Linux; on Windows PowerShell, see
 [Windows and PowerShell](#windows-and-powershell). Start from `bash scripts/start-sslz-agent.sh` instead of
-`copilot --agent sslz-agent`. The launcher checks the tools (Node.js and Copilot CLI are required), shows the active tenant, lets
-you pick the production and non-production subscriptions by number, and then starts the same interactive agent in that
-shell. It only reads your account list and never changes Azure. If Azure CLI is missing, you are not signed in, or the
-tenant has fewer than two enabled subscriptions, it does not stop: it starts the agent in planning-only mode instead.
+`copilot --agent sslz-agent`. The launcher checks the tools (Node.js and Copilot CLI are required), lists the enabled
+subscriptions in your current tenant by name, lets you pick the production and non-production subscriptions by number,
+and then starts the same interactive agent in that shell. It never prints the tenant ID, a subscription ID or your
+account. It only reads your account list and never changes Azure. If the tenant has exactly one enabled subscription,
+it offers one-subscription mode (the same subscription for both environments). If Azure CLI is missing, you are not
+signed in, or the tenant has no enabled subscription, it does not stop: it starts the agent in planning-only mode
+instead. Add `--client claude` or `--client codex` to start Claude Code or Codex with the same checks.
 
 Before you run the launcher, prepare these once:
 
 1. Install Azure CLI in the same environment where you run the launcher. In WSL, install it inside WSL, because the Windows installation is not shared.
 2. Sign in to the tenant that owns your subscriptions: `az login --tenant <tenant-id>`. In WSL, run this inside WSL too.
 3. Confirm the account sees both subscriptions: `az account list --all -o table`. You need two separate subscriptions in that tenant, one for production and one for non-production. The account needs at least Reader on both.
-4. Run the launcher. It shows the active tenant first. If the tenant is not the one you want, stop and repeat step 2.
+4. Run the launcher. It lists the subscriptions by name first. If they are not the ones you expect, stop and repeat step 2.
 
 If you skip these steps, the launcher says so, pauses for Enter, and starts the agent in planning-only mode: you can still talk and plan, but no Azure account is read and the preflight is skipped. Nothing in Azure changes either way.
 
@@ -161,7 +164,8 @@ rest in the same terminal, so you never leave Copilot to set anything up:
 
 1. It reads your current Azure login. It does not sign you in, and it never stores a token or a password. Without a
    login, it switches to planning-only mode and skips the next steps.
-2. It shows the tenant and account, and lists only the enabled subscriptions in that tenant.
+2. It lists only the enabled subscriptions in your current tenant, by name. It never prints the tenant ID, the
+   subscription IDs or your account.
 3. You type two numbers: first the production subscription, then the non-production one.
 4. It exports them as `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` in that shell. The IDs live only in
    that process and are never written to a file or printed into the chat.
@@ -182,6 +186,8 @@ The agent is a planner, not a deployer. Neither path creates anything in Azure.
 | Conversation output | Options, a recommended hypothesis, what is known and unknown, and the next safe step | The same, plus the explanation of each check that did not pass |
 | Local files | Optional `.sslz/generated/.../requirements.json` and a workload plan in JSON, both git-ignored and written only after you approve | The same, plus the preflight report as JSON, for example `.sslz/generated/founder-journey/preflight.json` |
 | Terraform or Bicep | No | Not by default. Review inputs come from `scripts/startup-iac-plan.mjs` and only after the readiness gate passes (see "What to expect on a real run") |
+
+Everything under `.sslz/` is git-ignored, so these files are never committed.
 
 Even when the gate passes, the generated files are local review inputs under `.sslz/generated`. Deploying is a separate,
 approved step, through the [CI/CD guide]({{ '/docs/ci-cd-setup' | relative_url }}) or the Quick Start. If the gate does not pass,
@@ -221,7 +227,15 @@ If you use Claude Code or Codex instead, install it from its own documentation, 
 the repository as above, and start it in the cloned folder. Claude Code and Codex use generated adapters of the same instructions. Check each permission prompt, keep approvals on, and never use a
 bypass mode such as `--dangerously-skip-permissions` or `--dangerously-bypass-approvals-and-sandbox`.
 
-For Claude Code:
+The launcher works the same way for both: it checks the tools, asks for the subscriptions and starts the client in
+that shell, so the agent sees your Azure login and the subscription variables.
+
+```text
+bash scripts/start-sslz-agent.sh --client claude
+bash scripts/start-sslz-agent.sh --client codex
+```
+
+Without the launcher (planning only, unless you export the subscription variables yourself), for Claude Code:
 
 ```text
 claude --agent sslz-agent
@@ -232,6 +246,9 @@ For Codex:
 ```text
 codex "Read agent/adapters/codex-sslz-agent.md and follow it as SSLZ Agent for this session."
 ```
+
+To use one subscription for both environments, set `SSLZ_STARTUP_SUBSCRIPTION_ID` instead of the pair. The preflight
+accepts that mode only when the tenant has exactly one enabled subscription.
 
 The copies live in `.claude/agents/sslz-agent.md` and `agent/adapters/codex-sslz-agent.md`. Do not edit them by hand:
 they are generated from `.github/agents/sslz-agent.agent.md` and CI fails if they drift.
@@ -337,7 +354,7 @@ To set the subscription IDs yourself instead of using the launcher, set them in 
 
 If the agent is already running, exit it (`/exit` or Ctrl+C twice), export the variables, and start it again. A new
 `copilot` session does not see variables you set in another terminal. To check them without printing the IDs, run
-`echo ${SSLZ_PROD_SUBSCRIPTION_ID:+ok} ${SSLZ_NONPROD_SUBSCRIPTION_ID:+ok}` in that shell; it should print `ok ok`.
+`node scripts/startup-status.mjs` in that shell. It makes no Azure call. The preflight reads the variables itself.
 You can also run the preflight yourself in another terminal and keep the JSON file.
 
 ### What to expect on a real run

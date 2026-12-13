@@ -144,6 +144,61 @@ function costAssumptions(input, selectedProfiles) {
   };
 }
 
+// B11: the Defender plan selection and workspace placement are recorded in the startup input so they survive the
+// conversation. Defender for Servers needs an explicit new or existing workspace; Azure's default is never accepted.
+function defenderDecision(input) {
+  const defender = input.security?.defender;
+  if (!defender) {
+    return {
+      decision: {
+        status: "not-recorded",
+        source: "none",
+        workspaceRequired: null,
+        paidPlans: null,
+        workspacePlacement: null,
+      },
+      unresolved: [
+        {
+          id: "security.defender.selection-required",
+          severity: "advisory",
+          question:
+            "Which paid Defender plans do you want, and if Defender for Servers is on, should its workspace be new or existing, and where?",
+          reason:
+            "No Defender plan selection or workspace placement is recorded in the input; Azure's default workspace placement is not accepted.",
+        },
+      ],
+    };
+  }
+  const workspaceRequired = defender.paidPlans.defenderForServers === true;
+  const placement = defender.workspacePlacement;
+  const unresolved = [];
+  if (workspaceRequired && !["new", "existing"].includes(placement.mode)) {
+    unresolved.push({
+      id: "security.defender-workspace.placement-required",
+      severity: "blocking",
+      question: "Defender for Servers is selected: should its workspace be new or existing, and in which region?",
+      reason: "Defender for Servers needs an explicit workspace placement; Azure's default placement is not accepted.",
+    });
+  } else if (placement.mode === "new" && !placement.region) {
+    unresolved.push({
+      id: "security.defender-workspace.region-required",
+      severity: "blocking",
+      question: "In which region should the new Defender workspace be created?",
+      reason: "A new workspace placement needs a region.",
+    });
+  }
+  return {
+    decision: {
+      status: unresolved.length ? "placement-required" : "recorded",
+      source: "founder-decision",
+      workspaceRequired,
+      paidPlans: structuredClone(defender.paidPlans),
+      workspacePlacement: structuredClone(placement),
+    },
+    unresolved,
+  };
+}
+
 function architectureReviewPlan(input, reasons) {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -305,6 +360,22 @@ function planWorkload(input) {
     });
   }
 
+  // B5: an absent architecture section leaves the review boundary unresolved; it never means "no review needed".
+  const architectureUnresolved = input.architecture === undefined;
+  if (architectureUnresolved) {
+    unresolvedDecisions.unshift({
+      id: "architecture.boundaries.required",
+      severity: "blocking",
+      question:
+        "Do any of these apply: regulated controls beyond the baseline, active/active multi-region writes, more than one independent production workload, five or more subscriptions, hybrid or cross-cloud connectivity (VPN, ExpressRoute, replication links), centralized egress inspection, automatic failover without a tested data strategy, or enterprise shared services?",
+      reason:
+        "The input has no architecture section, so whether an architecture review is required is unresolved.",
+    });
+  }
+
+  const defender = defenderDecision(input);
+  unresolvedDecisions.push(...defender.unresolved);
+
   const selectedProfiles = [computeProfile, ...extensions];
   const requiredChecks = unique(
     selectedProfiles.flatMap((profileId) => profiles[profileId].requiredChecks),
@@ -325,8 +396,9 @@ function planWorkload(input) {
     requiredChecks,
     unresolvedDecisions,
     costAssumptions: costAssumptions(input, selectedProfiles),
+    defenderDecision: defender.decision,
     architectureReview: {
-      required: false,
+      required: architectureUnresolved ? "unresolved" : false,
       reasons: [],
     },
     iacGenerated: false,

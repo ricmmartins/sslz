@@ -67,6 +67,18 @@
     "topologyDecision": {
       "$ref": "subscription-topology-decision.schema.json"
     },
+    "planningGate": {
+      "description": "Separates an unsafe target, which stops planning, from account-readiness gaps, which block deployment only. When status is continue, local planning proceeds and the final plan lists mustFixBeforeDeploy.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "summary", "hardStops", "mustFixBeforeDeploy"],
+      "properties": {
+        "status": { "enum": ["continue", "stop"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "hardStops": { "type": "array", "items": { "$ref": "#/$defs/gateItem" } },
+        "mustFixBeforeDeploy": { "type": "array", "items": { "$ref": "#/$defs/gateItem" } }
+      }
+    },
     "checks": {
       "type": "array",
       "items": {
@@ -97,6 +109,17 @@
     }
   },
   "$defs": {
+    "gateItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "summary", "actionIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["fail", "unknown", "error"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "actionIds": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
     "check": {
       "type": "object",
       "additionalProperties": false,

@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,11 @@ const topologySchema = JSON.parse(
   ),
 );
 
+// The suite must not inherit a developer's launcher session.
+const cleanEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith("SSLZ_")),
+);
+
 function run(
   fixture,
   subscriptionArguments = [
@@ -33,6 +38,7 @@ function run(
     nonprod,
   ],
   extraArguments = [],
+  environment = {},
 ) {
   const trace = join(mkdtempSync(join(tmpdir(), "sslz-preflight-")), "az.trace");
   const result = spawnSync(
@@ -48,7 +54,8 @@ function run(
     {
       encoding: "utf8",
       env: {
-        ...process.env,
+        ...cleanEnvironment,
+        ...environment,
         AZURE_CLI_PATH: process.execPath,
         AZURE_CLI_PREFIX_ARGS: JSON.stringify([mockAz]),
         AZ_FIXTURE: fixture,
@@ -61,7 +68,7 @@ function run(
   return {
     ...result,
     json: result.stdout ? JSON.parse(result.stdout) : null,
-    trace: readFileSync(trace, "utf8"),
+    trace: existsSync(trace) ? readFileSync(trace, "utf8") : "",
   };
 }
 
@@ -240,6 +247,183 @@ const invalidSubscription = spawnSync(
 );
 assert.equal(invalidSubscription.status, 2);
 assert.match(invalidSubscription.stderr, /canonical UUIDs/);
+
+// B13: account-readiness gaps block deployment, not planning; an unsafe target stops planning.
+assert.equal(success.json.planningGate.status, "continue");
+assert.deepEqual(success.json.planningGate.hardStops, []);
+const successMustFix = success.json.planningGate.mustFixBeforeDeploy.map(({ id }) => id);
+for (const id of [
+  "identity.secondary-admin.present",
+  "billing.subscription.credit-association",
+  "billing.target-benefit.topology-confirmed",
+]) {
+  assert(successMustFix.includes(id), `${id} must be listed as must-fix-before-deploy.`);
+}
+assert(
+  success.json.planningGate.mustFixBeforeDeploy.every(({ actionIds }) => actionIds.length > 0),
+  "Every must-fix item names its remediation action.",
+);
+assert.equal(missingProvider.json.planningGate.status, "continue");
+assert(
+  missingProvider.json.planningGate.mustFixBeforeDeploy.some(
+    ({ id }) => id === "account.provider.required-registrations",
+  ),
+);
+assert.equal(denied.json.planningGate.status, "continue", "Unreadable roles are a deployment blocker, not a target problem.");
+for (const [result, hardStop] of [
+  [tenantMismatch, "account.subscription.tenant-match"],
+  [subscriptionMismatch, "account.subscription.explicit-selection"],
+  [ambiguous, "account.subscription.topology-supported"],
+]) {
+  assert.equal(result.json.planningGate.status, "stop");
+  assert(result.json.planningGate.hardStops.some(({ id }) => id === hardStop), hardStop);
+  assert(
+    result.json.planningGate.mustFixBeforeDeploy.every(({ id }) => !id.startsWith("account.subscription.")),
+  );
+}
+const textGate = spawnSync(
+  process.execPath,
+  [script, "inspect", "--prod-subscription", prod, "--nonprod-subscription", nonprod, "--output", "text"],
+  {
+    encoding: "utf8",
+    env: {
+      ...cleanEnvironment,
+      AZURE_CLI_PATH: process.execPath,
+      AZURE_CLI_PREFIX_ARGS: JSON.stringify([mockAz]),
+      AZ_FIXTURE: "az-success.json",
+    },
+  },
+);
+assert.match(textGate.stdout, /Planning: CONTINUE\. Local planning can continue\. Deployment stays blocked/);
+assert.match(textGate.stdout, /- Must fix before deploy: identity\.secondary-admin\.present/);
+
+// B10: a redacted summary for the agent, the full result saved to an ignored file, and summarize for saved files.
+const guid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const saveDirectory = `.sslz/generated/tests-preflight-${process.pid}`;
+try {
+  const saved = run("az-missing-provider.json", undefined, ["--save", `${saveDirectory}/preflight.json`]);
+  assert.equal(saved.status, 1);
+  assert.deepEqual(saved.json, missingProvider.json, "--save does not change the JSON result.");
+  const savedFile = resolve(root, saveDirectory, "preflight.json");
+  assert.deepEqual(JSON.parse(readFileSync(savedFile, "utf8")), missingProvider.json);
+  assert.equal(statSync(savedFile).mode & 0o777, 0o600);
+  assert.equal(spawnSync("git", ["check-ignore", "-q", `${saveDirectory}/preflight.json`], { cwd: root }).status, 0);
+
+  const summaryRun = spawnSync(
+    process.execPath,
+    [script, "inspect", "--output", "summary", "--save", `${saveDirectory}/summary-run.json`],
+    {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...cleanEnvironment,
+        SSLZ_PROD_SUBSCRIPTION_ID: prod,
+        SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod,
+        AZURE_CLI_PATH: process.execPath,
+        AZURE_CLI_PREFIX_ARGS: JSON.stringify([mockAz]),
+        AZ_FIXTURE: "az-missing-provider.json",
+        PREFLIGHT_RUN_ID: "test-run",
+        PREFLIGHT_GENERATED_AT: "2026-08-07T12:00:00.000Z",
+      },
+    },
+  );
+  assert.equal(summaryRun.status, 1);
+  assert.doesNotMatch(summaryRun.stdout, guid, "The summary carries no IDs.");
+  assert.doesNotMatch(summaryRun.stdout, /commandPreview|\/subscriptions\//);
+  const summary = JSON.parse(summaryRun.stdout);
+  assert.equal(summary.redacted, true);
+  assert.equal(summary.savedTo, `${saveDirectory}/summary-run.json`);
+  assert.equal(summary.overallStatus, "blocked");
+  assert.equal(summary.subscriptionTopology, "separate-prod-nonprod-subscriptions");
+  assert.equal(summary.planningGate.status, "continue");
+  assert.deepEqual(
+    summary.checks.map(({ id, status }) => [id, status]),
+    missingProvider.json.checks.map(({ id, status }) => [id, status]),
+  );
+  assert(summary.actions.some(({ id, type }) => id.startsWith("provider.register.") && type === "azureWrite"));
+  assert.deepEqual(summary.counts, missingProvider.json.summary);
+
+  const summarized = spawnSync(process.execPath, [script, "summarize", "--input", `${saveDirectory}/summary-run.json`], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...cleanEnvironment, AZURE_CLI_PATH: "/nonexistent/az" },
+  });
+  assert.equal(summarized.status, 0, summarized.stderr);
+  assert.deepEqual(JSON.parse(summarized.stdout), { ...summary, savedTo: null }, "summarize makes no Azure call.");
+  for (const [args, message] of [
+    [["summarize", "--input", `${saveDirectory}/missing.json`], /Cannot summarize/],
+    [["inspect", "--prod-subscription", prod, "--nonprod-subscription", nonprod, "--save", "docs/preflight.json"], /inside \.sslz\/generated/],
+    [["inspect", "--prod-subscription", prod, "--nonprod-subscription", nonprod, "--save", `${saveDirectory}/x.txt`], /\.json file/],
+  ]) {
+    const refused = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8", env: cleanEnvironment });
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, message);
+  }
+  assert.equal(existsSync(resolve(root, "docs/preflight.json")), false);
+} finally {
+  rmSync(resolve(root, saveDirectory), { recursive: true, force: true });
+}
+
+// B2: with no subscription arguments, the target comes from the launcher's SSLZ_* variables.
+const fromEnvironmentPair = run("az-success.json", [], [], {
+  SSLZ_PROD_SUBSCRIPTION_ID: prod,
+  SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod,
+});
+assert.equal(fromEnvironmentPair.status, success.status);
+assert.deepEqual(fromEnvironmentPair.json, success.json);
+const fromEnvironmentOne = run("az-one-subscription.json", [], [], {
+  SSLZ_STARTUP_SUBSCRIPTION_ID: prod,
+});
+assert.deepEqual(fromEnvironmentOne.json, oneSubscription.json);
+const argumentsWin = run("az-success.json", undefined, [], {
+  SSLZ_STARTUP_SUBSCRIPTION_ID: nonprod,
+});
+assert.deepEqual(argumentsWin.json, success.json);
+for (const [environment, message] of [
+  [{ SSLZ_PROD_SUBSCRIPTION_ID: prod }, /Only one of SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID/],
+  [
+    { SSLZ_PROD_SUBSCRIPTION_ID: prod, SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod, SSLZ_STARTUP_SUBSCRIPTION_ID: prod },
+    /Unset one mode/,
+  ],
+  [{ SSLZ_PROD_SUBSCRIPTION_ID: "not-an-id", SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod }, /canonical UUIDs/],
+]) {
+  const rejected = run("az-success.json", [], [], environment);
+  assert.equal(rejected.status, 2);
+  assert.match(rejected.stderr, message);
+  assert.equal(rejected.trace, "", "A rejected target must not reach Azure.");
+  assert.doesNotMatch(rejected.stderr, /[0-9a-f]{8}-[0-9a-f]{4}-/i, "Errors never echo subscription IDs.");
+}
+
+// B8: no target in a multi-subscription tenant gives a founder-readable choice, never an argument error.
+for (const [fixture, subscriptionArguments, expected, forbidden] of [
+  [
+    "az-named-subscriptions.json",
+    [],
+    [/^Choose your production and non-production subscriptions\./, /sees 3 enabled subscriptions in this tenant \(contoso-nonprod, contoso-prod, contoso-shared\)/, /never picks one/, /start-sslz-agent\.sh/],
+    /Retired|Other tenant/,
+  ],
+  [
+    "az-named-subscriptions.json",
+    ["--prod-subscription", "", "--nonprod-subscription", ""],
+    [/^Choose your production and non-production subscriptions\./],
+    /Unsupported or incomplete argument/,
+  ],
+  ["az-named-one-subscription.json", [], [/one enabled subscription in this tenant: Startup\./, /SSLZ_STARTUP_SUBSCRIPTION_ID/], /Choose your/],
+  ["az-no-subscriptions.json", [], [/sees no enabled subscription/, /docs\/ci-cd-setup\.md/], /Choose your/],
+  ["az-signed-out.json", [], [/sign-in could not be confirmed/, /az login --tenant <tenant-id>/], /sees/],
+]) {
+  const noTarget = run(fixture, subscriptionArguments);
+  assert.equal(noTarget.status, 2);
+  assert.equal(noTarget.stdout, "");
+  for (const pattern of expected) assert.match(noTarget.stderr, pattern);
+  assert.doesNotMatch(noTarget.stderr, forbidden);
+  assert.doesNotMatch(noTarget.stderr, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i, "The message never prints IDs.");
+  assert.match(noTarget.trace, /^account show --output json\n(account list --all --output json\n)?$/);
+}
+const planningOnly = run("az-named-subscriptions.json", [], [], { SSLZ_DISCOVERY_ONLY: "1" });
+assert.equal(planningOnly.status, 2);
+assert.match(planningOnly.stderr, /planning-only mode/);
+assert.equal(planningOnly.trace, "", "Planning-only mode reads no Azure account.");
 
 for (const result of [
   success,

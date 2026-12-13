@@ -51,6 +51,28 @@
         }
       ]
     },
+    "deploymentBlockers": {
+      "description": "Account-readiness gaps from a saved preflight (--preflight). They never stop local generation; every item must be fixed, and the preflight must pass, before deployment.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "preflightRunId", "preflightGeneratedAt", "preflightOverallStatus", "status", "mustFixBeforeDeploy"],
+          "properties": {
+            "source": { "const": "preflight" },
+            "preflightRunId": { "type": "string", "minLength": 1 },
+            "preflightGeneratedAt": { "type": "string", "format": "date-time" },
+            "preflightOverallStatus": { "enum": ["pass", "warning", "blocked", "error"] },
+            "status": { "enum": ["must-fix-before-deploy", "none-from-preflight"] },
+            "mustFixBeforeDeploy": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/gateItem" }
+            }
+          }
+        }
+      ]
+    },
     "approval": {
       "$ref": "#/$defs/approval"
     },
@@ -98,6 +120,17 @@
     }
   },
   "$defs": {
+    "gateItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "summary", "actionIds"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["fail", "unknown", "error"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "actionIds": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
     "digest": {
       "type": "string",
       "pattern": "^sha256:[0-9a-f]{64}$"

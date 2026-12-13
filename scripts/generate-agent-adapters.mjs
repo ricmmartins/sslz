@@ -13,7 +13,7 @@ const description = match[1].match(/^description:\s*(.+)$/m)?.[1].trim();
 if (!description) throw new Error(`${sourcePath} must have a description.`);
 const body = source.slice(match[0].length);
 
-const notice = (host, bypassFlags) => `<!--
+const notice = (host, bypassFlags, testing) => `<!--
 Generated from ${sourcePath} by scripts/generate-agent-adapters.mjs. Do not edit by hand.
 Run \`node scripts/generate-agent-adapters.mjs\` after changing the source profile.
 -->
@@ -22,7 +22,7 @@ Run \`node scripts/generate-agent-adapters.mjs\` after changing the source profi
 > References to Copilot CLI, \`/agent\`, the \`execute\` grant, \`WebFetch\`, or the GitHub custom-agent picker describe
 > the source profile. In ${host}, use the equivalent read, search, shell and public-documentation tools that the host
 > exposes, and keep its normal permission prompts on. Never use ${bypassFlags}. All safety rules below apply
-> unchanged. This adapter has had no client-specific acceptance testing beyond the repository's static contract check.
+> unchanged. ${testing}
 
 `;
 
@@ -33,10 +33,18 @@ description: ${description}
 tools: Read, Grep, Glob, Bash, WebFetch
 ---
 
-${notice("Claude Code", "`--dangerously-skip-permissions` or any permission-bypass mode")}${body}`,
+${notice(
+  "Claude Code",
+  "`--dangerously-skip-permissions` or any permission-bypass mode",
+  "Beyond the repository's static contract check, this adapter has had one read-only live validation\n> (`docs/validation/agent-phase-b-2026-12-12.md`) and no automated client acceptance suite.",
+)}${body}`,
   "agent/adapters/codex-sslz-agent.md": `# SSLZ Agent instructions for Codex
 
-${notice("Codex", "`--dangerously-bypass-approvals-and-sandbox`, `--yolo`, or any approval-bypass mode")}${body}`,
+${notice(
+  "Codex",
+  "`--dangerously-bypass-approvals-and-sandbox`, `--yolo`, or any approval-bypass mode",
+  "This adapter has had no client-specific acceptance testing beyond the repository's static contract check.",
+)}${body}`,
 };
 
 const check = process.argv.includes("--check");

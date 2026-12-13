@@ -793,6 +793,15 @@ function validateReviewedPlan(plan, evaluatedAt) {
       "Deployment requires a Phase 4 v3 plan with bound readiness evidence.",
     );
   }
+  const mustFix = plan.deploymentBlockers?.mustFixBeforeDeploy ?? [];
+  if (mustFix.length > 0) {
+    fail(
+      "deployment.preflight.must-fix",
+      `The reviewed plan lists ${mustFix.length} preflight item(s) to fix before deployment: ${mustFix
+        .map(({ id }) => id)
+        .join(", ")}. Resolve them, run the preflight again and regenerate the plan.`,
+    );
+  }
   const profile = plan.decisionModel.profile;
   const regional = plan.decisionModel.regional;
   try {

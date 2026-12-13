@@ -102,6 +102,21 @@ Tagged releases may predate the integrated journey; consult the documentation in
 `infra/bicep` or `infra/terraform` is an operator-controlled baseline IaC workflow outside the startup-agent approval
 gates unless the operator explicitly uses the Phase 4-6 commands.
 
+## Write planner inputs
+
+```bash
+printf '%s' '<answers as one JSON object>' | node scripts/startup-input-write.mjs \
+  --kind startup --output .sslz/generated/my-plan/startup-input.json
+```
+
+The writer validates the answers against the planner's input schema and writes one file (mode 600) under
+`.sslz/generated/` only, so no agent client needs a generic file-write tool. Kinds: `startup`, `regional`, `postgresql`,
+`postgresql-migration`, `container-image-cicd`, `connectivity`, `control-plane-ownership`, `program-lineage`,
+`container-apps-cool` and `iac`. Answers never need IDs: the exact values `"sslz:prod-subscription"` and
+`"sslz:nonprod-subscription"` are filled from the `SSLZ_*` variables (or `--preflight`), and `"sslz:tenant"` from
+`--preflight <saved preflight.json>`. It refuses paths outside `.sslz/generated/`, symbolic links, an existing file
+without `--replace`, secrets and email addresses, and prints only the path, digest and filled token names.
+
 ## Inspect an Azure account
 
 ```bash
@@ -111,6 +126,10 @@ gates unless the operator explicitly uses the Phase 4-6 commands.
   --profile container-apps \
   --output text
 ```
+
+Without subscription arguments the command reads `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` (or
+`SSLZ_STARTUP_SUBSCRIPTION_ID`), as exported by `scripts/start-sslz-agent.sh`. `node scripts/startup-status.mjs`
+reports locally whether they are set, without printing them or calling Azure.
 
 Use `--output json` for the contract defined by `schemas/preflight-result.schema.json`. The command never registers a
 provider, assigns a role, changes billing, or deploys resources.

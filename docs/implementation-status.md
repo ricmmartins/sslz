@@ -62,9 +62,12 @@ migration or dual-cloud execution authority.
 
 ## Client and local validation limits
 
-The shipped profile is for GitHub Copilot CLI. Claude Code and Codex do not have a maintained native adapter or
-client-specific acceptance suite in this repository. Reusing the documentation or scripts in another client does not
-give you the same discovery, tool permissions, or approval behavior.
+The source profile is written for GitHub Copilot CLI. Claude Code and Codex have maintained adapters generated from it
+(`.claude/agents/sslz-agent.md` and `agent/adapters/codex-sslz-agent.md`); `node scripts/generate-agent-adapters.mjs
+--check` fails CI when they drift. `scripts/start-sslz-agent.sh --client copilot|claude|codex` starts any of the three
+with the same checks, tested with fake clients in `tests/start-sslz-agent.mjs`. Claude Code had one read-only live
+validation against a test tenant ([Phase B report](validation/agent-phase-b-2026-12-12.md)); Codex has had none.
+Neither has an automated client acceptance suite, and each client keeps its own tool permissions and approval prompts.
 
 The synthetic journey command writes and recreates `.sslz/generated/greenfield-journey`. It also creates and removes
 the process-specific replay store `.sslz/remediation-state/greenfield-${process.pid}`. Approve both local targets and

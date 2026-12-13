@@ -225,6 +225,15 @@ default for a latency-sensitive production endpoint.
 | Custom GPU inference with Kubernetes requirements | AKS + GPU pool + storage |
 | AI application with defined regional recovery | Compute profile + Foundry + data profile + Hot/Cool plan |
 
+## Defender decision
+
+Record the Defender decision in the input's optional `security.defender`: the six paid-plan choices and the workspace
+placement (`new` with a region, `existing`, `not-needed` or `undecided`). The plan echoes it as `defenderDecision`.
+When Defender for Servers is on, a placement other than `new` or `existing`, or a new workspace without a region,
+blocks the plan. Without the section, the plan carries the advisory decision `security.defender.selection-required`.
+This is a planning record, not evidence: IaC generation still needs the evidence-backed Defender workspace placement
+decision.
+
 ## Stop conditions
 
 The agent stops for architecture review when any of these apply:
@@ -239,6 +248,11 @@ The agent stops for architecture review when any of these apply:
 - the architecture requires services that no current profile covers.
 
 When one applies, use the [Graduation Guide](graduation-guide.md) instead of expanding the startup profiles.
+
+These conditions come from the input's `architecture` section. If the section is missing, the planner does not assume
+none apply: `architectureReview.required` is `unresolved`, the plan is `blocked`, and the blocking decision
+`architecture.boundaries.required` asks the founder to answer each condition. Cross-cloud VPNs and replication links
+count as hybrid connectivity.
 
 ## Official guidance
 
