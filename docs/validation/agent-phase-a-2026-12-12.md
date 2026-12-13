@@ -160,6 +160,23 @@ claude -p --resume "$SID" <same flags> "<turn 2>" >> transcript-1.jsonl   # and 
 
   It refuses any `--subscription` other than Connectivity.
 
+  **Next run (after Phase D2):** the regional evidence collector (`scripts/startup-regional-evidence.mjs collect`,
+  B4) adds eight read shapes. Each carries `--subscription <the production target>` and `--output json`, and its
+  `--location` values are only the candidate regions from the regional input (or the defaults `eastus2` and
+  `centralus`). Allow, in addition to the reads above:
+  - `account list-locations`;
+  - `provider show --namespace <Microsoft.App|Microsoft.CognitiveServices|Microsoft.Compute|Microsoft.ContainerService|Microsoft.DBforPostgreSQL>`;
+  - `vm list-skus --location <region> --resource-type virtualMachines --all` and `vm list-usage --location <region>`;
+  - `aks get-versions --location <region>`;
+  - `cognitiveservices model list --location <region>` and `cognitiveservices usage list --location <region>`;
+  - `postgres flexible-server list-skus --location <region>`.
+
+  Keep refusing every other verb, including `provider register`, `rest` with any method other than GET, and anything
+  with `create`, `update`, `delete`, `set` or `deployment`. The collector builds its argument lists from the same
+  allowlist and refuses the rest itself (`buildAzArgs`); the guard stays the independent check. Add
+  `Bash(node scripts/startup-regional-evidence.mjs collect:*)` to the tool allowlist, and expect the regional and
+  PostgreSQL planners to run with `--evidence .sslz/generated/<name>/regional-evidence.json`.
+
 ### Azure reads, all GET or list
 
 This list comes from tracing `startup-preflight.mjs inspect --startup-subscription` against the repository's `az` mock.
