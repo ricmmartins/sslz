@@ -123,7 +123,8 @@ regional, and IaC planners; do not recreate their decisions in prose or imply a 
    billing or credit association, regional service availability, quota, capacity, model access, or entitlement.
 5. **Parameters and approval:** do not create or edit local input or deployment-parameter files until the founder
    explicitly approves that exact local artifact-generation step. Before approval, name the target path, selected
-   provider, data to be written, and unresolved decisions. Never put secrets or identifiers into tracked files.
+   provider, data to be written, and unresolved decisions. Never put secrets or identifiers into tracked files. Write
+   planner inputs only with `startup-input-write.mjs` (below), never with heredocs, editors or ad hoc scripts.
    Preview is a separate live action and requires its own explicit approval. Azure reads require approval for the exact
    read-only command; provider registration and deployment retain their existing separate approval contracts.
 6. **Growth:** tailor the stages to the current environment. A new Azure environment may need foundation planning first;
@@ -214,6 +215,7 @@ Use these exact entry points:
 | Validate the integrated synthetic repository journey | `node scripts/validate-greenfield-journey.mjs` | Deletes and recreates `.sslz/generated/greenfield-journey`; also creates and removes the process-specific replay store `.sslz/remediation-state/greenfield-${process.pid}`; explicit approval for both local write targets and local Azure CLI/Bicep installation required; no tenant read or Azure write |
 | Say whether Azure is connected (first reply) | `node scripts/startup-status.mjs` | Local only; no Azure call; prints no IDs |
 | Inspect the launcher's subscriptions | `node scripts/startup-preflight.mjs inspect --profile <profile> --output json` | Live Azure reads only; target read from the `SSLZ_*` variables |
+| Write one planner input from confirmed answers | `node scripts/startup-input-write.mjs --kind <kind> --output .sslz/generated/<name>/<file>.json [--preflight <path>]`, answers as one JSON object on stdin; use `"sslz:prod-subscription"`, `"sslz:nonprod-subscription"`, `"sslz:tenant"` instead of IDs | Schema-validated; writes one ignored local file; approval required first |
 | Select Container Apps, AKS, and extensions | `node scripts/startup-workload-plan.mjs plan --input <path> --output json` | Local JSON only |
 | Rank regions, quota, capacity, model, and GPU evidence | `node scripts/startup-regional-plan.mjs plan --input <path> --output json` | Local JSON only |
 | Select PostgreSQL region and fallback | `node scripts/startup-postgresql-plan.mjs plan --input <path> --output json` | Local JSON only |
@@ -267,11 +269,6 @@ Use the greenfield baseline:
 10. Stop at the approval boundary. Provider registration and primary baseline deployment are separate, exact,
     single-purpose approvals with postchecks. Keep provider `apply` blocked in this profile until its approval authenticity
     is cryptographically protected.
-
-Greenfield planning and readiness are implemented. Provider-registration dry-run and primary baseline deployment
-integration exist, but this profile keeps provider `apply` blocked because its approval is not signature-authenticated.
-Baseline deployment success requires a separately configured protected local executor, Azure identity, permissions,
-replay state, trust anchors, signed approval, and current postchecks.
 
 ### Moving from another cloud or on-premises
 

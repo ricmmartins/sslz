@@ -21,6 +21,7 @@ on:
       - 'scripts/validate-greenfield-journey.mjs'
       - 'scripts/startup-preflight.*'
       - 'scripts/startup-status.mjs'
+      - 'scripts/startup-input-write.mjs'
       - 'scripts/subscription-topology.mjs'
       - 'scripts/defender-workspace-placement.mjs'
       - 'scripts/startup-workload-plan.*'
@@ -66,6 +67,7 @@ on:
       - 'scripts/validate-greenfield-journey.mjs'
       - 'scripts/startup-preflight.*'
       - 'scripts/startup-status.mjs'
+      - 'scripts/startup-input-write.mjs'
       - 'scripts/subscription-topology.mjs'
       - 'scripts/defender-workspace-placement.mjs'
       - 'scripts/startup-workload-plan.*'
@@ -132,6 +134,9 @@ jobs:
 
       - name: Test local agent status command
         run: node tests/startup-status.mjs
+
+      - name: Test planner input writer
+        run: node tests/startup-input-write.mjs
 
       - name: Test read-only workload planner
         run: node tests/startup-workload-plan.mjs
