@@ -66,3 +66,9 @@ diagrams/output/*.svg
 # Local validation output
 .markdown-link-check.json
 validation-results/
+
+# Terminal demo: upstream helper, recordings and narration stay local
+demo/demo-magic.sh
+demo/*.cast
+demo/*.zip
+demo/tts-*/

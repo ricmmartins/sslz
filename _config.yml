@@ -13,6 +13,7 @@ permalink: pretty
 exclude:
   - infra/
   - scripts/
+  - demo/
   - examples/
   - azure.yaml
   - bicepconfig.json
