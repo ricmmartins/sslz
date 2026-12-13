@@ -89,7 +89,13 @@ function parseArguments(argv) {
   for (let index = 1; index < argv.length; index += 1) {
     const argument = argv[index];
     const value = argv[index + 1];
-    if (argument === "--prod-subscription" && value) {
+    if (
+      ["--prod-subscription", "--nonprod-subscription", "--startup-subscription"].includes(argument) &&
+      value === ""
+    ) {
+      // An unset shell variable expanded to nothing: treat it as no selection, never as a value.
+      index += 1;
+    } else if (argument === "--prod-subscription" && value) {
       options.prodSubscriptionId = value;
       index += 1;
     } else if (argument === "--nonprod-subscription" && value) {
@@ -119,9 +125,7 @@ function parseArguments(argv) {
       usage(fromEnvironment.error);
     }
     if (fromEnvironment.missing) {
-      usage(
-        "No target subscriptions were given as arguments or in the SSLZ_* environment variables.",
-      );
+      return { ...options, targetMissing: true };
     }
     Object.assign(options, fromEnvironment);
     options.targetSource = "environment";
@@ -1029,8 +1033,71 @@ function printText(result) {
   }
 }
 
+function displayName(value) {
+  return sanitize(value).replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 64) || "(unnamed)";
+}
+
+// B8: with no target, explain the choice in founder language instead of failing on an argument. The only reads are
+// the account and the subscription list; no subscription is selected or inspected.
+function targetRequiredMessage(environment = process.env) {
+  if ((environment.SSLZ_DISCOVERY_ONLY ?? "").trim()) {
+    return [
+      "The preflight did not run: this session is in planning-only mode (SSLZ_DISCOVERY_ONLY is set), so no Azure account is read.",
+      "You can keep planning. To check an Azure account, create or choose your subscriptions (docs/ci-cd-setup.md) and restart through scripts/start-sslz-agent.sh.",
+    ];
+  }
+  const restart =
+    "Restart through the launcher, which lists them by name and asks you to choose: bash scripts/start-sslz-agent.sh";
+  const account = readEvidence(["account", "show", "--output", "json"]);
+  if (account.error || !account.value?.tenantId) {
+    return [
+      "The preflight did not run: no subscriptions are chosen, and the Azure CLI sign-in could not be confirmed.",
+      "Sign in with: az login --tenant <tenant-id>. Then choose your production and non-production subscriptions.",
+      restart,
+    ];
+  }
+  const inventory = readEvidence(["account", "list", "--all", "--output", "json"]);
+  const enabled = (Array.isArray(inventory.value) ? inventory.value : []).filter(
+    (subscription) =>
+      subscription.state === "Enabled" && subscription.tenantId === account.value.tenantId,
+  );
+  const names = enabled.map((subscription) => displayName(subscription.name)).sort();
+  const shown = names.length > 10 ? `${names.slice(0, 10).join(", ")} and ${names.length - 10} more` : names.join(", ");
+  if (inventory.error) {
+    return [
+      "The preflight did not run: no subscriptions are chosen, and the subscription list could not be read.",
+      "Choose your production and non-production subscriptions.",
+      restart,
+    ];
+  }
+  if (enabled.length === 0) {
+    return [
+      "The preflight did not run: your Azure sign-in sees no enabled subscription in this tenant.",
+      "Create a production and a non-production subscription first (docs/ci-cd-setup.md). The SSLZ does not create them. You can keep planning meanwhile.",
+    ];
+  }
+  if (enabled.length === 1) {
+    return [
+      `The preflight did not run: no subscription is chosen. Your Azure sign-in sees one enabled subscription in this tenant: ${shown}.`,
+      "To use it for both production and non-production, restart through the launcher and accept one-subscription mode, or set SSLZ_STARTUP_SUBSCRIPTION_ID in the shell that starts your agent.",
+      "For separate environments, create a second subscription first (docs/ci-cd-setup.md).",
+    ];
+  }
+  return [
+    "Choose your production and non-production subscriptions.",
+    `The preflight did not run: your Azure sign-in sees ${enabled.length} enabled subscriptions in this tenant (${shown}), and none is chosen. The SSLZ never picks one for you, and it does not use the Azure CLI default.`,
+    restart,
+    "Or set SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID in the shell that starts your agent. Nothing in Azure was changed.",
+  ];
+}
+
 function main() {
   const options = parseArguments(process.argv.slice(2));
+  if (options.targetMissing) {
+    for (const line of targetRequiredMessage()) console.error(line);
+    process.exitCode = 2;
+    return;
+  }
   const result = evaluate(options);
   if (options.output === "json") {
     console.log(JSON.stringify(result, null, 2));

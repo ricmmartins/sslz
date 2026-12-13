@@ -132,6 +132,10 @@ With no subscription arguments, the preflight reads the same selection from the 
 `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` for the pair, or `SSLZ_STARTUP_SUBSCRIPTION_ID` for one
 subscription. `scripts/start-sslz-agent.sh` exports them, so an agent runs a fixed command with no shell expansion and
 never handles the IDs. Arguments take precedence; a half-set pair or both modes at once is rejected before any Azure read.
+If no subscription is chosen at all (or an unset variable expanded to an empty argument), the preflight reads only the
+account and the subscription list and exits 2 with a founder-readable message on stderr. It names the visible
+enabled subscriptions, never their IDs, and explains how to choose a production and non-production pair (or one
+subscription when only one exists). It never falls back to the Azure CLI default subscription.
 
 The first form is valid only when exactly one enabled subscription is visible in the active tenant; it deliberately maps
 both `prod` and `nonprod` to that subscription. The second form requires both selected subscriptions to be visible in the

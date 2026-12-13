@@ -278,6 +278,37 @@ for (const [environment, message] of [
   assert.doesNotMatch(rejected.stderr, /[0-9a-f]{8}-[0-9a-f]{4}-/i, "Errors never echo subscription IDs.");
 }
 
+// B8: no target in a multi-subscription tenant gives a founder-readable choice, never an argument error.
+for (const [fixture, subscriptionArguments, expected, forbidden] of [
+  [
+    "az-named-subscriptions.json",
+    [],
+    [/^Choose your production and non-production subscriptions\./, /sees 3 enabled subscriptions in this tenant \(Connectivity, Identity, Management\)/, /never picks one/, /start-sslz-agent\.sh/],
+    /Retired|Other tenant/,
+  ],
+  [
+    "az-named-subscriptions.json",
+    ["--prod-subscription", "", "--nonprod-subscription", ""],
+    [/^Choose your production and non-production subscriptions\./],
+    /Unsupported or incomplete argument/,
+  ],
+  ["az-named-one-subscription.json", [], [/one enabled subscription in this tenant: Startup\./, /SSLZ_STARTUP_SUBSCRIPTION_ID/], /Choose your/],
+  ["az-no-subscriptions.json", [], [/sees no enabled subscription/, /docs\/ci-cd-setup\.md/], /Choose your/],
+  ["az-signed-out.json", [], [/sign-in could not be confirmed/, /az login --tenant <tenant-id>/], /sees/],
+]) {
+  const noTarget = run(fixture, subscriptionArguments);
+  assert.equal(noTarget.status, 2);
+  assert.equal(noTarget.stdout, "");
+  for (const pattern of expected) assert.match(noTarget.stderr, pattern);
+  assert.doesNotMatch(noTarget.stderr, forbidden);
+  assert.doesNotMatch(noTarget.stderr, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i, "The message never prints IDs.");
+  assert.match(noTarget.trace, /^account show --output json\n(account list --all --output json\n)?$/);
+}
+const planningOnly = run("az-named-subscriptions.json", [], [], { SSLZ_DISCOVERY_ONLY: "1" });
+assert.equal(planningOnly.status, 2);
+assert.match(planningOnly.stderr, /planning-only mode/);
+assert.equal(planningOnly.trace, "", "Planning-only mode reads no Azure account.");
+
 for (const result of [
   success,
   tenantMismatch,
