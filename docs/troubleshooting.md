@@ -37,9 +37,9 @@ description: "Common deployment errors and fixes"
 **Cause:** The budget start date must be exactly `YYYY-MM-01T00:00:00Z`. Additionally, Azure rejects changes to `startDate` on existing budgets — so this value must remain constant across redeployments.
 
 **Fix:**
-- **Bicep:** Set `budgetStartDate` in your `.bicepparam` file to the first day of the current month (for example `'2026-11-01T00:00:00Z'` in November 2026). It is a required parameter, and Azure rejects a start date in a past month on a new budget.
+- **Bicep:** Set `budgetStartDate` in your `.bicepparam` file to the first day of the month you deploy: `'YYYY-MM-01T00:00:00Z'`. It is a required parameter, and Azure rejects a start date in a past month on a new budget.
 - **Terraform:** The deploy sets `TF_VAR_budget_start_date` and the budget resource uses `ignore_changes = [time_period]` to prevent drift.
-- For Terraform CLI runs you can override it with `budget_start_date = "2026-11-01T00:00:00Z"`
+- For Terraform CLI runs you can override it with `budget_start_date = "YYYY-MM-01T00:00:00Z"` (the first day of the month you deploy)
 
 ### Backend Not Configured
 
