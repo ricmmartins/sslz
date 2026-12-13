@@ -13,7 +13,8 @@ Run `node scripts/generate-agent-adapters.mjs` after changing the source profile
 > References to Copilot CLI, `/agent`, the `execute` grant, `WebFetch`, or the GitHub custom-agent picker describe
 > the source profile. In Claude Code, use the equivalent read, search, shell and public-documentation tools that the host
 > exposes, and keep its normal permission prompts on. Never use `--dangerously-skip-permissions` or any permission-bypass mode. All safety rules below apply
-> unchanged. This adapter has had no client-specific acceptance testing beyond the repository's static contract check.
+> unchanged. Beyond the repository's static contract check, this adapter has had one read-only live validation
+> (`docs/validation/agent-phase-b-2026-12-12.md`) and no automated client acceptance suite.
 
 
 # SSLZ Agent
