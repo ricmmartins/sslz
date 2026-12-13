@@ -956,6 +956,42 @@ function evaluate(options) {
   return finish(options, tenantId, checks, actions, topologyDecision);
 }
 
+// B13: account-readiness gaps (credits, a second administrator, the company domain, roles, providers and similar
+// hygiene) block deployment, not local planning. Only an unsafe target stops planning: an unconfirmed sign-in, a
+// subscription that is not the one requested, a tenant mismatch, or an ambiguous subscription mapping.
+const HARD_STOP_CHECK_IDS = [
+  "account.authentication.active",
+  "account.subscription.explicit-selection",
+  "account.subscription.tenant-match",
+  "account.subscription.topology-supported",
+];
+
+function planningGate(checks) {
+  const unresolved = checks.filter((check) =>
+    ["fail", "unknown", "error"].includes(check.status),
+  );
+  const item = ({ id, status, summary, remediationActionIds }) => ({
+    id,
+    status,
+    summary,
+    actionIds: remediationActionIds ?? [],
+  });
+  const hardStops = unresolved.filter((check) => HARD_STOP_CHECK_IDS.includes(check.id)).map(item);
+  const mustFixBeforeDeploy = unresolved
+    .filter((check) => !HARD_STOP_CHECK_IDS.includes(check.id) && check.severity === "blocking")
+    .map(item);
+  return {
+    status: hardStops.length ? "stop" : "continue",
+    summary: hardStops.length
+      ? "Planning stops: the target subscriptions are wrong, unconfirmed or ambiguous. Fix the target and run the preflight again."
+      : mustFixBeforeDeploy.length
+        ? "Local planning can continue. Deployment stays blocked until every must-fix item is resolved and the preflight passes."
+        : "Local planning can continue; the account checks found nothing that blocks deployment.",
+    hardStops,
+    mustFixBeforeDeploy,
+  };
+}
+
 function finish(options, tenantId, checks, actions, topologyDecision) {
   const blockingUnresolved = checks.some(
     (check) =>
@@ -984,6 +1020,7 @@ function finish(options, tenantId, checks, actions, topologyDecision) {
       secondaryRegion: null,
     },
     topologyDecision,
+    planningGate: planningGate(checks),
     checks,
     actions,
     deploymentPlan: null,
@@ -1025,6 +1062,14 @@ function printText(result) {
     `\nSummary: ${needsAttention.length} need attention (these set the overall status), ` +
       `${deferred.length} deferred to later planning (not counted as blockers here).`,
   );
+  const gate = result.planningGate;
+  console.log(`\nPlanning: ${gate.status === "stop" ? "STOP" : "CONTINUE"}. ${gate.summary}`);
+  for (const stop of gate.hardStops) {
+    console.log(`- Hard stop: ${stop.id}`);
+  }
+  for (const blocker of gate.mustFixBeforeDeploy) {
+    console.log(`- Must fix before deploy: ${blocker.id}`);
+  }
   if (result.actions.length) {
     console.log("\nActions:");
     for (const action of result.actions) {
@@ -1107,7 +1152,7 @@ function main() {
   process.exitCode = ["blocked", "error"].includes(result.overallStatus) ? 1 : 0;
 }
 
-export { TARGET_VARIABLES, targetFromEnvironment };
+export { HARD_STOP_CHECK_IDS, TARGET_VARIABLES, planningGate, targetFromEnvironment };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main();

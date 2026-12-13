@@ -248,6 +248,55 @@ const invalidSubscription = spawnSync(
 assert.equal(invalidSubscription.status, 2);
 assert.match(invalidSubscription.stderr, /canonical UUIDs/);
 
+// B13: account-readiness gaps block deployment, not planning; an unsafe target stops planning.
+assert.equal(success.json.planningGate.status, "continue");
+assert.deepEqual(success.json.planningGate.hardStops, []);
+const successMustFix = success.json.planningGate.mustFixBeforeDeploy.map(({ id }) => id);
+for (const id of [
+  "identity.secondary-admin.present",
+  "billing.subscription.credit-association",
+  "billing.target-benefit.topology-confirmed",
+]) {
+  assert(successMustFix.includes(id), `${id} must be listed as must-fix-before-deploy.`);
+}
+assert(
+  success.json.planningGate.mustFixBeforeDeploy.every(({ actionIds }) => actionIds.length > 0),
+  "Every must-fix item names its remediation action.",
+);
+assert.equal(missingProvider.json.planningGate.status, "continue");
+assert(
+  missingProvider.json.planningGate.mustFixBeforeDeploy.some(
+    ({ id }) => id === "account.provider.required-registrations",
+  ),
+);
+assert.equal(denied.json.planningGate.status, "continue", "Unreadable roles are a deployment blocker, not a target problem.");
+for (const [result, hardStop] of [
+  [tenantMismatch, "account.subscription.tenant-match"],
+  [subscriptionMismatch, "account.subscription.explicit-selection"],
+  [ambiguous, "account.subscription.topology-supported"],
+]) {
+  assert.equal(result.json.planningGate.status, "stop");
+  assert(result.json.planningGate.hardStops.some(({ id }) => id === hardStop), hardStop);
+  assert(
+    result.json.planningGate.mustFixBeforeDeploy.every(({ id }) => !id.startsWith("account.subscription.")),
+  );
+}
+const textGate = spawnSync(
+  process.execPath,
+  [script, "inspect", "--prod-subscription", prod, "--nonprod-subscription", nonprod, "--output", "text"],
+  {
+    encoding: "utf8",
+    env: {
+      ...cleanEnvironment,
+      AZURE_CLI_PATH: process.execPath,
+      AZURE_CLI_PREFIX_ARGS: JSON.stringify([mockAz]),
+      AZ_FIXTURE: "az-success.json",
+    },
+  },
+);
+assert.match(textGate.stdout, /Planning: CONTINUE\. Local planning can continue\. Deployment stays blocked/);
+assert.match(textGate.stdout, /- Must fix before deploy: identity\.secondary-admin\.present/);
+
 // B2: with no subscription arguments, the target comes from the launcher's SSLZ_* variables.
 const fromEnvironmentPair = run("az-success.json", [], [], {
   SSLZ_PROD_SUBSCRIPTION_ID: prod,

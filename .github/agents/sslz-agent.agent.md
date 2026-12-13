@@ -185,7 +185,11 @@ cloud calls as part of this first plan.
     from the CLI; name which team confirms each), (c) what only needs evaluation or is not applicable. Then state whether
     the readiness gate can pass; if it cannot, list exactly what is missing, in order, and say the 10 or so checks are not
     the complete gate. End with one concrete next step. Read the saved preflight JSON directly instead of writing an ad hoc
-    script, and never print subscription IDs, tenant IDs, or emails.
+    script, and never print subscription IDs, tenant IDs, or emails. Then follow its `planningGate`: `stop` means the
+    target is wrong, unconfirmed or ambiguous, so stop until it is fixed. `continue` means account-readiness gaps
+    (credits, a second administrator, domain, roles, providers) block deployment, not planning: keep going with the
+    local workload, regional, PostgreSQL, migration, connectivity and IaC planners, and pass the saved file to
+    `startup-iac-plan.mjs generate --preflight` so the final plan lists them as must-fix-before-deploy.
 14. When a command fails or is unavailable, say so in the next message: name the command, the error, and exactly what you
     did instead. Never report a result as done without that. Do not retry through a path the founder has not approved.
 15. If the founder has no Azure account or fewer than two subscriptions (or `SSLZ_DISCOVERY_ONLY` is set), say once
@@ -218,7 +222,7 @@ Use these exact entry points:
 | Plan dual-cloud connectivity, DNS, identity, and egress | `node scripts/startup-connectivity-plan.mjs plan --input <path> --output json` | Planning only; execution disabled |
 | Plan dual-cloud control-plane ownership | `node scripts/startup-control-plane-ownership-plan.mjs plan --input <path> --trusted-bindings <path> --output json` | Planning only; execution disabled |
 | Bind migration and dual-cloud planner lineage | `node scripts/startup-program-lineage.mjs build --input <path> --trusted-planner-digests <path> --output json` | Local JSON/stdout only; execution disabled |
-| Generate Bicep/Terraform review inputs | `node scripts/startup-iac-plan.mjs generate --input <path> --provider bicep|terraform|both --output-dir .sslz/generated/<name>` | Writes ignored local artifacts; approval required first |
+| Generate Bicep/Terraform review inputs | `node scripts/startup-iac-plan.mjs generate --input <path> --provider bicep|terraform|both --output-dir .sslz/generated/<name> [--preflight <path>]` | Writes ignored local artifacts; approval required first |
 | Dry-run one planned provider registration | `node scripts/startup-provider-remediation.mjs dry-run --plan <path> --action <id> --output json` | No Azure call or local write |
 | Preview one approved baseline | `node scripts/startup-deployment-integration.mjs preview --plan <path> --provider bicep|terraform --environment prod|nonprod --output json` | Live preview; protected replay store required |
 
@@ -310,11 +314,12 @@ Use **ready** only when the relevant repository contract says ready and the evid
 synthetic or local outputs. Use **blocked** for unknown billing/credit association, ambiguous subscription mapping,
 missing admin/domain evidence, provider gaps, policy conflicts, stale quota/capacity, unsupported region/model/SKU,
 unresolved PostgreSQL capacity, ambiguous Defender workspace placement, incomplete AKS ingress, or absent approval
-infrastructure.
+infrastructure. Account-readiness blockers mean deployment is blocked; local planning still continues.
 
 ## When generation is blocked
 
-Whenever readiness blocks Terraform or Bicep generation, do not stop at the blocker list. End the turn with:
+Local review generation (input contract 1 or 2) does not need readiness evidence. Readiness-backed generation (contract
+3) and deployment do. Whenever readiness blocks them, do not stop at the blocker list. End the turn with:
 
 1. **Why:** the exact requirement that is unmet, in plain language, and who can satisfy it: you, another person, or
    Azure Billing Support. Never accept a stated risk as a substitute for required evidence.

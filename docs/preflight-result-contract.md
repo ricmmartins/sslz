@@ -309,6 +309,20 @@ identity.
 Skipped checks must include a reason in `evidence`. A check cannot be skipped merely because the agent lacks
 permission; use `unknown` and propose the permission or support action instead.
 
+## Planning gate
+
+`blocked` is a deployment gate, not a planning stop. `planningGate` separates the two:
+
+| `planningGate.status` | When | What happens next |
+|---|---|---|
+| `stop` | An unsafe target: `account.authentication.active`, `account.subscription.explicit-selection`, `account.subscription.tenant-match` or `account.subscription.topology-supported` is `fail`, `unknown` or `error` (listed in `hardStops`) | Planning stops until the target is fixed and the preflight runs again |
+| `continue` | Every other blocking gap, such as credit association, a second administrator, the company domain, roles or provider registration (listed in `mustFixBeforeDeploy`) | Local workload, regional, PostgreSQL, migration, connectivity and IaC planning continue |
+
+Pass the saved preflight to `startup-iac-plan.mjs generate --preflight <path>`: the plan summary then carries
+`deploymentBlockers.mustFixBeforeDeploy`. Generation refuses a preflight whose gate is `stop` or whose tenant and
+subscriptions differ from the plan target. Approved deployment refuses any plan that lists a must-fix item, and
+readiness-backed (contract 3) plans still require a passing preflight in their readiness evidence.
+
 ## Error classification
 
 | Error class | Example | Result |

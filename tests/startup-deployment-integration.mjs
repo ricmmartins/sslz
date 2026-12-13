@@ -2779,6 +2779,32 @@ try {
   );
   assert.equal(postApprovalFallbackRuntime.calls.length, 0);
 
+  // B13: a plan that carries preflight must-fix items never reaches Azure.
+  const mustFixPlan = structuredClone(plan);
+  mustFixPlan.deploymentBlockers = {
+    source: "preflight",
+    preflightRunId: "test-run",
+    preflightGeneratedAt: "2026-08-07T12:00:00.000Z",
+    preflightOverallStatus: "blocked",
+    status: "must-fix-before-deploy",
+    mustFixBeforeDeploy: [
+      {
+        id: "identity.secondary-admin.present",
+        status: "unknown",
+        summary: "Secondary-administrator presence requires explicit administrator confirmation.",
+        actionIds: ["identity.review-secondary-admin"],
+      },
+    ],
+  };
+  const mustFixPath = resolve(root, outputRelative, "must-fix-plan.json");
+  writeFileSync(mustFixPath, `${JSON.stringify(mustFixPlan, null, 2)}\n`);
+  const mustFixRuntime = mockRuntime();
+  assert.equal(
+    apply(mustFixPlan, mustFixPath, bicepManifest, approval, mustFixRuntime, "preflight-must-fix").code,
+    "deployment.preflight.must-fix",
+  );
+  assert.equal(mustFixRuntime.calls.length, 0);
+
   const currentRegionalBindings = {
     regionalEvidenceDigest: bicepManifest.readinessEvidence.digest,
     planDigest: bicepManifest.plan.digest,

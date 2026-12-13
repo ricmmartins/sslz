@@ -1294,6 +1294,96 @@ try {
   );
   assert.equal(legacyPlan.inputContractVersion, "1.0.0");
   assert.equal(legacyPlan.approval.invalidationReason, "readiness-evidence-required");
+
+  // B13: account-readiness gaps from the preflight are listed as must-fix-before-deploy, not a planning stop.
+  const preflightFor = (fixture, subscriptionArguments = ["--prod-subscription", "22222222-2222-2222-2222-222222222222", "--nonprod-subscription", "33333333-3333-3333-3333-333333333333"]) => {
+    const run = spawnSync(
+      process.execPath,
+      [resolve(root, "scripts/startup-preflight.mjs"), "inspect", ...subscriptionArguments, "--output", "json"],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          AZURE_CLI_PATH: process.execPath,
+          AZURE_CLI_PREFIX_ARGS: JSON.stringify([resolve(root, "tests/mock-az.mjs")]),
+          AZ_FIXTURE: fixture,
+          PREFLIGHT_RUN_ID: "b13-run",
+          PREFLIGHT_GENERATED_AT: "2026-08-09T11:00:00.000Z",
+        },
+      },
+    );
+    return JSON.parse(run.stdout);
+  };
+  const blockedPreflight = preflightFor("az-success.json");
+  assert.equal(blockedPreflight.overallStatus, "blocked");
+  const plannedWithBlockers = generateIacPlan(legacyInput, {
+    providers: ["terraform"],
+    outputPath: `${outputRelative}/b13-must-fix`,
+    previewFixtures: { terraform: successFixture },
+    preflight: blockedPreflight,
+  });
+  validateDocument(summarySchema, plannedWithBlockers);
+  assert.equal(plannedWithBlockers.planDigest, legacyPlan.planDigest, "Blockers never change the planned decisions.");
+  assert.equal(plannedWithBlockers.deploymentBlockers.status, "must-fix-before-deploy");
+  assert.equal(plannedWithBlockers.deploymentBlockers.preflightOverallStatus, "blocked");
+  assert.deepEqual(
+    plannedWithBlockers.deploymentBlockers.mustFixBeforeDeploy,
+    blockedPreflight.planningGate.mustFixBeforeDeploy,
+  );
+  assert(
+    plannedWithBlockers.deploymentBlockers.mustFixBeforeDeploy.some(
+      ({ id }) => id === "billing.subscription.credit-association",
+    ),
+  );
+  assert.doesNotMatch(
+    JSON.stringify(plannedWithBlockers.deploymentBlockers),
+    /[0-9a-f]{8}-[0-9a-f]{4}-/i,
+    "The blocker list carries no IDs.",
+  );
+  assert.equal(legacyPlan.deploymentBlockers, null);
+  assert.throws(
+    () =>
+      generateIacPlan(legacyInput, {
+        providers: ["terraform"],
+        outputPath: `${outputRelative}/b13-unsafe`,
+        preflight: preflightFor("az-tenant-mismatch.json"),
+      }),
+    /preflight target is unsafe or ambiguous \(account\.subscription\.tenant-match/,
+  );
+  assert.throws(
+    () =>
+      generateIacPlan(legacyInput, {
+        providers: ["terraform"],
+        outputPath: `${outputRelative}/b13-other-target`,
+        preflight: preflightFor("az-success.json", [
+          "--prod-subscription",
+          "33333333-3333-3333-3333-333333333333",
+          "--nonprod-subscription",
+          "22222222-2222-2222-2222-222222222222",
+        ]),
+      }),
+    /different tenant or subscriptions/,
+  );
+  mkdirSync(resolve(outputPath, "b13-cli"), { recursive: true });
+  writeFileSync(resolve(outputPath, "b13-cli/preflight.json"), JSON.stringify(blockedPreflight));
+  const cliWithBlockers = spawnSync(
+    process.execPath,
+    [
+      script,
+      "generate",
+      "--input",
+      "-",
+      "--provider",
+      "terraform",
+      "--output-dir",
+      `${outputRelative}/b13-cli`,
+      "--preflight",
+      `${outputRelative}/b13-cli/preflight.json`,
+    ],
+    { cwd: root, encoding: "utf8", input: JSON.stringify(legacyInput) },
+  );
+  assert.equal(cliWithBlockers.status, 0, cliWithBlockers.stderr);
+  assert.equal(JSON.parse(cliWithBlockers.stdout).deploymentBlockers.status, "must-fix-before-deploy");
   assert.equal(first.inputContractVersion, "3.0.0");
   const unsupported = structuredClone(input);
   unsupported.schemaVersion = "4.0.0";
