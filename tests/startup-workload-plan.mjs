@@ -257,4 +257,22 @@ assert.doesNotMatch(
 );
 assert.doesNotMatch(source, /(?:@azure|az\s+(?:account|provider|deployment|aks))/i);
 
+// B5: a missing architecture section is unresolved, never "no review required".
+const withoutArchitecture = structuredClone(baseInput);
+delete withoutArchitecture.architecture;
+const unresolvedArchitecture = planWorkload(withoutArchitecture);
+validateDocument(planSchema, unresolvedArchitecture);
+assert.equal(unresolvedArchitecture.status, "blocked");
+assert.equal(unresolvedArchitecture.architectureReview.required, "unresolved");
+assert.equal(unresolvedArchitecture.unresolvedDecisions[0].id, "architecture.boundaries.required");
+assert.equal(unresolvedArchitecture.unresolvedDecisions[0].severity, "blocking");
+assert.match(unresolvedArchitecture.unresolvedDecisions[0].question, /hybrid or cross-cloud connectivity/);
+assert.equal(unresolvedArchitecture.computeProfile, planWorkload(baseInput).computeProfile);
+const answeredArchitecture = planWorkload(baseInput);
+assert.equal(answeredArchitecture.architectureReview.required, false);
+assert(!answeredArchitecture.unresolvedDecisions.some(({ id }) => id === "architecture.boundaries.required"));
+const hybrid = planWorkload(merge(baseInput, { architecture: { hybridConnectivity: true } }));
+assert.equal(hybrid.status, "architecture-review");
+assert.equal(hybrid.architectureReview.required, true);
+
 console.log("Startup workload planner fixture tests passed.");

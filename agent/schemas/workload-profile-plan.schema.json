@@ -145,7 +145,8 @@
       "required": ["required", "reasons"],
       "properties": {
         "required": {
-          "type": "boolean"
+          "description": "true or false once the architecture section is answered; unresolved when it is missing.",
+          "enum": [true, false, "unresolved"]
         },
         "reasons": {
           "type": "array",

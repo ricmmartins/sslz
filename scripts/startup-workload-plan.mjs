@@ -305,6 +305,19 @@ function planWorkload(input) {
     });
   }
 
+  // B5: an absent architecture section leaves the review boundary unresolved; it never means "no review needed".
+  const architectureUnresolved = input.architecture === undefined;
+  if (architectureUnresolved) {
+    unresolvedDecisions.unshift({
+      id: "architecture.boundaries.required",
+      severity: "blocking",
+      question:
+        "Do any of these apply: regulated controls beyond the baseline, active/active multi-region writes, more than one independent production workload, five or more subscriptions, hybrid or cross-cloud connectivity (VPN, ExpressRoute, replication links), centralized egress inspection, automatic failover without a tested data strategy, or enterprise shared services?",
+      reason:
+        "The input has no architecture section, so whether an architecture review is required is unresolved.",
+    });
+  }
+
   const selectedProfiles = [computeProfile, ...extensions];
   const requiredChecks = unique(
     selectedProfiles.flatMap((profileId) => profiles[profileId].requiredChecks),
@@ -326,7 +339,7 @@ function planWorkload(input) {
     unresolvedDecisions,
     costAssumptions: costAssumptions(input, selectedProfiles),
     architectureReview: {
-      required: false,
+      required: architectureUnresolved ? "unresolved" : false,
       reasons: [],
     },
     iacGenerated: false,

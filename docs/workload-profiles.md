@@ -240,6 +240,11 @@ The agent stops for architecture review when any of these apply:
 
 When one applies, use the [Graduation Guide](graduation-guide.md) instead of expanding the startup profiles.
 
+These conditions come from the input's `architecture` section. If the section is missing, the planner does not assume
+none apply: `architectureReview.required` is `unresolved`, the plan is `blocked`, and the blocking decision
+`architecture.boundaries.required` asks the founder to answer each condition. Cross-cloud VPNs and replication links
+count as hybrid connectivity.
+
 ## Official guidance
 
 - [Azure compute decision tree][compute-tree]
