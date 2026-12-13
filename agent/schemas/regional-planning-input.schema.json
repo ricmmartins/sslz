@@ -78,23 +78,19 @@
           "type": ["string", "null"]
         },
         "foundry": {
+          "description": "The Foundry models the workload needs. An array lists several models (for example chat and embeddings), each checked separately; a single object is still accepted.",
           "oneOf": [
             {
               "type": "null"
             },
             {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["model", "deploymentType"],
-              "properties": {
-                "model": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "deploymentType": {
-                  "type": "string",
-                  "minLength": 1
-                }
+              "$ref": "#/$defs/foundryModel"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/foundryModel"
               }
             }
           ]
@@ -143,6 +139,21 @@
     }
   },
   "$defs": {
+    "foundryModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "deploymentType"],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "deploymentType": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "regionName": {
       "type": "string",
       "pattern": "^[a-z0-9-]+$"

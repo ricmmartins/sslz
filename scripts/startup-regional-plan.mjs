@@ -340,57 +340,91 @@ function capacityCheck(input, evidence) {
   );
 }
 
-function foundryCheck(input, evidence, requirements) {
-  if (!requirements.requireFoundry) {
-    return check(
-      input,
-      CHECK_IDS.foundry,
-      "not-required",
-      null,
-      "The selected workload profile does not require Foundry deployment evidence.",
-    );
-  }
-
+// B6: regionalRequirements.foundry may list several models (for example a chat model and an embeddings model).
+// Each one is checked separately; the region passes only when every selected model passes.
+function selectedFoundryModels(input) {
   const selection = input.regionalRequirements.foundry;
-  if (!selection) {
-    return check(
-      input,
-      CHECK_IDS.foundry,
-      "unresolved",
-      evidence.observedAt,
-      "The required Foundry model and deployment type were not selected.",
-    );
-  }
+  if (!selection) return [];
+  return Array.isArray(selection) ? selection : [selection];
+}
 
-  if (!evidence.foundryDeployments) {
-    return missingCheck(input, CHECK_IDS.foundry, evidence, "Foundry model availability");
-  }
+function foundryModelCheck(evidence, selection) {
+  const label = `${selection.model} with ${selection.deploymentType}`;
   const deployment = evidence.foundryDeployments.find(
     (item) =>
       item.model === selection.model &&
       item.deploymentType === selection.deploymentType,
   );
   if (!deployment) {
-    return check(
-      input,
-      CHECK_IDS.foundry,
-      "fail",
-      evidence.observedAt,
-      `${selection.model} with ${selection.deploymentType} has no availability evidence in this region.`,
-    );
+    return { ...selection, classification: "fail", summary: `${label} has no availability evidence in this region.` };
+  }
+  const classification = classificationFromBoolean(deployment.available);
+  return {
+    ...selection,
+    classification,
+    summary:
+      classification === "pass"
+        ? `${label} is available.`
+        : classification === "fail"
+          ? `${label} is unavailable.`
+          : `${label} availability is unresolved.`,
+  };
+}
+
+function foundryCheck(input, evidence, requirements) {
+  if (!requirements.requireFoundry) {
+    return {
+      check: check(
+        input,
+        CHECK_IDS.foundry,
+        "not-required",
+        null,
+        "The selected workload profile does not require Foundry deployment evidence.",
+      ),
+      models: [],
+    };
   }
 
-  return check(
-    input,
-    CHECK_IDS.foundry,
-    classificationFromBoolean(deployment.available),
-    evidence.observedAt,
-    deployment.available === true
-      ? `${selection.model} with ${selection.deploymentType} is available.`
-      : deployment.available === false
-        ? `${selection.model} with ${selection.deploymentType} is unavailable.`
-        : `${selection.model} with ${selection.deploymentType} availability is unresolved.`,
-  );
+  const selections = selectedFoundryModels(input);
+  if (selections.length === 0) {
+    return {
+      check: check(
+        input,
+        CHECK_IDS.foundry,
+        "unresolved",
+        evidence.observedAt,
+        "The required Foundry model and deployment type were not selected.",
+      ),
+      models: [],
+    };
+  }
+  if (!evidence.foundryDeployments) {
+    return {
+      check: missingCheck(input, CHECK_IDS.foundry, evidence, "Foundry model availability"),
+      models: selections.map((selection) => ({
+        ...selection,
+        classification: "unresolved",
+        summary: `Blocked: missing evidence: availability of ${selection.model} with ${selection.deploymentType}.`,
+      })),
+    };
+  }
+
+  const models = selections.map((selection) => foundryModelCheck(evidence, selection));
+  const classification = models.some((item) => item.classification === "fail")
+    ? "fail"
+    : models.some((item) => item.classification === "unresolved")
+      ? "unresolved"
+      : "pass";
+  return {
+    check: check(
+      input,
+      CHECK_IDS.foundry,
+      classification,
+      evidence.observedAt,
+      models.map((item) => item.summary).join(" "),
+    ),
+    models,
+  };
 }
 
 function addressSpaceCheck(input, evidence, role, primaryEvidence) {
@@ -457,6 +491,7 @@ function evaluateCandidate(
   }
 
   const missingEvidence = EVIDENCE_FIELDS.filter((field) => evidence[field] === undefined);
+  const foundry = foundryCheck(input, evidence, requirements);
   const missingServices = evidence.availableServices
     ? requirements.services.filter((service) => !evidence.availableServices.includes(service))
     : null;
@@ -510,7 +545,7 @@ function evaluateCandidate(
     skuCheck(input, evidence, requirements),
     quotaCheck(input, evidence),
     capacityCheck(input, evidence),
-    foundryCheck(input, evidence, requirements),
+    foundry.check,
     !evidence.residencyBoundaries
       ? missingCheck(input, CHECK_IDS.residency, evidence, "data-residency boundary")
       : check(
@@ -541,6 +576,7 @@ function evaluateCandidate(
       proposedVnetCidr: evidence.proposedVnetCidr ?? "unresolved",
       estimatedMonthlyCost: evidence.estimatedMonthlyCost ?? null,
       missingEvidence,
+      ...(foundry.models.length ? { foundryModelChecks: foundry.models } : {}),
     },
     preferenceRank,
     evidence.latencyRank ?? 0,

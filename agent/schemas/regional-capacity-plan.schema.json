@@ -344,6 +344,21 @@
           "type": ["number", "null"],
           "minimum": 0
         },
+        "foundryModelChecks": {
+          "description": "One result per selected Foundry model; the region's Foundry check passes only when all pass.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["model", "deploymentType", "classification", "summary"],
+            "properties": {
+              "model": { "type": "string", "minLength": 1 },
+              "deploymentType": { "type": "string", "minLength": 1 },
+              "classification": { "enum": ["pass", "fail", "unresolved"] },
+              "summary": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
         "missingEvidence": {
           "description": "Evidence items absent for this candidate; each one blocks its check as missing evidence.",
           "type": "array",

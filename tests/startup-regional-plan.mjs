@@ -346,6 +346,58 @@ assert.match(
   /Quota and SKU listings do not guarantee capacity at deploy time\./,
 );
 
+// B6: several Foundry models (chat plus embeddings), each checked separately.
+const twoModelInput = structuredClone(baseInput);
+twoModelInput.startupInput.workload.usesFoundryModels = true;
+twoModelInput.startupInput.workload.managedModelFit = "yes";
+twoModelInput.workloadPlan = planWorkload(twoModelInput.startupInput);
+twoModelInput.regionalRequirements.foundry = [
+  { model: "gpt-4.1", deploymentType: "GlobalStandard" },
+  { model: "text-embedding-3-small", deploymentType: "GlobalStandard" },
+];
+for (const region of twoModelInput.evidence.regions) {
+  region.foundryDeployments = [
+    { model: "gpt-4.1", deploymentType: "GlobalStandard", available: true },
+    ...(region.region === "eastus2"
+      ? [{ model: "text-embedding-3-small", deploymentType: "GlobalStandard", available: true }]
+      : []),
+  ];
+}
+validateDocument(inputSchema, twoModelInput);
+const twoModelPlan = planRegions(twoModelInput);
+validateDocument(planSchema, twoModelPlan);
+const twoModelEast = twoModelPlan.rankedCandidates.find(({ region }) => region === "eastus2");
+const twoModelCentral = twoModelPlan.rankedCandidates.find(({ region }) => region === "centralus");
+assert.equal(checkById(twoModelEast, "region.foundry-model.available").classification, "pass");
+assert.deepEqual(
+  twoModelEast.foundryModelChecks.map(({ model, classification }) => [model, classification]),
+  [["gpt-4.1", "pass"], ["text-embedding-3-small", "pass"]],
+);
+assert.equal(checkById(twoModelCentral, "region.foundry-model.available").classification, "fail");
+assert.deepEqual(
+  twoModelCentral.foundryModelChecks.map(({ model, classification }) => [model, classification]),
+  [["gpt-4.1", "pass"], ["text-embedding-3-small", "fail"]],
+);
+assert.match(
+  checkById(twoModelCentral, "region.foundry-model.available").summary,
+  /gpt-4\.1 with GlobalStandard is available\. text-embedding-3-small with GlobalStandard has no availability evidence in this region\./,
+);
+assert.equal(twoModelCentral.disposition, "rejected");
+const singleObjectInput = structuredClone(twoModelInput);
+singleObjectInput.regionalRequirements.foundry = { model: "gpt-4.1", deploymentType: "GlobalStandard" };
+assert.equal(
+  checkById(
+    planRegions(singleObjectInput).rankedCandidates.find(({ region }) => region === "centralus"),
+    "region.foundry-model.available",
+  ).classification,
+  "pass",
+  "A single model object is still accepted.",
+);
+assert.throws(
+  () => validateDocument(inputSchema, { ...twoModelInput, regionalRequirements: { ...twoModelInput.regionalRequirements, foundry: [] } }),
+  /oneOf/,
+);
+
 const source = readFileSync(script, "utf8");
 assert.doesNotMatch(source, /node:(?:child_process|http|https)/);
 assert.doesNotMatch(
