@@ -280,6 +280,64 @@ assert.equal(result.status, 1, result.stderr);
 assert.deepEqual(readdirSync(temporaryDirectory).sort(), before);
 assert.deepEqual(JSON.parse(result.stdout), fallback);
 
+// B7: partial evidence, as the read-only collector produces it, is accepted and blocked per missing item.
+const partialInput = structuredClone(base);
+partialInput.evidence = [
+  {
+    region: "eastus2",
+    preferenceRank: 1,
+    serviceAvailability: "available",
+    supportedEditions: [{ tier: "GeneralPurpose", sku: "Standard_D4ds_v5" }],
+    supportedMajorVersions: [15, 16],
+    zoneSupport: { available: true, zones: ["1", "2", "3"] },
+    allowedByPolicy: true,
+    residencyBoundaries: ["UnitedStates", "US"],
+    source: base.evidence[0].source,
+  },
+  {
+    region: "centralus",
+    preferenceRank: 2,
+    serviceAvailability: "available",
+    supportedEditions: [{ tier: "GeneralPurpose", sku: "Standard_D4ds_v5" }],
+    supportedMajorVersions: [16],
+    zoneSupport: { available: false, zones: [] },
+    source: base.evidence[0].source,
+  },
+];
+const partialPlan = planPostgresql(partialInput);
+validateDocument(outputSchema, partialPlan);
+assert.equal(partialPlan.status, "blocked");
+const partialTarget = partialPlan.candidates.find(({ region }) => region === "eastus2");
+assert.equal(partialTarget.disposition, "unresolved");
+assert.deepEqual(
+  partialTarget.reasons.map(({ code }) => code),
+  [
+    "postgresql.evidence.missing.capacity",
+    "postgresql.evidence.missing.estimatedmonthlycost",
+    "postgresql.evidence.missing.quota",
+    "postgresql.evidence.missing.recovery",
+    "postgresql.evidence.missing.supportedextensions",
+    "postgresql.version.minor-unobserved",
+  ],
+);
+assert(partialTarget.reasons.every(({ classification, summary }) => classification === "unresolved" && summary.startsWith("Blocked: missing evidence")));
+assert.equal(partialTarget.evidence.supportedMajorVersions.length, 2);
+// PostgreSQL HA (zone redundancy) not available: rejected, not merely unresolved.
+const noHa = partialPlan.candidates.find(({ region }) => region === "centralus");
+assert.equal(noHa.disposition, "rejected");
+assert(noHa.reasons.some(({ code }) => code === "postgresql.zone.unsupported"));
+assert.equal(
+  noHa.checks.find(({ id }) => id === "region.postgresql.recovery-supported").classification,
+  "fail",
+);
+const wrongMajor = structuredClone(partialInput);
+wrongMajor.evidence[0].supportedMajorVersions = [14, 15];
+assert(
+  planPostgresql(wrongMajor).candidates
+    .find(({ region }) => region === "eastus2")
+    .reasons.some(({ code }) => code === "postgresql.version.unsupported"),
+);
+
 const source = readFileSync(script, "utf8");
 assert.doesNotMatch(source, /node:(?:child_process|http|https)/);
 assert.doesNotMatch(

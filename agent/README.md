@@ -162,6 +162,11 @@ selected-profile checks to an optional secondary candidate, and keeps quota dist
 Only a current `single-region-ready` result is executable readiness. Cool and warm requests remain review-only.
 Exit status is `0` only for executable readiness, `1` for blocked or review-required output, and `2` for invalid input.
 
+Evidence may be empty or partial: only `region` and `observedAt` are required per region. Each absent item makes its
+check `unresolved` with the summary "Blocked: missing evidence: …", lists the field in the candidate's
+`missingEvidence`, and adds an `evidence.collect.<region>` action. The plan never fails for missing evidence, and it
+never treats a missing item as a pass.
+
 ## Generate local IaC review inputs
 
 ```bash

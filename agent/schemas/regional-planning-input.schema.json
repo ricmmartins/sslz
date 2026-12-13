@@ -133,8 +133,8 @@
       "required": ["regions"],
       "properties": {
         "regions": {
+          "description": "Point-in-time evidence per candidate region. May be empty or partial: each missing item is reported as blocked: missing evidence.",
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/regionEvidence"
           }
@@ -150,23 +150,7 @@
     "regionEvidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "region",
-        "observedAt",
-        "allowedByPolicy",
-        "availableServices",
-        "availabilityZonesSupported",
-        "eligibleComputeSkus",
-        "eligibleGpuSkus",
-        "quota",
-        "capacity",
-        "residencyBoundaries",
-        "proposedVnetCidr",
-        "foundryDeployments",
-        "alternates",
-        "latencyRank",
-        "estimatedMonthlyCost"
-      ],
+      "required": ["region", "observedAt"],
       "properties": {
         "region": {
           "$ref": "#/$defs/regionName"

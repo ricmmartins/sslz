@@ -101,22 +101,7 @@
     "evidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "region",
-        "preferenceRank",
-        "serviceAvailability",
-        "supportedEditions",
-        "supportedVersions",
-        "supportedExtensions",
-        "zoneSupport",
-        "quota",
-        "capacity",
-        "allowedByPolicy",
-        "residencyBoundaries",
-        "recovery",
-        "estimatedMonthlyCost",
-        "source"
-      ],
+      "required": ["region", "preferenceRank", "source"],
       "properties": {
         "region": { "$ref": "#/$defs/region" },
         "preferenceRank": { "type": "integer", "minimum": 0 },
@@ -132,6 +117,12 @@
               "sku": { "$ref": "#/$defs/value" }
             }
           }
+        },
+        "supportedMajorVersions": {
+          "description": "Major versions from a SKU listing, when exact minor versions are not observable.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "integer", "minimum": 11, "maximum": 99 }
         },
         "supportedVersions": {
           "type": "array",

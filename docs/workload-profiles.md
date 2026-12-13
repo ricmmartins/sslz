@@ -170,6 +170,11 @@ quota, capacity, recovery, and Bicep/Terraform parameter parity. A fallback can 
 stale evidence produces unresolved evidence-backed checks, and readiness revalidates the exact check set before IaC
 planning.
 
+Evidence may be partial. Only `region`, `preferenceRank` and `source` are required. Each absent item adds an unresolved
+`postgresql.evidence.missing.<field>` reason ("Blocked: missing evidence: …"). `supportedMajorVersions` records a SKU
+listing that shows major versions only: a missing major rejects the candidate, and a listed major leaves the exact
+minor version unresolved.
+
 **Nonprod default:**
 
 - Burstable compute when supported by the workload;

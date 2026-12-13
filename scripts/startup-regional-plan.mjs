@@ -170,9 +170,32 @@ function buildRequirements(input) {
   };
 }
 
+// B7: evidence may be empty or partial. Every absent item is reported as "Blocked: missing evidence" on its own
+// check instead of failing the whole plan, so the founder sees exactly what to collect or supply next.
+const EVIDENCE_FIELDS = [
+  "allowedByPolicy",
+  "availableServices",
+  "availabilityZonesSupported",
+  "eligibleComputeSkus",
+  "eligibleGpuSkus",
+  "quota",
+  "capacity",
+  "residencyBoundaries",
+  "proposedVnetCidr",
+  "foundryDeployments",
+  "latencyRank",
+  "estimatedMonthlyCost",
+];
+
 function missingEvidenceCandidate(input, region, role, preferenceRank) {
   const checks = CHECK_ORDER.map((id) =>
-    check(input, id, "unresolved", null, `No supplied evidence exists for ${region}.`),
+    check(
+      input,
+      id,
+      "unresolved",
+      null,
+      `Blocked: missing evidence: nothing was collected or supplied for ${region}.`,
+    ),
   );
   return finalizeCandidate(
     {
@@ -182,11 +205,16 @@ function missingEvidenceCandidate(input, region, role, preferenceRank) {
       checks,
       alternateOptions: [],
       proposedVnetCidr: "unresolved",
-      estimatedMonthlyCost: 0,
+      estimatedMonthlyCost: null,
+      missingEvidence: [...EVIDENCE_FIELDS],
     },
     preferenceRank,
     0,
   );
+}
+
+function missingCheck(input, id, evidence, label) {
+  return check(input, id, "unresolved", evidence.observedAt, `Blocked: missing evidence: ${label}.`);
 }
 
 function skuCheck(input, evidence, requirements) {
@@ -206,6 +234,8 @@ function skuCheck(input, evidence, requirements) {
     const computeSku = input.regionalRequirements.computeSku;
     if (!computeSku) {
       missingSelections.push("compute SKU");
+    } else if (!evidence.eligibleComputeSkus) {
+      return missingCheck(input, CHECK_IDS.skus, evidence, `eligibility of ${computeSku}`);
     } else if (!evidence.eligibleComputeSkus.includes(computeSku)) {
       ineligibleSelections.push(computeSku);
     }
@@ -214,6 +244,8 @@ function skuCheck(input, evidence, requirements) {
     const gpuSku = input.regionalRequirements.gpuSku;
     if (!gpuSku) {
       missingSelections.push("GPU SKU");
+    } else if (!evidence.eligibleGpuSkus) {
+      return missingCheck(input, CHECK_IDS.skus, evidence, `eligibility of ${gpuSku}`);
     } else if (!evidence.eligibleGpuSkus.includes(gpuSku)) {
       ineligibleSelections.push(gpuSku);
     }
@@ -247,6 +279,9 @@ function skuCheck(input, evidence, requirements) {
 }
 
 function quotaCheck(input, evidence) {
+  if (!evidence.quota) {
+    return missingCheck(input, CHECK_IDS.quota, evidence, "quota headroom");
+  }
   const { required, available, unit } = evidence.quota;
   if (required === null || available === null) {
     return check(
@@ -254,7 +289,11 @@ function quotaCheck(input, evidence) {
       CHECK_IDS.quota,
       "unresolved",
       evidence.observedAt,
-      `Quota evidence in ${unit} is incomplete.`,
+      required === null && available === null
+      ? `Blocked: missing evidence: required and available ${unit}.`
+      : required === null
+        ? `Blocked: missing evidence: required ${unit} (state how many ${unit} the workload needs).`
+        : `Blocked: missing evidence: available ${unit}.`,
     );
   }
   if (available < required) {
@@ -276,6 +315,9 @@ function quotaCheck(input, evidence) {
 }
 
 function capacityCheck(input, evidence) {
+  if (!evidence.capacity) {
+    return missingCheck(input, CHECK_IDS.capacity, evidence, "point-in-time capacity");
+  }
   const classifications = {
     available: "pass",
     unavailable: "fail",
@@ -286,7 +328,8 @@ function capacityCheck(input, evidence) {
       "Point-in-time capacity evidence reports availability; this is not a reservation.",
     unavailable:
       "Point-in-time capacity evidence reports that the selected capacity is unavailable.",
-    unknown: "Point-in-time capacity availability is unresolved.",
+    unknown:
+      "Blocked: missing evidence: point-in-time capacity. Quota and SKU listings do not guarantee capacity at deploy time.",
   };
   return check(
     input,
@@ -319,6 +362,9 @@ function foundryCheck(input, evidence, requirements) {
     );
   }
 
+  if (!evidence.foundryDeployments) {
+    return missingCheck(input, CHECK_IDS.foundry, evidence, "Foundry model availability");
+  }
   const deployment = evidence.foundryDeployments.find(
     (item) =>
       item.model === selection.model &&
@@ -360,7 +406,7 @@ function addressSpaceCheck(input, evidence, role, primaryEvidence) {
       "Cross-region address-space validation is not required for this candidate role and mode.",
     );
   }
-  if (!primaryEvidence) {
+  if (!primaryEvidence?.proposedVnetCidr) {
     return check(
       input,
       CHECK_IDS.addressSpace,
@@ -368,6 +414,9 @@ function addressSpaceCheck(input, evidence, role, primaryEvidence) {
       evidence.observedAt,
       "A primary VNet proposal is required before secondary overlap can be evaluated.",
     );
+  }
+  if (!evidence.proposedVnetCidr) {
+    return missingCheck(input, CHECK_IDS.addressSpace, evidence, "proposed VNet CIDR");
   }
 
   const overlap = cidrsOverlap(
@@ -407,9 +456,10 @@ function evaluateCandidate(
     return missingEvidenceCandidate(input, region, role, preferenceRank);
   }
 
-  const missingServices = requirements.services.filter(
-    (service) => !evidence.availableServices.includes(service),
-  );
+  const missingEvidence = EVIDENCE_FIELDS.filter((field) => evidence[field] === undefined);
+  const missingServices = evidence.availableServices
+    ? requirements.services.filter((service) => !evidence.availableServices.includes(service))
+    : null;
   const policyClassification = classificationFromBoolean(
     evidence.allowedByPolicy,
   );
@@ -427,17 +477,21 @@ function evaluateCandidate(
         ? "Allowed-location policy permits this region."
         : policyClassification === "fail"
           ? "Allowed-location policy rejects this region."
-          : "Allowed-location policy evidence is unresolved.",
+          : evidence.allowedByPolicy === undefined
+            ? "Blocked: missing evidence: allowed-location policy."
+            : "Allowed-location policy evidence is unresolved.",
     ),
-    check(
-      input,
-      CHECK_IDS.services,
-      missingServices.length === 0 ? "pass" : "fail",
-      evidence.observedAt,
-      missingServices.length === 0
-        ? "All selected-profile services are available."
-        : `Required services are unavailable: ${missingServices.join(", ")}.`,
-    ),
+    missingServices === null
+      ? missingCheck(input, CHECK_IDS.services, evidence, "service availability")
+      : check(
+          input,
+          CHECK_IDS.services,
+          missingServices.length === 0 ? "pass" : "fail",
+          evidence.observedAt,
+          missingServices.length === 0
+            ? "All selected-profile services are available."
+            : `Required services are unavailable: ${missingServices.join(", ")}.`,
+        ),
     check(
       input,
       CHECK_IDS.zones,
@@ -449,24 +503,28 @@ function evaluateCandidate(
           ? "Availability-zone support is present."
           : zoneClassification === "fail"
             ? "Availability-zone support is absent."
-            : "Availability-zone support is unresolved.",
+            : evidence.availabilityZonesSupported === undefined
+              ? "Blocked: missing evidence: availability-zone support."
+              : "Availability-zone support is unresolved.",
     ),
     skuCheck(input, evidence, requirements),
     quotaCheck(input, evidence),
     capacityCheck(input, evidence),
     foundryCheck(input, evidence, requirements),
-    check(
-      input,
-      CHECK_IDS.residency,
-      evidence.residencyBoundaries.includes(residencyBoundary) ? "pass" : "fail",
-      evidence.observedAt,
-      evidence.residencyBoundaries.includes(residencyBoundary)
-        ? `The region is compatible with the ${residencyBoundary} data-residency boundary.`
-        : `The region is not compatible with the ${residencyBoundary} data-residency boundary.`,
-    ),
+    !evidence.residencyBoundaries
+      ? missingCheck(input, CHECK_IDS.residency, evidence, "data-residency boundary")
+      : check(
+          input,
+          CHECK_IDS.residency,
+          evidence.residencyBoundaries.includes(residencyBoundary) ? "pass" : "fail",
+          evidence.observedAt,
+          evidence.residencyBoundaries.includes(residencyBoundary)
+            ? `The region is compatible with the ${residencyBoundary} data-residency boundary.`
+            : `The region is not compatible with the ${residencyBoundary} data-residency boundary.`,
+        ),
     addressSpaceCheck(input, evidence, role, primaryEvidence),
   ];
-  const alternateOptions = evidence.alternates
+  const alternateOptions = (evidence.alternates ?? [])
     .filter((alternate) => alternate.available)
     .map(({ type, value }) => ({ type, value }))
     .sort((left, right) =>
@@ -480,11 +538,12 @@ function evaluateCandidate(
       role,
       checks,
       alternateOptions,
-      proposedVnetCidr: evidence.proposedVnetCidr,
-      estimatedMonthlyCost: evidence.estimatedMonthlyCost,
+      proposedVnetCidr: evidence.proposedVnetCidr ?? "unresolved",
+      estimatedMonthlyCost: evidence.estimatedMonthlyCost ?? null,
+      missingEvidence,
     },
     preferenceRank,
-    evidence.latencyRank,
+    evidence.latencyRank ?? 0,
   );
 }
 
@@ -528,7 +587,7 @@ function rankCandidates(candidates) {
         left.score.unresolved - right.score.unresolved ||
         left.score.stale - right.score.stale ||
         left.score.latencyRank - right.score.latencyRank ||
-        left.estimatedMonthlyCost - right.estimatedMonthlyCost ||
+        (left.estimatedMonthlyCost ?? Infinity) - (right.estimatedMonthlyCost ?? Infinity) ||
         left.score.preferenceRank - right.score.preferenceRank ||
         left.region.localeCompare(right.region),
     )
@@ -772,7 +831,7 @@ function planRegions(input) {
       planningAt: input.planningAt,
       maxEvidenceAgeHours: input.maxEvidenceAgeHours,
       primaryPointInTimeCapacityAt:
-        evidenceRecord?.capacity.observedAt ?? null,
+        evidenceRecord?.capacity?.observedAt ?? null,
       overallFreshness: overallFreshness(evidenceCandidate),
     },
     costAssumptions: {

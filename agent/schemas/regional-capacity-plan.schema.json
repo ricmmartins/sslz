@@ -341,8 +341,14 @@
           "minLength": 1
         },
         "estimatedMonthlyCost": {
-          "type": "number",
+          "type": ["number", "null"],
           "minimum": 0
+        },
+        "missingEvidence": {
+          "description": "Evidence items absent for this candidate; each one blocks its check as missing evidence.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
         }
       }
     },

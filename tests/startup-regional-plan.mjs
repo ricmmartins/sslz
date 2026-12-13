@@ -279,6 +279,73 @@ assert(
   "A stale failing check must retain its specific remediation action",
 );
 
+// B7: empty or partial evidence is reported per item as blocked: missing evidence, never a planner failure.
+const emptyEvidenceInput = structuredClone(baseInput);
+emptyEvidenceInput.evidence.regions = [];
+const emptyEvidencePlan = planRegions(emptyEvidenceInput);
+validateDocument(planSchema, emptyEvidencePlan);
+assert.equal(emptyEvidencePlan.status, "blocked");
+assert.equal(emptyEvidencePlan.selectedPrimary, null);
+for (const candidate of emptyEvidencePlan.rankedCandidates) {
+  assert.equal(candidate.disposition, "unresolved");
+  assert.equal(candidate.estimatedMonthlyCost, null);
+  assert(candidate.missingEvidence.includes("quota"));
+  assert(candidate.checks.every(({ summary }) => summary.startsWith("Blocked: missing evidence")));
+}
+assert(emptyEvidencePlan.requiredActions.some(({ id }) => id === "evidence.collect.eastus2"));
+
+const partialEvidenceInput = structuredClone(baseInput);
+partialEvidenceInput.evidence.regions = [
+  {
+    region: "eastus2",
+    observedAt: baseInput.evidence.regions[0].observedAt,
+    availableServices: baseInput.evidence.regions[0].availableServices,
+    availabilityZonesSupported: true,
+    quota: { required: null, available: 24, unit: "vCPUs" },
+  },
+];
+validateDocument(inputSchema, partialEvidenceInput);
+const partialEvidencePlan = planRegions(partialEvidenceInput);
+validateDocument(planSchema, partialEvidencePlan);
+const partialPrimary = partialEvidencePlan.rankedCandidates.find(({ region }) => region === "eastus2");
+assert.equal(partialPrimary.disposition, "unresolved");
+assert.equal(checkById(partialPrimary, "region.services.available").classification, "pass");
+assert.equal(checkById(partialPrimary, "region.availability-zones.supported").classification, "pass");
+for (const [id, text] of [
+  ["region.policy.allowed-locations", "Blocked: missing evidence: allowed-location policy."],
+  ["quota.workload.headroom", "Blocked: missing evidence: required vCPUs (state how many vCPUs the workload needs)."],
+  ["capacity.workload.available", "Blocked: missing evidence: point-in-time capacity."],
+  ["region.data-residency.compatible", "Blocked: missing evidence: data-residency boundary."],
+]) {
+  assert.equal(checkById(partialPrimary, id).classification, "unresolved", id);
+  assert.equal(checkById(partialPrimary, id).summary, text, id);
+}
+assert.deepEqual(partialPrimary.missingEvidence, [
+  "allowedByPolicy",
+  "eligibleComputeSkus",
+  "eligibleGpuSkus",
+  "capacity",
+  "residencyBoundaries",
+  "proposedVnetCidr",
+  "foundryDeployments",
+  "latencyRank",
+  "estimatedMonthlyCost",
+]);
+assert.equal(partialPrimary.proposedVnetCidr, "unresolved");
+const unknownCapacity = planRegions(
+  merge(baseInput, {}),
+);
+assert.equal(unknownCapacity.status, planRegions(baseInput).status, "Full evidence still plans as before.");
+const capacityUnknownInput = structuredClone(baseInput);
+capacityUnknownInput.evidence.regions[0].capacity.status = "unknown";
+assert.match(
+  checkById(
+    planRegions(capacityUnknownInput).rankedCandidates.find(({ region }) => region === "eastus2"),
+    "capacity.workload.available",
+  ).summary,
+  /Quota and SKU listings do not guarantee capacity at deploy time\./,
+);
+
 const source = readFileSync(script, "utf8");
 assert.doesNotMatch(source, /node:(?:child_process|http|https)/);
 assert.doesNotMatch(
