@@ -47,10 +47,10 @@ For a full walkthrough of the Azure Landing Zone journey, from identity and RBAC
 |---|---|
 | [ALZ (Enterprise Scale)](https://aka.ms/alz) | 100+ modules, months to understand, built for 10k-seat enterprises |
 | [ALZ-Bicep](https://github.com/Azure/ALZ-Bicep) | Still enterprise-scoped, overwhelming for a 10-person startup |
-| [CAF Terraform Module](https://github.com/Azure/terraform-azurerm-caf-enterprise-scale) | Enterprise-scoped, in extended support (archived Aug 2026). Microsoft recommends migrating to [Azure Verified Modules](https://aka.ms/avm). |
+| [CAF Terraform Module](https://github.com/Azure/terraform-azurerm-caf-enterprise-scale) | Archived on August 1, 2026. Microsoft recommends migrating to [Azure Verified Modules](https://aka.ms/avm). |
 | **This project** | **Provides a compact, reviewable starting point that teams can test and adapt.** |
 
-> **⚠️ Important:** This project is **not** a replacement or competitor to [Azure Landing Zones (ALZ)](https://aka.ms/alz) or the [Trey Research](https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch) small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A), 5–15 engineers, no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit [graduation guide](docs/graduation-guide.md) for when they're ready to evolve into the full ALZ architecture.
+> **⚠️ Important:** This project is **not** a replacement or competitor to [Azure Landing Zones (ALZ)](https://aka.ms/alz) or the [Trey Research](https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch) small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A). It fits teams of 5–50 engineers, and the sweet spot is 5–15 engineers with no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit [graduation guide](docs/graduation-guide.md) for when they're ready to evolve into the full ALZ architecture.
 
 ## Architecture
 
@@ -244,7 +244,7 @@ Open `parameters/prod.local.bicepparam` and change these values (the `.local.` c
 - `securityContactEmail` — Email for Defender for Cloud alerts.
 - `budgetAlertEmails` — List of emails for budget notifications.
 - `monthlyBudgetAmount` — Your monthly budget in USD.
-- `budgetStartDate` — **Required change.** The example date is old. Set it to the first day of the current month (for example `'2026-11-01T00:00:00Z'`) or the budget deployment fails.
+- `budgetStartDate` — **Required change.** The example date is in the past. Set it to the first day of the month you deploy, `'YYYY-MM-01T00:00:00Z'`, or the budget deployment fails.
 - `location`, `allowedLocations`, `logAnalyticsWorkspaceLocation` — Review the deployment and workspace regions together; changing the CLI deployment location alone does not move resources.
 - `enableDefenderForStorage` — Keep `false` for the startup baseline; set `true` only after reviewing the paid Defender for Storage V2 plan and current pricing.
 

@@ -279,7 +279,7 @@ Change every value in SECTION 1 except `environment`, which must stay `prod` and
 `securityContactEmail`, `monthlyBudgetAmount`, `budgetAlertEmails`, `budgetStartDate`), and review `allowedLocations`.
 
 - Use the same `companyName` in both files: lowercase letters and digits, 2-10 characters. It ends up in every resource name.
-- `budgetStartDate` must be the first day of the month of your deployment, for example `2026-11-01T00:00:00Z`.
+- `budgetStartDate` must be the first day of the month you deploy: `'YYYY-MM-01T00:00:00Z'`.
 - `budgetAlertEmails` and `securityContactEmail` must be real addresses you read.
 
 Commit and push the changes.
