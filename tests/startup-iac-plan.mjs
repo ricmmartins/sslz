@@ -6,10 +6,11 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { azureCliInvocation } from "../scripts/azure-cli-invocation.mjs";
 import {
@@ -1614,5 +1615,13 @@ try {
 
   console.log("Startup IaC planner fixture tests passed.");
 } finally {
-  rmSync(outputPath, { recursive: true, force: true });
+  // Remove the base output and every sibling this run created (for example tests-<pid>-alternate).
+  const generatedRoot = dirname(outputPath);
+  if (existsSync(generatedRoot)) {
+    for (const name of readdirSync(generatedRoot)) {
+      if (name === basename(outputPath) || name.startsWith(`${basename(outputPath)}-`)) {
+        rmSync(resolve(generatedRoot, name), { recursive: true, force: true });
+      }
+    }
+  }
 }
