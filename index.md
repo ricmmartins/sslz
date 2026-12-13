@@ -89,7 +89,7 @@ description: "A compact Azure landing zone sample and reference implementation f
     </div>
     <div class="compare-card">
       <h3><a href="https://github.com/Azure/terraform-azurerm-caf-enterprise-scale">CAF Terraform Module</a></h3>
-      <p>Enterprise-scoped, in extended support (archived Aug 2026). Microsoft recommends migrating to <a href="https://aka.ms/avm">Azure Verified Modules</a>.</p>
+      <p>Archived on August 1, 2026. Microsoft recommends migrating to <a href="https://aka.ms/avm">Azure Verified Modules</a>.</p>
     </div>
     <div class="compare-card accent">
       <h3>This Project</h3>
@@ -97,7 +97,7 @@ description: "A compact Azure landing zone sample and reference implementation f
     </div>
   </div>
   <div class="callout-warning">
-    <strong>⚠️ Important:</strong> This project is <strong>not</strong> a replacement or competitor to <a href="https://aka.ms/alz">Azure Landing Zones (ALZ)</a> or the <a href="https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch">Trey Research</a> small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A), 5–15 engineers, no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit <a href="/docs/graduation-guide">graduation guide</a> for when they're ready to evolve into the full ALZ architecture.
+    <strong>⚠️ Important:</strong> This project is <strong>not</strong> a replacement or competitor to <a href="https://aka.ms/alz">Azure Landing Zones (ALZ)</a> or the <a href="https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch">Trey Research</a> small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A). It fits teams of 5–50 engineers, and the sweet spot is 5–15 engineers with no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit <a href="/docs/graduation-guide">graduation guide</a> for when they're ready to evolve into the full ALZ architecture.
   </div>
 </section>
 
@@ -236,7 +236,7 @@ cd ../../../..</code></pre>
       <span class="step-time">20 min</span>
       <p>Deploy the landing zone — policies, networking, monitoring, Defender for Cloud, and budgets. Copy the parameter file, edit with your values, preview with what-if/plan, then deploy.</p>
       <div class="callout-warning">
-        <p><strong>Bicep: before you deploy, change <code>budgetStartDate</code>.</strong> The example file ships with an old date (<code>2026-03-01T00:00:00Z</code>). Set it to the first day of the current month, for example <code>2026-11-01T00:00:00Z</code>. A past or mid-month date makes the budget deployment fail. Terraform: leave <code>budget_start_date</code> out and it uses the first day of the current month automatically.</p>
+        <p><strong>Bicep: before you deploy, change <code>budgetStartDate</code>.</strong> The example file ships with a past date. Set it to the first day of the month you deploy: <code>YYYY-MM-01T00:00:00Z</code>. A past or mid-month date makes the budget deployment fail. Terraform: leave <code>budget_start_date</code> out and it uses the first day of the current month automatically.</p>
       </div>
       <details>
         <summary>Bicep commands</summary>
