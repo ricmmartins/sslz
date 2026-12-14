@@ -71,7 +71,7 @@ The evaluator checks each of these controls and blocks if any fails:
 - **Workload identity federation and least privilege** — OIDC issuer, audience, and subject are pinned and match the
   target's expectations; no long-lived secret or static credential is present; access is least-privilege scoped; and
   nonproduction and production environments are not mixed in a single identity or trust boundary.
-- **Bounded egress** — workload egress, and runner egress when CI/CD deploys across the link (always for a migration
+- **Bounded egress**: workload egress, and runner egress when CI/CD deploys across the link (always for a migration
   link), is present on both sides; egress destinations are an explicit, bounded allowlist (never a broad `0.0.0.0/0`
   or `::/0` assumption, or a prefix broader than the configured minimum); a default-deny egress posture is enforced; and
   an explicit NAT or proxy reference is recorded on both the source and target side where required.
