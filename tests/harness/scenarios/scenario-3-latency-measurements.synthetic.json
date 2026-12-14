@@ -1,0 +1,41 @@
+{
+  "synthetic": true,
+  "description": "SYNTHETIC. Fictitious round-trip latency from an AKS node subnet in East US 2 to the Cloud SQL private IP in us-east4 over the HA VPN, for Phase B3. Not a real measurement.",
+  "observedAt": "2026-12-14T09:00:00Z",
+  "expiresAt": "2026-12-15T09:00:00Z",
+  "from": {
+    "cloud": "azure",
+    "region": "eastus2",
+    "subnet": "10.10.1.0/24"
+  },
+  "to": {
+    "cloud": "gcp",
+    "region": "us-east4",
+    "service": "cloud-sql",
+    "address": "10.50.8.3",
+    "port": 5432
+  },
+  "method": "TCP connect time to port 5432, 600 samples at 1 per second",
+  "budgetMilliseconds": 15,
+  "results": {
+    "samples": 600,
+    "minMilliseconds": 9.43,
+    "p50Milliseconds": 11.88,
+    "p95Milliseconds": 13.26,
+    "p99Milliseconds": 13.75,
+    "maxMilliseconds": 13.88,
+    "lossPercent": 0.0
+  },
+  "tunnels": [
+    {
+      "reference": "synthetic.tunnel.azure-gcp.0",
+      "bgpState": "established",
+      "mtuProbeBytes": 1400
+    },
+    {
+      "reference": "synthetic.tunnel.azure-gcp.1",
+      "bgpState": "established",
+      "mtuProbeBytes": 1400
+    }
+  ]
+}

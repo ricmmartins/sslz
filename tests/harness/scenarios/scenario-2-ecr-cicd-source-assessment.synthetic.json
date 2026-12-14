@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "1.0.0",
+  "assessmentId": "synthetic.assessment.ecr.lumora.phase-b3",
+  "observedAt": "2026-12-14T09:00:00Z",
+  "expiresAt": "2026-12-15T09:00:00Z",
+  "registry": {
+    "provider": "aws-ecr",
+    "reference": "synthetic.registryref.ecr.lumora",
+    "region": "us-east-1",
+    "tagImmutability": "enabled",
+    "deploysByMutableTag": false,
+    "replication": {
+      "enabled": false,
+      "regions": [
+        "us-east-1"
+      ]
+    },
+    "retention": {
+      "enabled": true,
+      "days": 90
+    },
+    "encryption": {
+      "atRest": "provider-managed"
+    },
+    "network": {
+      "publicAccess": "disabled",
+      "privateAccess": "ready"
+    },
+    "scanning": {
+      "enabled": true,
+      "reference": "synthetic.scanref.ecr.lumora"
+    }
+  },
+  "images": [
+    {
+      "reference": "synthetic.image.lumora.web",
+      "repository": "lumora/web",
+      "digest": "sha256:18aebcb6f6552913a01cda7f2d0606a57ff824f82672d9d29f176c7049cab6d8",
+      "tags": [
+        "v3.12.0"
+      ],
+      "platforms": [
+        "linux/amd64"
+      ],
+      "signed": true,
+      "signatureType": "sigstore",
+      "attestations": {
+        "provenance": true,
+        "sbom": true,
+        "vulnerabilityScan": true
+      },
+      "provenanceSubjectDigest": "sha256:18aebcb6f6552913a01cda7f2d0606a57ff824f82672d9d29f176c7049cab6d8",
+      "sbomFormat": "spdx",
+      "baseImage": {
+        "reference": "synthetic.baseimage.node22-slim",
+        "digest": "sha256:24eb523364bc35b789ddc11ef28ca66c7e0b079215edc8d555468124043da3c0",
+        "supportStatus": "supported"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 1,
+        "medium": 4,
+        "low": 9,
+        "scanStatus": "scanned"
+      }
+    },
+    {
+      "reference": "synthetic.image.lumora.worker",
+      "repository": "lumora/worker",
+      "digest": "sha256:a0388f523ae39cdc64f872738608bf6de8ba93d8b5ca054ec36aaf38f78e7a6d",
+      "tags": [
+        "v3.12.0"
+      ],
+      "platforms": [
+        "linux/amd64"
+      ],
+      "signed": true,
+      "signatureType": "sigstore",
+      "attestations": {
+        "provenance": true,
+        "sbom": true,
+        "vulnerabilityScan": true
+      },
+      "provenanceSubjectDigest": "sha256:a0388f523ae39cdc64f872738608bf6de8ba93d8b5ca054ec36aaf38f78e7a6d",
+      "sbomFormat": "spdx",
+      "baseImage": {
+        "reference": "synthetic.baseimage.node22-slim",
+        "digest": "sha256:24eb523364bc35b789ddc11ef28ca66c7e0b079215edc8d555468124043da3c0",
+        "supportStatus": "supported"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 2,
+        "low": 6,
+        "scanStatus": "scanned"
+      }
+    },
+    {
+      "reference": "synthetic.image.lumora.cron",
+      "repository": "lumora/cron",
+      "digest": "sha256:160935041395b5ce513c975aa41ad5f441716c7ed09d1b7346e6c94206f94360",
+      "tags": [
+        "v1.8.3"
+      ],
+      "platforms": [
+        "linux/amd64"
+      ],
+      "signed": false,
+      "signatureType": "none",
+      "attestations": {
+        "provenance": true,
+        "sbom": false,
+        "vulnerabilityScan": true
+      },
+      "provenanceSubjectDigest": "sha256:160935041395b5ce513c975aa41ad5f441716c7ed09d1b7346e6c94206f94360",
+      "sbomFormat": "none",
+      "baseImage": {
+        "reference": "synthetic.baseimage.node22-slim",
+        "digest": "sha256:24eb523364bc35b789ddc11ef28ca66c7e0b079215edc8d555468124043da3c0",
+        "supportStatus": "supported"
+      },
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "medium": 1,
+        "low": 3,
+        "scanStatus": "scanned"
+      }
+    }
+  ],
+  "cicd": {
+    "provider": "github-actions",
+    "pipelineReference": "synthetic.pipelineref.lumora.build",
+    "triggers": {
+      "protectedBranchPush": true,
+      "pullRequestFromForks": "blocked",
+      "tagTriggers": false,
+      "scheduled": false
+    },
+    "protectedBranches": [
+      "main",
+      "release"
+    ],
+    "environments": [
+      {
+        "name": "nonprod",
+        "purpose": "nonprod",
+        "requiredReviewers": 1,
+        "isolatedSecrets": true,
+        "isolatedIdentity": true
+      },
+      {
+        "name": "prod",
+        "purpose": "prod",
+        "requiredReviewers": 2,
+        "isolatedSecrets": true,
+        "isolatedIdentity": true
+      }
+    ],
+    "runner": {
+      "identityType": "oidc-federated",
+      "privilege": "least",
+      "egress": "allowlist",
+      "hostedType": "hosted"
+    },
+    "secrets": [
+      {
+        "reference": "synthetic.secretref.ecr.push",
+        "exposure": "reference",
+        "store": "external-managed"
+      }
+    ],
+    "promotion": {
+      "model": "digest-immutable",
+      "requiresSignature": true,
+      "requiresAttestation": true,
+      "gateReferences": [
+        "synthetic.gate.lumora.signature",
+        "synthetic.gate.lumora.scan"
+      ]
+    },
+    "deploymentTargets": [
+      {
+        "reference": "synthetic.deploytarget.lumora.nonprod",
+        "environment": "nonprod",
+        "imageReference": "synthetic.image.lumora.web",
+        "boundByDigest": true,
+        "approvalReference": "synthetic.approval.lumora.nonprod"
+      },
+      {
+        "reference": "synthetic.deploytarget.lumora.prod",
+        "environment": "prod",
+        "imageReference": "synthetic.image.lumora.web",
+        "boundByDigest": true,
+        "approvalReference": "synthetic.approval.lumora.prod"
+      }
+    ]
+  },
+  "governance": {
+    "sourceOfTruth": "source-registry",
+    "dataResidency": "UnitedStates",
+    "compliance": [],
+    "owner": {
+      "role": "PlatformEngineer",
+      "reference": "synthetic.owner.platform"
+    },
+    "evidenceReferences": [
+      "synthetic.evidence.ecr.catalog",
+      "synthetic.evidence.actions.audit"
+    ]
+  }
+}

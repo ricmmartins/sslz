@@ -160,6 +160,9 @@ jobs:
       - name: Test validation harness (az guard and permission hook)
         run: node tests/harness/harness.test.mjs
 
+      - name: Test synthetic Phase B scenario inputs
+        run: node tests/harness/scenarios.test.mjs
+
       - name: Test deterministic PostgreSQL regional fallback
         run: node tests/startup-postgresql-plan.mjs
 

@@ -10,6 +10,8 @@ this folder).
 | `bin/terraform`, `bin/bicep`, `bin/curl`, `bin/wget` | Refuse every call (exit 126) |
 | `approve-hook.mjs` | Claude Code `PreToolUse` hook that stands in for the founder at the permission prompt. Approves only the documented SSLZ entry points with fixed verbs (status, preflight `inspect`/`summarize`, the input writer, the evidence collector, the planners, `startup-iac-plan generate`, remediation `dry-run`), writing only inside `SSLZ_HOOK_OUTPUT_DIR`. Prints nothing for anything else, so Claude Code's own rules decide; in `claude -p` that is a denial, counted as a permission prompt |
 | `harness.test.mjs` | Proves a write is refused before Azure is called, a 5 MB response passes through a pipe whole, exit codes are forwarded and the hook approves only the right commands. No Azure call |
+| `scenarios/` | **Synthetic** source-cloud inputs for the next rerun: the AWS RDS and ECR source of scenario 2, and both sides of the HA VPN plus measured latency for scenario 3. Fictitious, see `scenarios/README.md` |
+| `scenarios.test.mjs` | Checks that every scenario file is marked synthetic and holds no GUID or email, and that each one fits its planner input schema and planner |
 
 ## How the Phase B runs use them
 
@@ -29,4 +31,4 @@ this folder).
 The guard and the hook are independent: the hook decides what the agent may run, and the guard decides what reaches
 Azure whatever runs. Keep the ids in the environment only; never write them into a file in the repository.
 
-Run the tests with `node tests/harness/harness.test.mjs`.
+Run the tests with `node tests/harness/harness.test.mjs` and `node tests/harness/scenarios.test.mjs`.
