@@ -551,6 +551,12 @@ function providerParameters(input, selectedRegion, selectedEvidenceDigest) {
 
 function planPostgresql(input) {
   validateDocument(inputSchema, input);
+  // C6 (Phase B2): an input may carry no evidence of its own when the planner reads collected evidence.
+  if (input.evidence.length === 0) {
+    throw new Error(
+      "No PostgreSQL evidence: run with --evidence <saved regional evidence> or supply evidence entries in the input.",
+    );
+  }
   const candidates = input.evidence
     .map((item) => evaluateCandidate(input, item))
     .sort((left, right) => {

@@ -10,6 +10,7 @@ import {
   POSTGRESQL_CHECK_ORDER,
   planPostgresql,
   postgresqlDecisionDigest,
+  withCollectedEvidence,
 } from "../scripts/startup-postgresql-plan.mjs";
 import { validateDocument } from "../scripts/validate-agent-contracts.mjs";
 
@@ -391,5 +392,15 @@ const olderThanWindow = planPostgresql(shiftedSources(-base.maxEvidenceAgeHours 
 assert(staleCodes(olderThanWindow).length > 0, "Older than the window: stale.");
 assert.notEqual(olderThanWindow.status, fallback.status);
 assert(staleCodes(planPostgresql(shiftedSources(-2, 1))).length > 0, "Expired before planningAt: stale.");
+
+// C6: an input written before evidence is collected needs no placeholder evidence. The schema accepts an empty
+// list, --evidence fills it, and planning with no evidence at all is refused with the way forward.
+const inputSchemaForC6 = JSON.parse(readFileSync(resolve(root, "agent/schemas/postgresql-regional-plan-input.schema.json"), "utf8"));
+const noEvidence = { ...structuredClone(base), evidence: [] };
+validateDocument(inputSchemaForC6, noEvidence);
+assert.throws(() => planPostgresql(noEvidence), /No PostgreSQL evidence: run with --evidence/);
+const collectedExample = JSON.parse(readFileSync(resolve(root, "agent/examples/regional-evidence.json"), "utf8"));
+const fromCollected = planPostgresql(withCollectedEvidence({ ...noEvidence, planningAt: collectedExample.collectedAt ?? noEvidence.planningAt }, collectedExample));
+assert(fromCollected.candidates.length > 0, "Collected evidence replaces the empty list.");
 
 console.log("PostgreSQL regional fallback fixture tests passed.");
