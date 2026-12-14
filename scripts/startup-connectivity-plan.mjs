@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { planSummary, savePlan } from "./startup-plan-output.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -78,7 +80,7 @@ const ARCHITECTURE_PAIRINGS = Object.freeze({
 
 
 const USAGE =
-  "Usage: startup-connectivity-plan.mjs plan --input <path> [--output json]";
+  "Usage: startup-connectivity-plan.mjs plan --input <path> [--save .sslz/generated/<name>/connectivity-plan.json] [--output json]\n--save writes the full plan to that file and prints a short summary instead of the whole plan (B4-4).";
 function load(relativePath) {
   return JSON.parse(readFileSync(resolve(root, relativePath), "utf8"));
 }
@@ -1267,9 +1269,13 @@ function parseArguments(args) {
     );
   }
   let inputPath = null;
+  let savePath = null;
   for (let index = 1; index < args.length; index += 1) {
     if (args[index] === "--input") {
       inputPath = args[index + 1];
+      index += 1;
+    } else if (args[index] === "--save" && args[index + 1]) {
+      savePath = args[index + 1];
       index += 1;
     } else if (args[index] === "--output" && args[index + 1] === "json") {
       index += 1;
@@ -1280,20 +1286,22 @@ function parseArguments(args) {
   if (!inputPath) {
     throw new Error("--input is required.");
   }
-  return { inputPath };
+  return { inputPath, savePath };
 }
 
 function main() {
+  guardAgentOutput();
   // B3-10: --help prints the usage and exits 0.
   if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
     process.stdout.write(`${USAGE}\n`);
     return;
   }
   try {
-    const { inputPath } = parseArguments(process.argv.slice(2));
-    const input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
+    const { inputPath, savePath } = parseArguments(process.argv.slice(2));
+    const input = rehydrate(JSON.parse(readFileSync(resolve(inputPath), "utf8")));
     const plan = planConnectivity(input);
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    const output = savePath ? planSummary("connectivity", plan, savePlan(savePath, plan)) : plan;
+    process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;
   } catch (error) {
     process.stderr.write(`${error.message}\n`);

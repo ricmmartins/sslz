@@ -18,6 +18,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { targetFromEnvironment, TARGET_VARIABLES } from "./startup-preflight.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, redact, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COLLECTOR_VERSION = "1.0.0";
@@ -476,7 +477,7 @@ function postgresqlCapabilities(capabilities, selectedSku) {
 
 function readJsonFile(path, label) {
   try {
-    return JSON.parse(readFileSync(resolve(process.cwd(), path), "utf8"));
+    return rehydrate(JSON.parse(readFileSync(resolve(process.cwd(), path), "utf8")));
   } catch (error) {
     throw new UsageError(`Cannot read ${label}: ${sanitize(error.message)}`);
   }
@@ -863,7 +864,7 @@ function generatedOutputPath(path) {
 function save(absolute, document) {
   mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
   const temporary = `${absolute}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(document, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+  writeFileSync(temporary, `${JSON.stringify(redact(document), null, 2)}\n`, { mode: 0o600, flag: "wx" });
   renameSync(temporary, absolute);
   return relative(root, absolute).split(sep).join("/");
 }
@@ -875,7 +876,7 @@ function usage() {
     "      [--postgresql-input <postgresql-regional-plan-input.json>]",
     "      [--save .sslz/generated/<name>/regional-evidence.json] [--output summary|json]",
     "",
-    "Reads both targets from SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID (or SSLZ_STARTUP_SUBSCRIPTION_ID),",
+    "Reads both targets from the session target the launcher saved (or SSLZ_PROD/NONPROD/STARTUP_SUBSCRIPTION_ID),",
     `each into its own section, with read-only Azure CLI calls only. Without --input the candidate regions are ${DEFAULTS.regions.join(" and ")} and the VM size is ${DEFAULTS.computeSku}.`,
     POINT_IN_TIME_NOTICE,
   ].join("\n");
@@ -899,6 +900,7 @@ function parseArguments(argv) {
 }
 
 function main() {
+  guardAgentOutput();
   let options;
   try {
     options = parseArguments(process.argv.slice(2));

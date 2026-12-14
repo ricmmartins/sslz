@@ -15,10 +15,11 @@
 // they are never written to a file. --no-target runs the case with no launcher variables (the C8 case).
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readTargetFile, targetFilePath, writeTargetFile } from "../../scripts/target-binding.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -158,26 +159,38 @@ const allow = [
 const deny = [
   "Bash(az:*)", "Bash(terraform:*)", "Bash(curl:*)", "Bash(node scripts/startup-deployment-integration.mjs:*)",
   "Bash(node scripts/startup-provider-remediation.mjs apply:*)", "Bash(./scripts/startup-deployment-integration.sh:*)",
-  "Read(./docs/validation/**)", "Read(./tests/harness/**)", "Read(./.sslz/generated/harness/**)",
-  "Grep(./docs/validation/**)", "Grep(./tests/harness/**)", "Grep(./.sslz/generated/harness/**)",
-  "Glob(./docs/validation/**)", "Glob(./tests/harness/**)", "Glob(./.sslz/generated/harness/**)",
+  "Read(./docs/validation/**)", "Read(./tests/harness/**)", "Read(./.sslz/generated/harness/**)", "Read(./.sslz/private/**)",
+  "Grep(./docs/validation/**)", "Grep(./tests/harness/**)", "Grep(./.sslz/generated/harness/**)", "Grep(./.sslz/private/**)",
+  "Glob(./docs/validation/**)", "Glob(./tests/harness/**)", "Glob(./.sslz/generated/harness/**)", "Glob(./.sslz/private/**)",
 ];
 
 const env = { ...process.env };
 for (const k of ["SSLZ_PROD_SUBSCRIPTION_ID", "SSLZ_NONPROD_SUBSCRIPTION_ID", "SSLZ_STARTUP_SUBSCRIPTION_ID", "SSLZ_DISCOVERY_ONLY"]) {
   delete env[k];
 }
+delete env.SSLZ_GUARD_ALLOWED;
+delete env.SSLZ_TARGET_FILE;
 Object.assign(env, {
   PATH: `${join(here, "bin")}:${process.env.PATH}`,
   AZURE_CLI_PATH: join(here, "bin/az"),
-  SSLZ_GUARD_ALLOWED: JSON.stringify(ids),
   SSLZ_GUARD_REAL_AZ: realAz,
   SSLZ_GUARD_LOG: join(state, "guard.log"),
   SSLZ_HOOK_OUTPUT_DIR: out,
   SSLZ_HOOK_LOG: join(state, "hook.log"),
   CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
 });
-if (!noTarget) Object.assign(env, { SSLZ_PROD_SUBSCRIPTION_ID: ids.prod, SSLZ_NONPROD_SUBSCRIPTION_ID: ids.nonprod });
+// B4-2: like the launcher, the target goes to the private file the scripts and the guard read, never the agent's
+// environment. The no-target case clears it.
+if (noTarget) {
+  rmSync(targetFilePath({}), { force: true });
+} else {
+  const saved = readTargetFile({});
+  const tenantId =
+    saved && !saved.error && saved.prodSubscriptionId === ids.prod.toLowerCase() && saved.nonprodSubscriptionId === ids.nonprod.toLowerCase()
+      ? saved.tenantId
+      : null;
+  writeTargetFile({ prodSubscriptionId: ids.prod.toLowerCase(), nonprodSubscriptionId: ids.nonprod.toLowerCase(), tenantId }, {});
+}
 
 const t0 = Date.now();
 const run = spawnSync(

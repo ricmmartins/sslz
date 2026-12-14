@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
 import { planSummary, savePlan } from "./startup-plan-output.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -99,7 +100,8 @@ function withoutUndefined(value) {
 
 function versionState(evidence, requirements) {
   if (evidence.supportedVersions) {
-    return exactVersionSupported(evidence, requirements) ? "supported" : "unsupported";
+    if (!exactVersionSupported(evidence, requirements)) return "unsupported";
+    return minorChosen(requirements) ? "supported" : "major-only";
   }
   if (evidence.supportedMajorVersions) {
     return evidence.supportedMajorVersions.includes(requirements.engineVersion.major)
@@ -109,7 +111,13 @@ function versionState(evidence, requirements) {
   return "missing";
 }
 
+// B4-8: with no minor version chosen, only the major version can be checked.
+const minorChosen = (requirements) => Number.isInteger(requirements.engineVersion.minor);
+
 function exactVersionSupported(evidence, requirements) {
+  if (!minorChosen(requirements)) {
+    return evidence.supportedVersions.some(({ major }) => major === requirements.engineVersion.major);
+  }
   return evidence.supportedVersions.some(
     (version) =>
       version.major === requirements.engineVersion.major &&
@@ -376,14 +384,18 @@ function evaluateCandidate(input, evidence) {
       reasons,
       "postgresql.version.unsupported",
       "fail",
-      `The exact PostgreSQL ${requirements.engineVersion.major}.${requirements.engineVersion.minor} version is unsupported.`,
+      minorChosen(requirements)
+        ? `The exact PostgreSQL ${requirements.engineVersion.major}.${requirements.engineVersion.minor} version is unsupported.`
+        : `PostgreSQL ${requirements.engineVersion.major} is unsupported.`,
     );
   } else if (version === "major-only") {
     addReason(
       reasons,
       "postgresql.version.minor-unobserved",
       "review",
-      `Needs review before deploy: PostgreSQL ${requirements.engineVersion.major} is listed, but the exact minor version ${requirements.engineVersion.major}.${requirements.engineVersion.minor} is not observable from the SKU listing.`,
+      minorChosen(requirements)
+        ? `Needs review before deploy: PostgreSQL ${requirements.engineVersion.major} is listed, but the exact minor version ${requirements.engineVersion.major}.${requirements.engineVersion.minor} is not observable from the SKU listing.`
+        : `Needs review before deploy: PostgreSQL ${requirements.engineVersion.major} is listed; no minor version was chosen, so it is unknown until it is chosen at deployment.`,
     );
   }
   const missingExtensions = evidence.supportedExtensions
@@ -537,7 +549,7 @@ function providerParameters(input, selectedRegion, selectedEvidenceDigest) {
     tier: input.requirements.tier,
     sku: input.requirements.sku,
     engineMajorVersion: input.requirements.engineVersion.major,
-    engineMinorVersion: input.requirements.engineVersion.minor,
+    engineMinorVersion: input.requirements.engineVersion.minor ?? null,
     extensions: [...input.requirements.extensions].sort(),
     zoneRedundant: input.requirements.zoneRedundant,
     evidenceDigest: selectedEvidenceDigest,
@@ -705,6 +717,7 @@ function withCollectedEvidence(input, collected, environment) {
 }
 
 function main() {
+  guardAgentOutput();
   // B3-10: --help prints the usage and exits 0.
   if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
     process.stdout.write(`${USAGE}\n`);
@@ -712,11 +725,11 @@ function main() {
   }
   try {
     const { inputPath, evidencePath, evidenceEnvironment, savePath } = parseArguments(process.argv.slice(2));
-    let input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
+    let input = rehydrate(JSON.parse(readFileSync(resolve(inputPath), "utf8")));
     if (evidencePath) {
       input = withCollectedEvidence(
         input,
-        JSON.parse(readFileSync(resolve(evidencePath), "utf8")),
+        rehydrate(JSON.parse(readFileSync(resolve(evidencePath), "utf8"))),
         evidenceEnvironment,
       );
     }

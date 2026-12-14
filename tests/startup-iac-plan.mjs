@@ -42,6 +42,7 @@ import {
   recordCleanupOutcome,
 } from "../scripts/regional-attempt.mjs";
 import { buildReadinessEvidence } from "./readiness-fixture.mjs";
+import { rehydrate } from "../scripts/target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureEvaluatedAt = Date.parse("2026-08-09T12:00:00Z");
@@ -1320,7 +1321,13 @@ try {
         },
       },
     );
-    return JSON.parse(run.stdout);
+    // B4-2: the preflight prints roles; resolve them like the generator's command line does.
+    const argument = (name) => subscriptionArguments[subscriptionArguments.indexOf(name) + 1] ?? null;
+    return rehydrate(JSON.parse(run.stdout), {
+      tenantId: "11111111-1111-1111-1111-111111111111",
+      prodSubscriptionId: argument("--prod-subscription") ?? argument("--startup-subscription"),
+      nonprodSubscriptionId: argument("--nonprod-subscription") ?? argument("--startup-subscription"),
+    });
   };
   const blockedPreflight = preflightFor("az-success.json");
   assert.equal(blockedPreflight.overallStatus, "blocked");

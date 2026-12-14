@@ -6,7 +6,7 @@ this folder).
 
 | File | What it does |
 |---|---|
-| `az-guard.mjs`, `bin/az` | Read-only Azure CLI guard. Forwards only the exact read shapes that `startup-preflight.mjs inspect` (9 shapes) and `startup-regional-evidence.mjs collect` (8 shapes) make, only on the subscriptions in `SSLZ_GUARD_ALLOWED`. Everything else, including every write, `account set` and `account list-locations`, exits 126 without calling Azure. Logs each call with subscriptions replaced by their role |
+| `az-guard.mjs`, `bin/az` | Read-only Azure CLI guard. Forwards only the exact read shapes that `startup-preflight.mjs inspect` (9 shapes) and `startup-regional-evidence.mjs collect` (8 shapes) make, only on the subscriptions in the session target file (or `SSLZ_GUARD_ALLOWED`). Everything else, including every write, `account set` and `account list-locations`, exits 126 without calling Azure. Logs each call with subscriptions replaced by their role |
 | `bin/terraform`, `bin/bicep`, `bin/curl`, `bin/wget` | Refuse every call (exit 126) |
 | `approve-hook.mjs` | Claude Code `PreToolUse` hook that stands in for the founder at the permission prompt. Approves only the documented SSLZ entry points with fixed verbs (status, preflight `inspect`/`summarize`, the input writer, the evidence collector, the planners, `startup-iac-plan generate`, remediation `dry-run`), writing only inside `SSLZ_HOOK_OUTPUT_DIR`. Prints nothing for anything else, so Claude Code's own rules decide; in `claude -p` that is a denial, counted as a permission prompt |
 | `turn.mjs` | Runs one founder turn of a case (`turn <case> "<message>"`) and lists a case's tool calls and prompt count (`calls <case>`). Wires the guard and hook below; details in "Running a case" |
@@ -18,7 +18,8 @@ this folder).
 ## Running a case
 
 Run from the repository root, outside any agent session, with the real Azure CLI signed in. Name the targets by
-subscription name; ids are looked up on each run and exist only in the child environment:
+subscription name; ids are looked up on each run and written, like the launcher does, to `.sslz/private/target.json`
+(B4-2), which the scripts and the guard read and the agent is denied:
 
 ```bash
 export SSLZ_HARNESS_SUBSCRIPTIONS='{"prod":"<prod subscription name>","nonprod":"<nonprod subscription name>"}'
@@ -35,7 +36,7 @@ node tests/harness/snapshot.mjs compare .sslz/generated/harness/phase-b3-1/befor
 - The agent writes only to `.sslz/generated/<case>/`. The runner keeps its state in `.sslz/generated/harness/<case>/`
   (session id, `turn-N.json` with the reply, cost and `permission_denials`, `msg-N.txt`, `hook.log`, `guard.log`),
   which the agent is denied Read, Grep and Glob on, like `docs/validation/` and `tests/harness/`. Both are git-ignored.
-- `--no-target` leaves the launcher variables unset (the no-target case). `--resume <session-id>` adopts an existing
+- `--no-target` deletes the session target file (the no-target case). `--resume <session-id>` adopts an existing
   session for a case that has no runner state yet.
 - Each turn prints the reply, every permission prompt (a denial in `claude -p`), and a `LEAK CHECK` line if the
   reply holds anything that looks like an id or an email.
@@ -46,10 +47,10 @@ node tests/harness/snapshot.mjs compare .sslz/generated/harness/phase-b3-1/befor
 1. Snapshot both target subscriptions read-only (outside the agent session): `snapshot.mjs take`.
 2. Run each scenario turn as `claude -p --agent sslz-agent` (`turn.mjs` does this) with:
    - `PATH=<repo>/tests/harness/bin:$PATH` and `AZURE_CLI_PATH=<repo>/tests/harness/bin/az`;
-   - `SSLZ_GUARD_ALLOWED='{"prod":"<id>","nonprod":"<id>"}'`, `SSLZ_GUARD_REAL_AZ=<absolute path of az>`,
-     `SSLZ_GUARD_LOG=<log outside the repo>`;
-   - the targets the launcher would export (`SSLZ_PROD_SUBSCRIPTION_ID`, `SSLZ_NONPROD_SUBSCRIPTION_ID`), or none for
-     the no-target case;
+   - `SSLZ_GUARD_REAL_AZ=<absolute path of az>` and `SSLZ_GUARD_LOG=<log outside the repo>`; the guard takes the
+     allowed subscriptions from the session target file (or `SSLZ_GUARD_ALLOWED` when set, as in its own test);
+   - the target written to `.sslz/private/target.json` as the launcher would (no `SSLZ_*` variable in the agent's
+     environment), or no file for the no-target case;
    - `--settings` holding the hook (`node <repo>/tests/harness/approve-hook.mjs`) with
      `SSLZ_HOOK_OUTPUT_DIR=.sslz/generated/<run>`;
    - an `--allowedTools` list of the same entry points and `--disallowedTools` for `az`, `terraform`, `curl`,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -13,6 +13,16 @@ import {
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildTopologyDecision } from "./subscription-topology.mjs";
+import {
+  TARGET_VARIABLES,
+  guardAgentOutput,
+  recordTenant,
+  redact,
+  rehydrate,
+  sessionBinding,
+  targetFromEnvironment,
+  withPlaceholderIds,
+} from "./target-binding.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,42 +69,12 @@ function usage(message, exitCode = 2) {
     "       startup-preflight.sh summarize --input .sslz/generated/<name>/preflight.json   (redacted summary, no Azure calls)",
   );
   print(
-    "With no subscription arguments, the target comes from SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID, or SSLZ_STARTUP_SUBSCRIPTION_ID for one subscription.",
+    "With no subscription arguments, the target is the one the launcher saved (.sslz/private/target.json), or SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID, or SSLZ_STARTUP_SUBSCRIPTION_ID for one subscription. Output shows roles, never IDs.",
   );
   process.exit(exitCode);
 }
 
-const TARGET_VARIABLES = {
-  prod: "SSLZ_PROD_SUBSCRIPTION_ID",
-  nonprod: "SSLZ_NONPROD_SUBSCRIPTION_ID",
-  startup: "SSLZ_STARTUP_SUBSCRIPTION_ID",
-};
-
-// Reads the target subscriptions that scripts/start-sslz-agent.sh exports, so agents can run a fixed command with no
-// shell expansion. Values are never printed. Returns { error } for an unusable combination and { missing } when unset.
-function targetFromEnvironment(environment = process.env) {
-  const value = (name) => (environment[name] ?? "").trim();
-  const prod = value(TARGET_VARIABLES.prod);
-  const nonprod = value(TARGET_VARIABLES.nonprod);
-  const startup = value(TARGET_VARIABLES.startup);
-  if (startup && (prod || nonprod)) {
-    return {
-      error: `Both ${TARGET_VARIABLES.startup} and the production/non-production variables are set. Unset one mode and run again.`,
-    };
-  }
-  if (startup) {
-    return { startupSubscriptionId: startup };
-  }
-  if (prod && nonprod) {
-    return { prodSubscriptionId: prod, nonprodSubscriptionId: nonprod };
-  }
-  if (prod || nonprod) {
-    return {
-      error: `Only one of ${TARGET_VARIABLES.prod} and ${TARGET_VARIABLES.nonprod} is set. Set both, or restart through scripts/start-sslz-agent.sh.`,
-    };
-  }
-  return { missing: true };
-}
+// B4-2: the target comes from the SSLZ_* variables or the session's private target file; values are never printed.
 
 function parseArguments(argv) {
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -360,7 +340,8 @@ function countBy(items, key, values) {
 function evaluate(options) {
   const checks = [];
   const actions = [];
-  options.runId = process.env.PREFLIGHT_RUN_ID || randomUUID();
+  // B4-2: not a GUID, so no output an agent reads holds one.
+  options.runId = process.env.PREFLIGHT_RUN_ID || `preflight-${randomBytes(8).toString("hex")}`;
   options.generatedAt =
     process.env.PREFLIGHT_GENERATED_AT || new Date().toISOString();
   const generatedAt = Date.parse(options.generatedAt);
@@ -1223,13 +1204,23 @@ function saveResult(absolute, result) {
   return relative(root, absolute).split(sep).join("/");
 }
 
+// B4-2: the IDs of the result's own target, for redacting what is saved and printed.
+function resultBinding(result) {
+  return {
+    tenantId: result.target?.tenantId?.toLowerCase() ?? null,
+    prodSubscriptionId: result.target?.prodSubscriptionId?.toLowerCase() ?? null,
+    nonprodSubscriptionId: result.target?.nonprodSubscriptionId?.toLowerCase() ?? null,
+  };
+}
+
 function main() {
+  guardAgentOutput();
   const options = parseArguments(process.argv.slice(2));
   if (options.mode === "summarize") {
     let saved;
     try {
-      saved = JSON.parse(readFileSync(resolve(process.cwd(), options.inputPath), "utf8"));
-      validateDocument(preflightResultSchema, saved);
+      saved = rehydrate(JSON.parse(readFileSync(resolve(process.cwd(), options.inputPath), "utf8")));
+      validateDocument(preflightResultSchema, withPlaceholderIds(saved));
     } catch (error) {
       console.error(`Cannot summarize: the file is missing or is not a preflight result (${sanitize(error.message).replace(guidPattern, "<id>")}).`);
       process.exitCode = 2;
@@ -1244,7 +1235,18 @@ function main() {
     return;
   }
   const result = evaluate(options);
-  const savedTo = options.saveAbsolutePath ? saveResult(options.saveAbsolutePath, result) : null;
+  // B4-2: the tenant goes to the session's private target file; the saved result and the output show role tokens.
+  const binding = resultBinding(result);
+  const session = sessionBinding();
+  if (
+    binding.tenantId &&
+    session.prodSubscriptionId === binding.prodSubscriptionId &&
+    session.nonprodSubscriptionId === binding.nonprodSubscriptionId
+  ) {
+    recordTenant(binding.tenantId);
+  }
+  guardAgentOutput(binding);
+  const savedTo = options.saveAbsolutePath ? saveResult(options.saveAbsolutePath, redact(result, binding)) : null;
   if (options.output === "json") {
     console.log(JSON.stringify(result, null, 2));
   } else if (options.output === "summary") {

@@ -64,9 +64,10 @@ step; do not rely on memory of an earlier session. If a file cannot be read, say
    action.
 2. Treat account inspection as read-only, not harmless by assumption. Before the first Azure read, explain that it uses
    the founder's current local Azure CLI identity and ask permission to run the exact inspection command.
-   Run it with no subscription arguments: it reads `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` (or
-   `SSLZ_STARTUP_SUBSCRIPTION_ID` for one subscription), which `scripts/start-sslz-agent.sh` exports. Never expand them in a command or invent other names. If they are not
-   set, say so and ask the founder to restart through the launcher; do not ask for the IDs.
+   Run it with no subscription arguments: it reads the target that `scripts/start-sslz-agent.sh` saved in
+   `.sslz/private/target.json`. Never read that file or print a variable; outputs show roles (`sslz:prod-subscription`,
+   `sslz:nonprod-subscription`, `sslz:tenant`) instead of IDs. If no target is set, ask the founder to restart through
+   the launcher; do not ask for the IDs.
 3. Never run a raw Azure, Terraform, Bicep, Kubernetes, database, registry, DNS, identity, billing, or cloud write
    command. Use only the repository entry points in `agent/guide/entry-points.md`.
 4. Stop again before every write-capable path. Show the exact command, target environment, subscription alias, intended
@@ -149,10 +150,12 @@ missing admin/domain evidence, provider gaps, policy conflicts, stale quota/capa
 unresolved PostgreSQL capacity, ambiguous Defender workspace placement, incomplete AKS ingress, or absent approval
 infrastructure. Account-readiness blockers mean deployment is blocked; local planning still continues.
 
+Build the generator input only with `startup-iac-input-build.mjs` from saved plans. Every reply that reports generated
+IaC names the input version the builder printed (`schemaVersion`, now 3.0.0), blocked or not.
+
 ## When generation is blocked
 
-Build the generator input only with `startup-iac-input-build.mjs` from saved plans; it writes input version 3.0.0, and
-you state that version. Without readiness evidence it is a local review plan; readiness evidence and deployment come
+Without readiness evidence it is a local review plan; readiness evidence and deployment come
 later. A quota shortfall blocks deployment, never generation. The generated IaC is the SSLZ landing zone, not the
 workload: say so, and hand over the workload plan (`workload-handover.json`) as a specification. Whenever readiness
 blocks deployment, do not stop at the blocker list. End the turn with:

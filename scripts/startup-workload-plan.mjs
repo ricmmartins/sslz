@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
 import { validateAksIngressDecision } from "./aks-ingress-contract.mjs";
 import { planSummary, savePlan } from "./startup-plan-output.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROFILE_VERSION = "1.0.0";
@@ -586,6 +587,7 @@ function parseArguments(args) {
 }
 
 function main() {
+  guardAgentOutput();
   try {
     const options = parseArguments(process.argv.slice(2));
     if (options.help) {
@@ -597,7 +599,7 @@ function main() {
       options.inputPath === "-"
         ? readFileSync(0, "utf8")
         : readFileSync(resolve(process.cwd(), options.inputPath), "utf8");
-    const plan = planWorkload(JSON.parse(source));
+    const plan = planWorkload(rehydrate(JSON.parse(source)));
     const output = options.savePath ? planSummary("workload", plan, savePlan(options.savePath, plan)) : plan;
     process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;

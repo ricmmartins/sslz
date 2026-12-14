@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { TARGET_VARIABLES, targetFromEnvironment } from "./startup-preflight.mjs";
+import { TARGET_FILE, TARGET_VARIABLES, guardAgentOutput, targetFromEnvironment } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const uuidPattern =
@@ -67,6 +67,8 @@ function status(environment = process.env) {
   return {
     azureCalls: "none",
     mode,
+    // B4-2: where the target came from. The launcher saves it in a private file the agent must not read.
+    targetSource: target.source === "session-file" ? TARGET_FILE : target.source === "environment" ? "SSLZ_* variables" : null,
     variables,
     problems,
     azureCliInstalled: commandAvailable("az", environment),
@@ -88,7 +90,11 @@ const SENTENCES = {
 function printText(result) {
   console.log(`SSLZ Agent status (local only, no Azure calls): ${SENTENCES[result.mode]}`);
   for (const problem of result.problems) console.log(`Problem: ${problem}`);
-  for (const [name, state] of Object.entries(result.variables)) console.log(`- ${name}: ${state}`);
+  if (result.targetSource === TARGET_FILE) {
+    console.log(`- Session target: saved by the launcher in ${TARGET_FILE} (IDs stay there; do not read the file)`);
+  } else {
+    for (const [name, state] of Object.entries(result.variables)) console.log(`- ${name}: ${state}`);
+  }
   console.log(`- Azure CLI: ${result.azureCliInstalled ? "installed" : "not installed"}`);
   console.log(
     `- Local outputs under .sslz/: ${result.generatedOutputGitIgnored ? "git-ignored (never committed)" : "NOT git-ignored; do not write there"}`,
@@ -96,6 +102,7 @@ function printText(result) {
 }
 
 function main(argv) {
+  guardAgentOutput();
   let output = "text";
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === "--output" && ["text", "json"].includes(argv[index + 1])) {

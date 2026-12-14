@@ -22,6 +22,9 @@ The facts follow the Phase B scenario sheet for Lumora, a fictitious startup.
 - **Option 1:** set the plan input's `maxAssessmentAgeHours` to cover the gap.
 - **Option 2:** regenerate the files with new timestamps.
 
+**B4-10.** The Google Cloud file now has split-horizon DNS on (`dns.forwarding.splitHorizon: true`), matching the
+Azure side; with it off, the connectivity planner's DNS forwarding check could never pass.
+
 **What still blocks.** The other parts of the plan inputs are still the agent's job, and until it supplies them the
 planners stay blocked:
 - the regional PostgreSQL decision;

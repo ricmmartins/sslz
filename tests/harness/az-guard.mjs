@@ -5,19 +5,26 @@
 // only on the allowed subscriptions, and refuses everything else (exit 126) without calling Azure.
 //
 // Configuration (environment):
-//   SSLZ_GUARD_ALLOWED  JSON object of role to subscription id, for example {"prod":"<id>","nonprod":"<id>"}
+//   SSLZ_GUARD_ALLOWED  JSON object of role to subscription id, for example {"prod":"<id>","nonprod":"<id>"}; when
+//                       unset, the session target file the runner writes (.sslz/private/target.json, B4-2)
 //   SSLZ_GUARD_REAL_AZ  absolute path of the real Azure CLI (never "az", which would find this guard again)
 //   SSLZ_GUARD_LOG      optional log file: one line per call, subscriptions replaced by their role
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
+import { readTargetFile } from "../../scripts/target-binding.mjs";
 
 const REFUSED = 126;
 const args = process.argv.slice(2);
 
 let allowed = {};
 try {
-  allowed = JSON.parse(process.env.SSLZ_GUARD_ALLOWED ?? "{}");
+  if (process.env.SSLZ_GUARD_ALLOWED) {
+    allowed = JSON.parse(process.env.SSLZ_GUARD_ALLOWED);
+  } else {
+    const saved = readTargetFile();
+    if (saved && !saved.error) allowed = { prod: saved.prodSubscriptionId, nonprod: saved.nonprodSubscriptionId };
+  }
 } catch {
   allowed = {};
 }

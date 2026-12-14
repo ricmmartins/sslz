@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts the SSLZ Agent in this shell, in GitHub Copilot CLI (default), Claude Code or Codex. With two Azure
-# subscriptions it sets their IDs; with exactly one it can use it for both environments; otherwise it starts
-# planning-only. It never prints a tenant ID, subscription ID or the signed-in account.
+# subscriptions it saves their IDs in .sslz/private/target.json for the scripts (never in the agent's environment);
+# with exactly one it can use it for both environments; otherwise it starts planning-only. It never prints a tenant
+# ID, subscription ID or the signed-in account.
 # Usage: start-sslz-agent.sh [--client copilot|claude|codex] [--blank | "your first message"]
 # It only reads your Azure account list. It never deploys, registers providers or changes Azure.
 set -euo pipefail
@@ -162,6 +163,15 @@ elif [ -n "${SSLZ_STARTUP_SUBSCRIPTION_ID:-}" ]; then
 elif [ -n "${SSLZ_PROD_SUBSCRIPTION_ID:-}" ] && [ -n "${SSLZ_NONPROD_SUBSCRIPTION_ID:-}" ]; then
   note=" Launcher note: two subscriptions are set for this session; access is unverified. Mention this in one short sentence."
 fi
+# B4-2: the IDs go to a private file the scripts read (.sslz/private/target.json, git-ignored, mode 0600) and leave
+# the agent's environment, so they never enter its context. Planning-only mode clears the file.
+if [ -z "${SSLZ_DISCOVERY_ONLY:-}" ] && { [ -n "${SSLZ_STARTUP_SUBSCRIPTION_ID:-}" ] || [ -n "${SSLZ_PROD_SUBSCRIPTION_ID:-}" ]; }; then
+  node scripts/target-binding.mjs save >/dev/null || { echo "Could not save the session target." >&2; exit 1; }
+else
+  node scripts/target-binding.mjs clear >/dev/null
+fi
+unset SSLZ_PROD_SUBSCRIPTION_ID SSLZ_NONPROD_SUBSCRIPTION_ID SSLZ_STARTUP_SUBSCRIPTION_ID
+
 first="Start a new founder journey.${note}"
 [ -z "$message" ] || first="$message"
 

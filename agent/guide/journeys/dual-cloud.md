@@ -3,10 +3,27 @@
 Part of the SSLZ Agent profile (`.github/agents/sslz-agent.agent.md`). Read it when the founder chooses this journey. The profile's non-negotiable
 safety boundary applies to everything here; where this file and the profile differ, the profile wins.
 
+**Say this up front, before collecting connectivity inputs:** the connectivity planner needs *observed* evidence about
+the Azure side (VPN or ExpressRoute gateway, DNS resolver, workload identity, egress), and those resources do not exist
+until the landing zone is deployed. SSLZ has no collector for that evidence. A design document of the intended Azure
+side is not target evidence: if a file describes resources as deployed while nothing is deployed, say so and do not
+present the connectivity plan as based on observed state. The order is: plan and generate the landing zone (with the
+founder's reviewed address ranges and design, in the `iac-settings` `deployment.network`: `vnetAddressPrefixes` and
+`reviewedDesign`), deploy it, create the gateway and
+resolver, collect their evidence, then plan the connectivity.
+
+Ask for the reviewed design's address ranges before generating IaC: the Azure ranges, where AKS nodes are expected and
+the other cloud's ranges. Record them in the settings' `deployment.network` (`vnetAddressPrefixes` for production and
+non-production, `reviewedDesign` with `reference`, `environment`, `azureRanges`, `aksNodeRanges`, `remoteRanges`). The
+generator refuses ranges that overlap each other, the recovery region or the remote ranges, or that put the environment
+or its AKS nodes (the first /20 of the VNet) outside the reviewed ranges; report its message as written. Never edit
+generated parameters to change a range.
+
 Run the greenfield target checks, then use the connectivity and control-plane ownership planners. The connectivity input
 needs `integrityClaims`: compute them with `startup-connectivity-digest.mjs` from the founder's source assessment and
 complete Azure target document (copied under `.sslz/generated/<name>/source/`), and say that the claims bind the plan
-to those exact files but do not show who produced them or that they are current. Require explicit RACI,
+to those exact files but do not show who produced them or that they are current. Run the connectivity planner with
+`--save .sslz/generated/<name>/connectivity-plan.json`; it prints a short summary and every check stays in the file. Require explicit RACI,
 DNS authority, certificate and secret ownership, CI/CD and artifact-promotion authority, observability, incidents,
 application/database writes, source-of-truth transfer, cutover, rollback, and failback ownership. The repository can plan
 and bind this control plane; live dual-cloud execution remains disabled. Live execution remains disabled for this

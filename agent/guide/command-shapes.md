@@ -12,7 +12,7 @@ combination, never from an entry point run alone.
 - **No pipes and no substitution.** Do not pipe anything into or out of a command, and do not use `$(...)`, backticks,
   heredocs, `<<<` or redirection. Entry points already print a redacted summary sized for the founder; read a saved file
   with the read tool.
-- **Save plans, then read them.** Run the workload, regional and PostgreSQL planners with `--save
+- **Save plans, then read them.** Run the workload, regional, PostgreSQL and connectivity planners with `--save
   .sslz/generated/<name>/<plan>.json`. They print a short summary; the full plan stays in the file for the read tool and
   for the next step. Run the regional planner once per environment (`--evidence-environment prod`, then `nonprod`).
 - **Read files with the read tool.** Read schemas under `agent/schemas/`, examples under `agent/examples/` and saved
@@ -22,10 +22,18 @@ combination, never from an entry point run alone.
   read tool. Do not pipe `--help` into another command.
 - **Times.** Do not run `date` or `$(date)` to stamp `planningAt`. Use the current time as you know it from the
   conversation. Evidence collected after `planningAt` is current, so the value need not be exact.
-- **Writing inputs.** Write planner inputs only with `startup-input-write.mjs`. Pass the answers as one single-quoted
-  argument, `--answers '<one JSON object>'`, with no `'` inside the JSON; or, for a file the founder provided (copied
-  under `.sslz/generated/<name>/source/`), `--answers-file <path>`. Never pipe the answers in, and never use heredocs,
-  editors or ad hoc scripts.
+- **Writing inputs.** Write planner inputs only with `startup-input-write.mjs`. Pass short structured answers as one
+  single-quoted argument, `--answers '<one JSON object>'`, with no `'` inside the JSON. Never pipe the answers in, and
+  never use heredocs, editors or ad hoc scripts.
+- **Free text goes in a file.** Any free text the founder writes (an architecture review, a rationale, conditions, notes)
+  goes through `--answers-file <path>`: ask the founder to save the answers, with their words, in a file under
+  `.sslz/generated/<name>/source/`, then pass that path. Never shorten, reword or drop a character (such as an
+  apostrophe) to fit a command.
+- **Regional input by reference.** Give the regional input the saved files, not their contents:
+  `"startupInputFile": ".sslz/generated/<name>/startup-input.json"` and `"workloadPlanFile":
+  ".sslz/generated/<name>/workload-plan.json"`. The writer reads both and records them.
+- **No IDs.** Outputs and saved files show `sslz:tenant`, `sslz:prod-subscription` and `sslz:nonprod-subscription`
+  instead of IDs; scripts resolve them. Use those tokens in answers, and never read `.sslz/private/`.
 - **Generator input.** Never pass plans as JSON. Write the founder's settings with `--kind iac-settings`, then build the
   input from the saved plans with `startup-iac-input-build.mjs`; it writes input version 3.0.0.
 - **Connectivity digests.** Compute `integrityClaims` with `startup-connectivity-digest.mjs` from the founder's files;

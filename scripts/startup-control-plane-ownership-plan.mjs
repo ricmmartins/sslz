@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -621,13 +622,14 @@ function parseArguments(argv) {
 }
 
 function main(argv = process.argv.slice(2)) {
+  guardAgentOutput();
   // B3-10: --help prints the usage and exits 0.
   if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
     process.stdout.write(`${USAGE}\n`);
     return;
   }
   const options = parseArguments(argv);
-  const input = JSON.parse(readFileSync(resolve(options.input), "utf8"));
+  const input = rehydrate(JSON.parse(readFileSync(resolve(options.input), "utf8")));
   const trustedBindings = JSON.parse(
     readFileSync(resolve(options["trusted-bindings"]), "utf8"),
   );

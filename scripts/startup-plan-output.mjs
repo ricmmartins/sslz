@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { redact } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const generatedRoot = resolve(root, ".sslz/generated");
@@ -53,7 +54,8 @@ function savePlan(path, document) {
   if (!realpathSync(dirname(absolute)).startsWith(realpathSync(generatedRoot))) {
     throw new Error("--save must be inside .sslz/generated/.");
   }
-  const content = `${JSON.stringify(document, null, 2)}\n`;
+  // B4-2: saved with role tokens in place of the session target's IDs.
+  const content = `${JSON.stringify(redact(document), null, 2)}\n`;
   const temporary = `${absolute}.${process.pid}.tmp`;
   const descriptor = openSync(temporary, "wx", 0o600);
   try {
@@ -123,6 +125,22 @@ const SUMMARIES = {
       })),
   }),
 };
+
+// B4-4: the connectivity plan is about 28 KB; the summary keeps the status, every check that is not a pass and the
+// decisions left open.
+SUMMARIES.connectivity = (plan) => ({
+  status: plan.status,
+  transition: { requested: plan.transition.requested, selected: plan.transition.selected },
+  target: { region: plan.target.region, gatewayKind: plan.target.gatewayKind },
+  checks: {
+    total: plan.checks.length,
+    passed: plan.checks.filter(({ classification }) => classification === "pass").length,
+  },
+  notPassed: plan.checks
+    .filter(({ classification }) => classification !== "pass")
+    .map(({ id, classification, summary }) => ({ id, classification, summary })),
+  unresolvedDecisions: plan.transitionPlan.unresolvedDecisions,
+});
 
 // The short summary a planner prints after --save. The full plan stays in the saved file.
 function planSummary(kind, plan, saved) {

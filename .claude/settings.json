@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.sslz/private/**)",
+      "Edit(./.sslz/private/**)",
+      "Bash(cat .sslz/private:*)",
+      "Bash(cat ./.sslz/private:*)",
+      "Bash(head .sslz/private:*)",
+      "Bash(head ./.sslz/private:*)",
+      "Bash(tail .sslz/private:*)",
+      "Bash(tail ./.sslz/private:*)",
+      "Bash(less .sslz/private:*)",
+      "Bash(less ./.sslz/private:*)",
+      "Bash(more .sslz/private:*)",
+      "Bash(more ./.sslz/private:*)",
+      "Bash(od .sslz/private:*)",
+      "Bash(od ./.sslz/private:*)",
+      "Bash(xxd .sslz/private:*)",
+      "Bash(xxd ./.sslz/private:*)",
+      "Bash(strings .sslz/private:*)",
+      "Bash(strings ./.sslz/private:*)",
+      "Bash(base64 .sslz/private:*)",
+      "Bash(base64 ./.sslz/private:*)"
+    ]
+  }
+}

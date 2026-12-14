@@ -26,6 +26,8 @@ override.tf.json
 .sslz/remediation-state/
 .sslz/deployment-state/
 .sslz/validation/
+# B4-2: the session's real tenant and subscription IDs (scripts/target-binding.mjs); never read by the agent
+.sslz/private/
 *.auto.tfvars.json
 
 # OS

@@ -20,6 +20,7 @@ import {
   planDigest,
 } from "./startup-iac-plan.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const STATE_ROOT = resolve(root, ".sslz/remediation-state");
@@ -791,7 +792,7 @@ function readJson(path, stdin) {
     path === "-"
       ? stdin
       : readFileSync(resolve(process.cwd(), path), "utf8");
-  return JSON.parse(source);
+  return rehydrate(JSON.parse(source));
 }
 
 function printText(result) {
@@ -814,6 +815,7 @@ function printText(result) {
 }
 
 function main() {
+  guardAgentOutput();
   let options;
   try {
     options = parseArguments(process.argv.slice(2));

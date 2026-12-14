@@ -65,7 +65,7 @@
     ],
     "forwarding": {
       "conditionalForwardingConfigured": true,
-      "splitHorizon": false,
+      "splitHorizon": true,
       "loopDetected": false
     },
     "ttlPolicy": {

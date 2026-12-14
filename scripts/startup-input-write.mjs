@@ -5,11 +5,18 @@
 // schema first and writes nothing on any error. The answers come from --answers '<one JSON object>' (B3-6: no pipe
 // or redirection), from --answers-file <path> (a file the founder provided, inside the repository), or on stdin.
 //
-// Answers never need to contain IDs. These exact string values are filled in from the session instead:
-//   "sslz:prod-subscription", "sslz:nonprod-subscription"  from SSLZ_PROD/NONPROD_SUBSCRIPTION_ID, or
-//                                                           SSLZ_STARTUP_SUBSCRIPTION_ID for both, or the --preflight target
-//   "sslz:tenant"                                          from the --preflight target
-// Output names the file, its digest and the tokens filled; it never prints a value.
+// Answers never need to contain IDs. These exact string values stand for the session's target:
+//   "sslz:prod-subscription", "sslz:nonprod-subscription"  the session target (scripts/target-binding.mjs), or the
+//                                                           --preflight target
+//   "sslz:tenant"                                          the tenant the preflight recorded, or the --preflight target
+// B4-2: the writer checks the document with the real IDs, then writes it with the tokens, so the file an agent reads
+// holds no ID; the scripts that read it resolve the tokens again. Output names the file, its digest and the tokens
+// used; it never prints a value.
+//
+// B4-3: a regional input names the saved startup input and workload plan instead of embedding them:
+//   { "startupInputFile": ".sslz/generated/<name>/startup-input.json",
+//     "workloadPlanFile": ".sslz/generated/<name>/workload-plan.json", ...the regional answers }
+// The writer reads both saved files and records them in the input, so the command stays short.
 
 import { createHash } from "node:crypto";
 import {
@@ -28,7 +35,7 @@ import {
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
-import { targetFromEnvironment } from "./startup-preflight.mjs";
+import { guardAgentOutput, redact, rehydrate, sessionBinding, targetFromEnvironment } from "./target-binding.mjs";
 import { defenderBaselineError } from "./startup-workload-plan.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,6 +61,7 @@ const KINDS = {
 const TOKENS = {
   "sslz:prod-subscription": "prodSubscriptionId",
   "sslz:nonprod-subscription": "nonprodSubscriptionId",
+  "sslz:startup-subscription": "prodSubscriptionId",
   "sslz:tenant": "tenantId",
 };
 const uuidPattern = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g;
@@ -76,6 +84,8 @@ function usage() {
     "         [--preflight .sslz/generated/<name>/preflight.json] [--replace]",
     "--answers-file reads a file inside the repository, such as one the founder provided.",
     "For the generator input, write --kind iac-settings and run startup-iac-input-build.mjs; do not pass plans here.",
+    'For --kind regional, name the saved files: "startupInputFile" and "workloadPlanFile" (paths under .sslz/generated/).',
+    "Put any free text (reviews, notes, names with quotes) in a file and use --answers-file.",
     `Kinds: ${Object.keys(KINDS).join(", ")}.`,
     'Use "sslz:prod-subscription", "sslz:nonprod-subscription" and "sslz:tenant" instead of IDs.',
     "Writes one ignored local file after schema validation. No Azure call; prints no IDs.",
@@ -156,7 +166,11 @@ function sessionTarget(preflight) {
       "The saved preflight was run for different subscriptions than this session's SSLZ_* target. Run the preflight again.",
     );
   }
-  return { ...preflightTarget, ...environmentTarget, tenantId: preflightTarget?.tenantId ?? null };
+  return {
+    ...preflightTarget,
+    ...environmentTarget,
+    tenantId: preflightTarget?.tenantId ?? sessionBinding().tenantId ?? null,
+  };
 }
 
 function fillTokens(value, target, filled, path = "$") {
@@ -171,7 +185,7 @@ function fillTokens(value, target, filled, path = "$") {
     if (!resolved) {
       throw new WriteError(
         value === "sslz:tenant"
-          ? `${path} uses "sslz:tenant", which needs --preflight with a saved preflight result.`
+          ? `${path} uses "sslz:tenant", which needs the preflight to have run in this session (or --preflight).`
           : `${path} uses "${value}", but no target is set: restart through scripts/start-sslz-agent.sh or pass --preflight.`,
       );
     }
@@ -196,6 +210,42 @@ function schemaFor(kind, answers) {
     throw new WriteError(`An iac input needs schemaVersion ${Object.keys(KINDS.iac).join(", ")}.`);
   }
   return { name, schema: JSON.parse(readFileSync(resolve(root, "agent/schemas", name), "utf8")) };
+}
+
+function targetBinding(target) {
+  return {
+    tenantId: target.tenantId ?? null,
+    prodSubscriptionId: target.prodSubscriptionId ?? null,
+    nonprodSubscriptionId: target.nonprodSubscriptionId ?? null,
+  };
+}
+
+// Reads one saved JSON file inside .sslz/generated/ (no links) and resolves its role tokens.
+function readSavedDocument(path, label) {
+  if (typeof path !== "string" || !path) throw new WriteError(`${label} must name a saved file inside .sslz/generated/.`);
+  const absolute = insideGeneratedRoot(path, label);
+  assertNoLinks(absolute);
+  if (!existsSync(absolute) || !lstatSync(absolute).isFile()) throw new WriteError(`${label} does not exist: ${path}.`);
+  try {
+    return rehydrate(JSON.parse(readFileSync(absolute, "utf8")));
+  } catch {
+    throw new WriteError(`${label} is not valid JSON.`);
+  }
+}
+
+// B4-3: the regional answers name the saved startup input and workload plan; both are read here, not passed inline.
+function withSavedFiles(answers) {
+  const result = { ...answers };
+  for (const [fileKey, key, label] of [
+    ["startupInputFile", "startupInput", "startupInputFile"],
+    ["workloadPlanFile", "workloadPlan", "workloadPlanFile"],
+  ]) {
+    if (!Object.hasOwn(result, fileKey)) continue;
+    if (Object.hasOwn(result, key)) throw new WriteError(`Give either ${fileKey} or ${key}, not both.`);
+    result[key] = readSavedDocument(result[fileKey], label);
+    delete result[fileKey];
+  }
+  return result;
 }
 
 // check, when given, runs on the filled and schema-valid document before anything is written.
@@ -227,8 +277,9 @@ function writeInput(options, stdinText, check = null) {
   if (options.preflight) {
     const preflightPath = insideGeneratedRoot(options.preflight, "--preflight");
     if (!existsSync(preflightPath)) throw new WriteError("The --preflight file does not exist.");
-    preflight = JSON.parse(readFileSync(preflightPath, "utf8"));
+    preflight = rehydrate(JSON.parse(readFileSync(preflightPath, "utf8")));
   }
+  if (options.kind === "regional") answers = withSavedFiles(answers);
   const filled = new Set();
   const document = fillTokens(answers, sessionTarget(preflight), filled);
   const { name, schema } = schemaFor(options.kind, document);
@@ -250,7 +301,8 @@ function writeInput(options, stdinText, check = null) {
   if (!realpathSync(dirname(absolute)).startsWith(realpathSync(generatedRoot))) {
     throw new WriteError("--output must be inside .sslz/generated/.");
   }
-  const content = `${JSON.stringify(document, null, 2)}\n`;
+  // B4-2: written with role tokens in place of the target's IDs.
+  const content = `${JSON.stringify(redact(document, targetBinding(sessionTarget(preflight))), null, 2)}\n`;
   const temporary = `${absolute}.${process.pid}.tmp`;
   const descriptor = openSync(temporary, "wx", 0o600);
   try {
@@ -296,6 +348,7 @@ function readAnswers(options) {
 
 function main() {
   try {
+    guardAgentOutput();
     const options = parseArguments(process.argv.slice(2));
     if (options.help) {
       console.log(usage());

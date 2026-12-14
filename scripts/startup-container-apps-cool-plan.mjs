@@ -18,6 +18,7 @@ import {
 } from "./startup-cool-foundation-plan.mjs";
 import { hashBytes, hashCanonical } from "./terraform-plan-provenance.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const GENERATED_ROOT = resolve(root, ".sslz/generated");
@@ -1089,7 +1090,7 @@ function validateContainerAppsCoolPlan(document) {
   }
   for (const binding of document.manifests) {
     const path = resolve(root, binding.path);
-    const manifest = JSON.parse(readFileSync(path, "utf8"));
+    const manifest = rehydrate(JSON.parse(readFileSync(path, "utf8")));
     validateDocument(manifestSchema, manifest);
     if (
       digestDocument(manifest, "manifestDigest") !== manifest.manifestDigest ||
@@ -1158,10 +1159,11 @@ function parseArguments(args) {
 }
 
 function readJson(path) {
-  return JSON.parse(readFileSync(resolve(process.cwd(), path), "utf8"));
+  return rehydrate(JSON.parse(readFileSync(resolve(process.cwd(), path), "utf8")));
 }
 
 function main() {
+  guardAgentOutput();
   try {
     const options = parseArguments(process.argv.slice(2));
     if (options.help) {
