@@ -22,13 +22,13 @@ combination, never from an entry point run alone.
   read tool. Do not pipe `--help` into another command.
 - **Times.** Do not run `date` or `$(date)` to stamp `planningAt`. Use the current time as you know it from the
   conversation. Evidence collected after `planningAt` is current, so the value need not be exact.
-- **Writing inputs.** Write planner inputs only with `startup-input-write.mjs`. Pass short structured answers as one
-  single-quoted argument, `--answers '<one JSON object>'`, with no `'` inside the JSON. Never pipe the answers in, and
-  never use heredocs, editors or ad hoc scripts.
-- **Free text goes in a file.** Any free text the founder writes (an architecture review, a rationale, conditions, notes)
-  goes through `--answers-file <path>`: ask the founder to save the answers, with their words, in a file under
-  `.sslz/generated/<name>/source/`, then pass that path. Never shorten, reword or drop a character (such as an
-  apostrophe) to fit a command.
+- **Writing inputs.** Write planner inputs only with `startup-input-write.mjs`. Pass the answers as one single-quoted
+  argument, `--answers '<one JSON object>'`. Never pipe the answers in, and never use heredocs, editors or ad hoc
+  scripts.
+- **Apostrophes as `\u0027`.** Inside `--answers`, write every apostrophe in the founder's text as the JSON escape
+  `\u0027` (`"the databases\u0027 owner"`); the writer stores it as `'`. Never shorten, reword or drop a character to fit
+  a command. Use `--answers-file <path>` only for answers the founder already has in a file (copied under
+  `.sslz/generated/<name>/source/`).
 - **Regional input by reference.** Give the regional input the saved files, not their contents:
   `"startupInputFile": ".sslz/generated/<name>/startup-input.json"` and `"workloadPlanFile":
   ".sslz/generated/<name>/workload-plan.json"`. The writer reads both and records them.

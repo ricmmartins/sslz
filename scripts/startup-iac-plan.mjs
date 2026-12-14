@@ -1450,7 +1450,7 @@ function assertReviewedDesign(design, cidrs, input, founderRanges) {
     const subnet = parsedCidr(aksSubnet, "The AKS subnet");
     if (!design.aksNodeRanges.some((cidr) => rangeWithin(subnet, parsedCidr(cidr, "A reviewed AKS node range")))) {
       throw new Error(
-        `AKS nodes would get addresses in ${aksSubnet}, the landing zone's AKS subnet, which is outside the reviewed AKS node ranges (${listed(design.aksNodeRanges)}, ${design.reference}). The remote side would not admit every node. Update the reviewed design to admit ${aksSubnet}, or choose an address space whose AKS subnet the design admits.`,
+        `AKS nodes would get addresses in ${aksSubnet}, the landing zone's AKS subnet, which is outside the reviewed AKS node ranges (${listed(design.aksNodeRanges)}, ${design.reference}). The remote side would not admit every node. To fix it, widen the reviewed AKS node range to the SSLZ AKS subnet, ${aksSubnet}: change the remote firewall rule to admit ${aksSubnet}, then set reviewedDesign.aksNodeRanges to ["${aksSubnet}"]. SSLZ always places AKS nodes in the first /20 of the VNet; a narrower node range is not supported yet.`,
       );
     }
   }

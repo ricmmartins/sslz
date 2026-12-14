@@ -270,6 +270,11 @@ try {
   const aks = networkBuild("aks", { vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" }, reviewedDesign: design });
   assert.equal(aks.status, 2);
   assert.match(aks.stderr, /AKS nodes would get addresses in 10\.10\.0\.0\/20, the landing zone's AKS subnet, which is outside the reviewed AKS node ranges \(10\.10\.1\.0\/24/);
+  // B5: the refusal says exactly what to change.
+  assert.match(
+    aks.stderr,
+    /widen the reviewed AKS node range to the SSLZ AKS subnet, 10\.10\.0\.0\/20: change the remote firewall rule to admit 10\.10\.0\.0\/20, then set reviewedDesign\.aksNodeRanges to \["10\.10\.0\.0\/20"\]/,
+  );
   const overlap = networkBuild("overlap", { vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.10.0.0/16" } });
   assert.equal(overlap.status, 2);
   assert.match(overlap.stderr, /production and non-production address spaces overlap: 10\.10\.0\.0\/16 and 10\.10\.0\.0\/16/);

@@ -202,6 +202,44 @@ function cidrRange(cidr) {
   return { start, end: start + block - 1 };
 }
 
+const ipRange = (ip) => cidrRange(`${ip}/32`);
+const rangeWithin = (inner, outer) => Boolean(inner && outer) && inner.start >= outer.start && inner.end <= outer.end;
+
+// What keeps a service that stays in the source cloud from being reachable from the SSLZ AKS subnet.
+function sourceCloudAccessGaps(entry, sa, dte, cte) {
+  const name = `${entry.service} (stays in the source cloud)`;
+  const access = entry.sourceCloudAccess;
+  if (!access) return [`${name}: no private IP, DNS or firewall evidence (sourceCloudAccess)`];
+  const gaps = [];
+  const advertised = sa.network.routing.routeOwners.map(({ prefix }) => prefix);
+  if (!advertised.some((prefix) => rangeWithin(ipRange(access.privateIp), cidrRange(prefix)))) {
+    gaps.push(`${name}: private IP ${access.privateIp} is outside the ranges advertised over the link (${advertised.join(", ") || "none"})`);
+  }
+  const inSourceZone = sa.dns.zones.some(
+    ({ name: zone, authority }) => authority === "source" && (access.dnsName === zone || access.dnsName.endsWith(`.${zone}`)),
+  );
+  if (!inSourceZone || access.dnsResolvesTo !== access.privateIp) {
+    gaps.push(`${name}: ${access.dnsName} must be in a source-authoritative zone and resolve to ${access.privateIp}`);
+  }
+  if (sa.dns.forwarding.splitHorizon !== true || dte.forwarding.splitHorizon !== true) {
+    gaps.push(`${name}: split-horizon DNS must be on in both clouds`);
+  }
+  const aksSubnets = cte.azureCidrs
+    .filter((cidr) => /^\d{1,3}\.\d{1,3}\.0\.0\/16$/.test(cidr))
+    .map((cidr) => cidr.replace(/\.0\.0\/16$/, ".0.0/20"));
+  if (aksSubnets.length === 0) {
+    gaps.push(`${name}: the Azure ranges have no /16, so the SSLZ AKS subnet is unknown`);
+  }
+  for (const subnet of aksSubnets) {
+    if (!access.firewallRule.allowsFrom.some((cidr) => rangeWithin(cidrRange(subnet), cidrRange(cidr)))) {
+      gaps.push(
+        `${name}: firewall rule ${access.firewallRule.reference} must admit the SSLZ AKS subnet ${subnet}; it admits ${access.firewallRule.allowsFrom.join(", ")}`,
+      );
+    }
+  }
+  return gaps;
+}
+
 function cidrsOverlap(first, second) {
   const left = cidrRange(first);
   const right = cidrRange(second);
@@ -328,9 +366,19 @@ function evaluate(input) {
   const targetPrivateAccess = new Set(
     cte.privateEndpoints.map((entry) => `${entry.kind}:${entry.service}`),
   );
+  // A service that moves to Azure needs a matching Azure private endpoint. One that stays in the source cloud (B5: a
+  // database staying in Google Cloud) needs instead: its private IP inside a range the source advertises over the
+  // link, DNS resolving to that IP with split-horizon on both sides, and a source firewall rule admitting the SSLZ AKS
+  // subnet (the first /20 of each Azure /16).
+  const movesToAzure = (entry) => (entry.location ?? "azure") === "azure";
   const missingPrivateEndpointServices = sa.network.privateAccess
+    .filter(movesToAzure)
     .filter((entry) => !targetPrivateAccess.has(`${entry.kind}:${entry.service}`))
     .map((entry) => `${entry.kind}:${entry.service}`)
+    .sort();
+  const sourceCloudAccessProblems = sa.network.privateAccess
+    .filter((entry) => !movesToAzure(entry))
+    .flatMap((entry) => sourceCloudAccessGaps(entry, sa, dte, cte))
     .sort();
 
   const allDnsZones = [...sa.dns.zones, ...dte.zones];
@@ -441,7 +489,7 @@ function evaluate(input) {
       Boolean(sa.network.firewallPolicy.intentReference) &&
       cte.firewallPolicy.explicitDenyByDefault === true &&
       Boolean(cte.firewallPolicy.intentReference),
-    privateEndpointReady: missingPrivateEndpointServices.length === 0,
+    privateEndpointReady: missingPrivateEndpointServices.length === 0 && sourceCloudAccessProblems.length === 0,
     targetBound:
       regionPolicy.allowedRegions.includes(cte.region) &&
       cte.residency === regionPolicy.residency &&
@@ -642,8 +690,15 @@ function evaluate(input) {
       values.privateEndpointReady ? "pass" : "fail",
       combined(sourceFreshness, connectivityFreshness),
       values.privateEndpointReady
-        ? "Every source private or service endpoint dependency resolves to the same target access kind."
-        : `The following private access dependencies are missing an exact target match: ${missingPrivateEndpointServices.join(", ")}.`,
+        ? "Every private access dependency is reachable: a matching Azure endpoint for each service that moves, and an advertised private IP, split-horizon DNS and a firewall rule admitting the AKS subnet for each that stays in the source cloud."
+        : [
+            missingPrivateEndpointServices.length
+              ? `The following private access dependencies are missing an exact target match: ${missingPrivateEndpointServices.join(", ")}.`
+              : null,
+            ...sourceCloudAccessProblems.map((problem) => `${problem}.`),
+          ]
+            .filter(Boolean)
+            .join(" "),
       [connectivityReference],
     ),
     resultCheck(
@@ -870,6 +925,7 @@ function evaluate(input) {
         unacceptableAsns,
         incompatibleMtus,
         missingPrivateEndpointServices,
+        sourceCloudAccessProblems,
         unreachableResolvers,
         unresolvedSniCertificates,
         broadEgressDestinations,
@@ -902,7 +958,7 @@ const REMEDIATIONS = Object.freeze({
   [CONNECTIVITY_CHECK_IDS.firewallPolicyExplicit]:
     "Record an explicit firewall or NSG policy intent that denies by default on both the source and target side.",
   [CONNECTIVITY_CHECK_IDS.privateEndpointReady]:
-    "Provision a matching target private endpoint for every source private or service endpoint dependency.",
+    "Provision a matching target private endpoint for every service that moves to Azure; for every service that stays in the source cloud, advertise its private IP over the link, resolve its name to that IP with split-horizon DNS, and admit the SSLZ AKS subnet in the source firewall.",
   [CONNECTIVITY_CHECK_IDS.targetBound]:
     "Bind the target connectivity evidence to an allowed region and the assessed data residency.",
   [CONNECTIVITY_CHECK_IDS.sourceOfTruthExplicit]:
@@ -1013,6 +1069,7 @@ function buildFindings(details) {
   if (findings.missingPrivateEndpointServices.length > 0) {
     output.push(`Services missing a matching target private endpoint: ${findings.missingPrivateEndpointServices.join(", ")}.`);
   }
+  for (const problem of findings.sourceCloudAccessProblems) output.push(`${problem}.`);
   if (!values.symmetricRouting) {
     output.push("Routing is asymmetric between the source and target.");
   }

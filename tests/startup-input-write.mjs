@@ -73,6 +73,18 @@ try {
   const ignored = spawnSync("git", ["check-ignore", "-q", written.json.written], { cwd: root });
   assert.equal(ignored.status, 0, "Written inputs are git-ignored.");
 
+  // B5: an apostrophe written as \u0027 inside --answers is stored as the founder wrote it.
+  const quoted = structuredClone(answers);
+  quoted.workload.description = "PLACEHOLDER";
+  const quotedArgument = JSON.stringify(quoted).replace('"PLACEHOLDER"', '"The founder\\u0027s web app and the databases\\u0027 owner"');
+  assert.ok(!quotedArgument.includes("'"), "The argument holds no single quote.");
+  const apostrophes = write(null, ["--kind", "startup", "--output", `${directory}/apostrophes.json`, "--answers", quotedArgument]);
+  assert.equal(apostrophes.status, 0, apostrophes.stderr);
+  assert.equal(
+    JSON.parse(readFileSync(resolve(root, directory, "apostrophes.json"), "utf8")).workload.description,
+    "The founder's web app and the databases' owner",
+  );
+
   // One-subscription mode fills both environments from SSLZ_STARTUP_SUBSCRIPTION_ID.
   const one = write(answers, ["--kind", "startup", "--output", `${directory}/one.json`], {
     SSLZ_STARTUP_SUBSCRIPTION_ID: prod,

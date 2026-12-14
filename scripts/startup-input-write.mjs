@@ -85,7 +85,7 @@ function usage() {
     "--answers-file reads a file inside the repository, such as one the founder provided.",
     "For the generator input, write --kind iac-settings and run startup-iac-input-build.mjs; do not pass plans here.",
     'For --kind regional, name the saved files: "startupInputFile" and "workloadPlanFile" (paths under .sslz/generated/).',
-    "Put any free text (reviews, notes, names with quotes) in a file and use --answers-file.",
+    "Inside --answers, write an apostrophe as \\u0027; the file stores it as '. --answers-file is for answers already in a file.",
     `Kinds: ${Object.keys(KINDS).join(", ")}.`,
     'Use "sslz:prod-subscription", "sslz:nonprod-subscription" and "sslz:tenant" instead of IDs.',
     "Writes one ignored local file after schema validation. No Azure call; prints no IDs.",

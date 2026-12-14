@@ -120,8 +120,8 @@ The writer validates the answers against the planner's input schema and writes o
 `container-apps-cool`, `iac-settings` and `iac`. Defender for Resource Manager "off" is refused with the reason: it is
 part of the SSLZ security baseline. Answers never need IDs: the exact values `"sslz:prod-subscription"`,
 `"sslz:nonprod-subscription"` and `"sslz:tenant"` stand for the session target. The writer checks the document with the
-real IDs and writes it with the tokens (see [Data flow](#data-flow)). Free text the founder wrote goes through
-`--answers-file`, so it is never edited to fit a command. A regional input names the saved files instead of embedding
+real IDs and writes it with the tokens (see [Data flow](#data-flow)). Inside `--answers`, an apostrophe is written
+as the JSON escape `\u0027`, so the founder's text is kept exactly; `--answers-file` is for answers already in a file. A regional input names the saved files instead of embedding
 them (`"startupInputFile"`, `"workloadPlanFile"`); the writer reads both and records them. It refuses paths outside
 `.sslz/generated/`, symbolic links, an existing file without `--replace`, secrets and email addresses, and prints only
 the path, digest and token names.
@@ -408,9 +408,15 @@ is computed over the real IDs, so a saved plan only verifies against the session
 against any other subscription it fails its digest. `tests/agent-output-no-ids.mjs` runs the path from the launcher's
 saved target to generated IaC and fails if any command output or saved file holds a GUID.
 
+The main control is that the agent never needs that file: every script it runs finds the target there itself, and
+everything it reads already shows roles. The deny list in `.claude/settings.json` is defense in depth. It covers
+Claude Code's read and edit tools and `cat`, `head`, `tail`, `less`, `more`, `od`, `xxd`, `strings`, `base64`, `grep`,
+`sed`, `awk`, `cp`, `mv`, `jq`, `node`, `python3`, `find` and `tar` with `.sslz/private` anywhere in the command.
+
 Limits:
-- The denial is a client setting. Claude Code denies the read tool and common file readers on `.sslz/private/`; GitHub
-  Copilot CLI and Codex rely on the profile's rule. A determined shell command could still read the file.
+- The deny list is a client setting that matches command text, not a security boundary: a command that reads the file
+  without naming it (`grep -r` from the repository root, a script that opens it) is not caught. GitHub Copilot CLI and
+  Codex rely on the profile's rule alone.
 - Deployment (`startup-deployment-integration.mjs`, run by the founder after approval, never by the agent) resolves the
   tokens and passes real IDs to Azure CLI. Its manifests and results under `.sslz/deployment-state/` hold IDs.
 - `SSLZ_*` variables set by hand in the agent's own shell override the file and stay visible to it; start through the

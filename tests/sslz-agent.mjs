@@ -151,9 +151,10 @@ assert(
   );
   assert.match(dualCloud, /connectivity-plan\.json/, "B4-4: the dual-cloud journey saves the connectivity plan.");
 }
-// B4-6: free text goes through --answers-file, never edited to fit a command.
-assert.match(guides["agent/guide/command-shapes.md"], /\*\*Free text goes in a file\.\*\*[^]*--answers-file/);
+// B4-6, B5: apostrophes as \u0027 inside --answers, never edited to fit a command; --answers-file for existing files.
+assert.match(guides["agent/guide/command-shapes.md"], /\*\*Apostrophes as `\\u0027`\.\*\*/);
 assert.match(guides["agent/guide/command-shapes.md"], /Never shorten, reword or drop a character/);
+assert.match(guides["agent/guide/command-shapes.md"], /`--answers-file <path>` only for answers the founder already has in a file/);
 // B4-9: the new-foundation journey explains the per-subscription Defender workspace.
 assert.match(
   guides["agent/guide/journeys/new-foundation.md"].replace(/\s+/g, " "),

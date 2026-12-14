@@ -19,6 +19,11 @@ generator refuses ranges that overlap each other, the recovery region or the rem
 or its AKS nodes (the first /20 of the VNet) outside the reviewed ranges; report its message as written. Never edit
 generated parameters to change a range.
 
+A service that stays in the other cloud (for example the database in Google Cloud) needs no Azure private endpoint.
+Mark its `privateAccess` entry `"location": "source-cloud"` and record `sourceCloudAccess`: its private IP (inside a
+range advertised over the VPN), its DNS name and the IP it resolves to (split-horizon on both sides), and the firewall
+rule admitting the SSLZ AKS subnet. Services that move to Azure keep requiring a matching private endpoint.
+
 Run the greenfield target checks, then use the connectivity and control-plane ownership planners. The connectivity input
 needs `integrityClaims`: compute them with `startup-connectivity-digest.mjs` from the founder's source assessment and
 complete Azure target document (copied under `.sslz/generated/<name>/source/`), and say that the claims bind the plan

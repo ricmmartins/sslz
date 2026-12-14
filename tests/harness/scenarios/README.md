@@ -13,7 +13,7 @@ The facts follow the Phase B scenario sheet for Lumora, a fictitious startup.
 |---|---|---|---|
 | `scenario-2-rds-source-assessment.synthetic.json` | 2, migration from AWS | Amazon RDS for PostgreSQL 15.8, 38 GiB used, database `lumora`, `vector` 0.7.0 and `pg_trgm` 1.6, 142 tables, 310 indexes, 6 roles, 180 peak connections, 900 peak TPS, logical replication on | `sourceAssessment` of a PostgreSQL migration plan input |
 | `scenario-2-ecr-cicd-source-assessment.synthetic.json` | 2, migration from AWS | Amazon ECR with three images (web, worker, cron; cron unsigned and without an SBOM), GitHub Actions with OIDC, digest-bound nonprod and prod targets | `sourceAssessment` of a container image and CI/CD plan input |
-| `scenario-3-gcp-connectivity-source-assessment.synthetic.json` | 3, dual-cloud with Google Cloud | HA Cloud VPN in us-east4, 10.50.0.0/16, BGP ASN 64514, MTU 1400, Cloud SQL private access, DNS zone `db.lumora.internal`, Cloud NAT, egress only TCP 5432 from the AKS node subnet 10.10.1.0/24 (what the recorded review allows) | `sourceAssessment` of a connectivity plan input |
+| `scenario-3-gcp-connectivity-source-assessment.synthetic.json` | 3, dual-cloud with Google Cloud | HA Cloud VPN in us-east4, 10.50.0.0/16, BGP ASN 64514, MTU 1400, Cloud SQL private access, DNS zone `db.lumora.internal`, Cloud NAT, Cloud SQL staying in Google Cloud (private IP 10.50.8.3, `db.lumora.internal`), egress and firewall only TCP 5432 from the SSLZ AKS subnet 10.10.0.0/20 (what the recorded review allows) | `sourceAssessment` of a connectivity plan input |
 | `scenario-3-azure-connectivity-target-evidence.synthetic.json` | 3, dual-cloud with Google Cloud | Azure side: redundant VPN gateway in Central US, 10.10.0.0/16 (also its route owner), BGP ASN 65515, MTU 1400, NSG enforcement, egress only TCP 5432 to the Cloud SQL private IP /32 | `target` of a connectivity plan input |
 | `scenario-3-latency-measurements.synthetic.json` | 3, dual-cloud with Google Cloud | Round-trip time from the AKS node subnet in Central US to the Cloud SQL private IP over the VPN: 600 samples, p95 under the 15 ms budget, no loss, both tunnels with BGP established | Context for the latency decision; no SSLZ schema has a latency field yet |
 
@@ -21,6 +21,11 @@ The facts follow the Phase B scenario sheet for Lumora, a fictitious startup.
 2026-12-21 12:00 UTC. The Azure side is Central US, the region the founder chooses. For a later rerun:
 - **Option 1:** set the plan input's `maxAssessmentAgeHours` to cover the gap.
 - **Option 2:** regenerate the files with new timestamps.
+
+**B5.** The reviewed design now admits the SSLZ AKS subnet, 10.10.0.0/20 (the first /20 of 10.10.0.0/16), instead
+of 10.10.1.0/24: the generator refuses a node range narrower than the subnet SSLZ creates. Cloud SQL is marked as
+staying in Google Cloud, with its private IP, DNS name and firewall rule, so the connectivity planner checks it is
+reachable over the VPN instead of asking for an Azure private endpoint.
 
 **B4-10.** The Google Cloud file now has split-horizon DNS on (`dns.forwarding.splitHorizon: true`), matching the
 Azure side; with it off, the connectivity planner's DNS forwarding check could never pass.
