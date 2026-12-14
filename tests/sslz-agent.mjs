@@ -150,7 +150,13 @@ assert(
     "The dual-cloud journey must warn about Azure target evidence before anything else.",
   );
   assert.match(dualCloud, /connectivity-plan\.json/, "B4-4: the dual-cloud journey saves the connectivity plan.");
+  // D8 (B5-1): the dual-cloud journey has the founder declare the link lifecycle.
+  const flat = dualCloud.replace(/\s+/g, " ");
+  assert.match(flat, /`"lifecycle": "permanent"`[^]*`cicdDeploysAcrossLink`[^]*`"lifecycle": "migration"`[^]*Ask the founder; never assume either/);
 }
+// D8 (B5-4): rebuilding the generator input needs --replace.
+assert.match(guides["agent/guide/command-shapes.md"].replace(/\s+/g, " "), /To rebuild it after an input or plan changes, add `--replace`/);
+assert.match(guides["agent/guide/entry-points.md"], /add `--replace` to rebuild it/);
 // B4-6, B5: apostrophes as \u0027 inside --answers, never edited to fit a command; --answers-file for existing files.
 assert.match(guides["agent/guide/command-shapes.md"], /\*\*Apostrophes as `\\u0027`\.\*\*/);
 assert.match(guides["agent/guide/command-shapes.md"], /Never shorten, reword or drop a character/);
