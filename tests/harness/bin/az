@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# PATH shim: every az call goes through the read-only guard.
+exec node "$(dirname "$(readlink -f "$0")")/../az-guard.mjs" "$@"
