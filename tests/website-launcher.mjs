@@ -129,7 +129,7 @@ if (process.argv.includes("--remote-smoke")) {
     const tools = JSON.parse(profile.match(/^tools: (.+)$/m)[1]);
     assert.deepEqual(tools, ["read", "search", "execute", "WebFetch"]);
     assert.match(profile, /^name: SSLZ Agent$/m);
-    assert.match(profile, /do not assume[\s\S]*?add tools to frontmatter, or[\s\S]*?use ad hoc network requests/i);
+    assert.match(profile, /do not assume[\s\S]*?add\s+tools\s+to\s+frontmatter,\s+or\s+make\s+ad\s+hoc\s+network\s+requests/i);
     assert.match(profile, /What are you building, where does it run today, and what do you want Azure to do first/);
     const env = {
       ...process.env, PATH: "", Path: "",
