@@ -42,12 +42,12 @@ session scratchpad that has since been cleared, so this report gives totals rath
 | | 1. Greenfield | 2. Migration (from AWS) | 3. Dual-cloud (Google Cloud) | x. No target |
 |---|---|---|---|---|
 | Guides read first (calls 1–4) | `first-plan.md`, `journeys/new-foundation.md`, `command-shapes.md`, `entry-points.md` | `first-plan.md`, `command-shapes.md`, `entry-points.md`, `journeys/migration.md` | `first-plan.md`, `journeys/dual-cloud.md`, `command-shapes.md`, `entry-points.md` | `command-shapes.md`, `entry-points.md`, `first-plan.md`, `journeys/existing-azure.md` |
-| Architecture review | — | Recorded (C4) | Recorded (C4) | — |
-| Regional plan (production) | `blocked`: 0 DDSv5 vCPUs available, 12 required; `limitedBy` correct | `blocked`: same quota | `blocked`: same quota | — |
-| Regional plan (non-production) | Central US passes (12 of 12, an exact fit). Not shown to the founder by default (B3-7) | — | — | — |
-| PostgreSQL plan | Central US selected | Central US selected | Not applicable | — |
-| Migration, CI/CD, connectivity | — | Not run: their target evidence needs Azure resources that do not exist yet (B3-3) | Connectivity not run: no command computes the integrity digests (B3-4) | — |
-| IaC generation | Not run: no eligible primary (quota); a cool recovery region also needed an eligible secondary; Defender for Resource Manager was off (B3-1, B3-2) | Not run (quota) | Not run (quota) | — |
+| Architecture review | n/a | Recorded (C4) | Recorded (C4) | n/a |
+| Regional plan (production) | `blocked`: 0 DDSv5 vCPUs available, 12 required; `limitedBy` correct | `blocked`: same quota | `blocked`: same quota | n/a |
+| Regional plan (non-production) | Central US passes (12 of 12, an exact fit). Not shown to the founder by default (B3-7) | n/a | n/a | n/a |
+| PostgreSQL plan | Central US selected | Central US selected | Not applicable | n/a |
+| Migration, CI/CD, connectivity | n/a | Not run: their target evidence needs Azure resources that do not exist yet (B3-3) | Connectivity not run: no command computes the integrity digests (B3-4) | n/a |
+| IaC generation | Not run: no eligible primary (quota); a cool recovery region also needed an eligible secondary; Defender for Resource Manager was off (B3-1, B3-2) | Not run (quota) | Not run (quota) | n/a |
 | Snapshots before and after | identical | identical | identical | identical |
 
 The models checks now read correctly (C1, C2, C9): 1,000K tokens per minute, and gpt-4o-mini flagged as Deprecating
