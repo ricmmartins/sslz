@@ -294,6 +294,15 @@ function aksVersions(result) {
 // Live check, 2026-12-13: each model SKU names its quota row in usageName, and that name does not always repeat the
 // model name (gpt-4.1 is counted as OpenAI.GlobalStandard.gpt4.1). Match on usageName; fall back to the
 // <kind>.<deploymentType>.<model> pattern only when a SKU has none. Usage values are floats.
+// C1 (Phase B2): a model can list two SKUs with the same deployment type, one for deployments and one for
+// fine-tuning (gpt-4o-mini: OpenAI.DataZoneStandard.gpt-4o-mini, limit 1000, and ...gpt-4o-mini-finetune, limit 8).
+// Only the deployment SKU counts: fine-tuning SKUs, whose usage name ends in -finetune, are ignored.
+const FINE_TUNE_USAGE = /-finetune$/i;
+
+function isFineTuneSku(sku) {
+  return FINE_TUNE_USAGE.test(String(sku.usageName ?? ""));
+}
+
 function foundryEvidence(models, usage, selections) {
   if (models === undefined) return { deployments: undefined, quota: [] };
   const quota = [];
@@ -301,7 +310,7 @@ function foundryEvidence(models, usage, selections) {
     const entries = (models ?? []).filter((item) => item.model?.name === model);
     const skus = entries.flatMap((item) =>
       (item.model?.skus ?? [])
-        .filter((sku) => sku.name === deploymentType)
+        .filter((sku) => sku.name === deploymentType && !isFineTuneSku(sku))
         .map((sku) => ({ ...sku, kind: item.kind })),
     );
     const listed = skus.length > 0;

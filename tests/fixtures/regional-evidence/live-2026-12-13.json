@@ -1535,6 +1535,184 @@
       "baseModel": null,
       "callRateLimit": null,
       "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
+     },
+     "skuName": "S0"
+    },
+    {
+     "description": null,
+     "kind": "OpenAI",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
        "area": "US",
        "embeddings": "true",
        "embeddingsMaxInputs": "2048"
@@ -1825,6 +2003,184 @@
        "lastModifiedByType": "Application"
       },
       "version": "2025-04-14"
+     },
+     "skuName": "S0"
+    },
+    {
+     "description": null,
+     "kind": "AIServices",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
      },
      "skuName": "S0"
     },
@@ -2130,6 +2486,268 @@
     }
    ],
    "cognitiveservices model list eastus2": [
+    {
+     "description": null,
+     "kind": "OpenAI",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2026-03-31T00:00:00+00:00",
+        "name": "Standard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.Standard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 30000,
+         "minimum": 25,
+         "step": 25
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "ProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.ProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 50,
+         "maximum": 1000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 10.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
+     },
+     "skuName": "S0"
+    },
     {
      "description": null,
      "kind": "OpenAI",
@@ -2499,6 +3117,268 @@
        "lastModifiedByType": "Application"
       },
       "version": "2025-04-14"
+     },
+     "skuName": "S0"
+    },
+    {
+     "description": null,
+     "kind": "AIServices",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2026-03-31T00:00:00+00:00",
+        "name": "Standard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.Standard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 30000,
+         "minimum": 25,
+         "step": 25
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "ProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.ProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 50,
+         "maximum": 1000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 10.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
      },
      "skuName": "S0"
     },
@@ -2878,6 +3758,86 @@
    "cognitiveservices usage list centralus": [
     {
      "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.DataZoneStandard.gpt-4o-mini-finetune",
+     "limit": 8.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini - finetune - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "centralus",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.GlobalBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued tokens (thousands) - GPT-4o-mini",
+      "value": "OpenAI.GlobalBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "centralus",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.GlobalStandard.gpt-4o-mini",
+     "limit": 2000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - GlobalStandard",
+      "value": "OpenAI.GlobalStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "global",
+     "scopeType": "Global",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.DataZoneStandard.gpt-4o-mini",
+     "limit": 1000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "us",
+     "scopeType": "DataZone",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.DataZoneBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued prompt tokens (thousands) - gpt-4o-mini - DataZoneBatch",
+      "value": "OpenAI.DataZoneBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "centralus",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
      "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.GlobalStandard.text-embedding-3-small",
      "limit": 1000.0,
      "name": {
@@ -2942,6 +3902,118 @@
     }
    ],
    "cognitiveservices usage list eastus2": [
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.GlobalStandard.gpt-4o-mini-finetune",
+     "limit": 8.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini - finetune - GlobalStandard",
+      "value": "OpenAI.GlobalStandard.gpt-4o-mini-finetune"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.DataZoneStandard.gpt-4o-mini-finetune",
+     "limit": 8.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini - finetune - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.GlobalBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued tokens (thousands) - GPT-4o-mini",
+      "value": "OpenAI.GlobalBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.Standard.gpt-4o-mini",
+     "limit": 200.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini",
+      "value": "OpenAI.Standard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Regional",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.GlobalStandard.gpt-4o-mini",
+     "limit": 2000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - GlobalStandard",
+      "value": "OpenAI.GlobalStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "global",
+     "scopeType": "Global",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.DataZoneStandard.gpt-4o-mini",
+     "limit": 1000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "us",
+     "scopeType": "DataZone",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.DataZoneBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued prompt tokens (thousands) - gpt-4o-mini - DataZoneBatch",
+      "value": "OpenAI.DataZoneBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
     {
      "currentValue": 0.0,
      "id": "/subscriptions/22222222-2222-4222-8222-222222222222/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.Standard.text-embedding-3-small",
@@ -10248,6 +11320,184 @@
       "baseModel": null,
       "callRateLimit": null,
       "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
+     },
+     "skuName": "S0"
+    },
+    {
+     "description": null,
+     "kind": "OpenAI",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
        "area": "US",
        "embeddings": "true",
        "embeddingsMaxInputs": "2048"
@@ -10538,6 +11788,184 @@
        "lastModifiedByType": "Application"
       },
       "version": "2025-04-14"
+     },
+     "skuName": "S0"
+    },
+    {
+     "description": null,
+     "kind": "AIServices",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
      },
      "skuName": "S0"
     },
@@ -10843,6 +12271,268 @@
     }
    ],
    "cognitiveservices model list eastus2": [
+    {
+     "description": null,
+     "kind": "OpenAI",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2026-03-31T00:00:00+00:00",
+        "name": "Standard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.Standard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 30000,
+         "minimum": 25,
+         "step": 25
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "ProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.ProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 50,
+         "maximum": 1000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 10.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
+     },
+     "skuName": "S0"
+    },
     {
      "description": null,
      "kind": "OpenAI",
@@ -11212,6 +12902,268 @@
        "lastModifiedByType": "Application"
       },
       "version": "2025-04-14"
+     },
+     "skuName": "S0"
+    },
+    {
+     "description": null,
+     "kind": "AIServices",
+     "model": {
+      "baseModel": null,
+      "callRateLimit": null,
+      "capabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "deprecation": {
+       "deprecationStatus": null,
+       "fineTune": "2027-04-14T00:00:00Z",
+       "inference": "2027-04-14T00:00:00Z"
+      },
+      "finetuneCapabilities": {
+       "FineTuneTokensMaxValue": "2000000000",
+       "FineTuneTokensMaxValuePerExample": "131072",
+       "agentsV2": "true",
+       "allowProvisionedManagedCommitment": "true",
+       "area": "US",
+       "assistants": "true",
+       "chatCompletion": "true",
+       "datazoneFineTune": "true",
+       "devTierFineTune": "true",
+       "globalFineTune": "true",
+       "jsonObjectResponse": "true",
+       "maxContextToken": "128000",
+       "maxOutputToken": "16384",
+       "responses": "true"
+      },
+      "format": "OpenAI",
+      "isDefaultVersion": true,
+      "lifecycleStatus": "Deprecating",
+      "maxCapacity": 3,
+      "modelCatalogAssetId": "azureml://registries/azure-openai/models/gpt-4o-mini/versions/2024-07-18",
+      "name": "gpt-4o-mini",
+      "publisher": null,
+      "replacementConfig": null,
+      "skus": [
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2026-03-31T00:00:00+00:00",
+        "name": "Standard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.Standard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalBatch.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 30000,
+         "minimum": 25,
+         "step": 25
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "ProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.ProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 50,
+         "maximum": 1000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "GlobalStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 10.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.GlobalStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 10000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2028-04-13T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 1.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "GlobalProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.GlobalProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": null,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneStandard",
+        "rateLimits": [
+         {
+          "count": 10.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         },
+         {
+          "count": 1000.0,
+          "renewalPeriod": 60.0,
+          "rules": null
+         }
+        ],
+        "usageName": "OpenAI.DataZoneStandard.gpt-4o-mini"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": null,
+         "maximum": 100000,
+         "minimum": 15,
+         "step": 5
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneProvisionedManaged",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneProvisionedManaged"
+       },
+       {
+        "capacity": {
+         "allowedValues": null,
+         "default": 10,
+         "maximum": 100000000,
+         "minimum": null,
+         "step": null
+        },
+        "cost": null,
+        "deprecationDate": "2027-04-14T00:00:00+00:00",
+        "name": "DataZoneBatch",
+        "rateLimits": null,
+        "usageName": "OpenAI.DataZoneBatch.gpt-4o-mini"
+       }
+      ],
+      "source": null,
+      "sourceAccount": null,
+      "systemData": {
+       "createdAt": "2024-07-19T00:00:00+00:00",
+       "createdBy": "Microsoft",
+       "createdByType": "Application",
+       "lastModifiedAt": "2024-08-21T00:00:00+00:00",
+       "lastModifiedBy": "Microsoft",
+       "lastModifiedByType": "Application"
+      },
+      "version": "2024-07-18"
      },
      "skuName": "S0"
     },
@@ -11591,6 +13543,86 @@
    "cognitiveservices usage list centralus": [
     {
      "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.DataZoneStandard.gpt-4o-mini-finetune",
+     "limit": 8.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini - finetune - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "centralus",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.GlobalBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued tokens (thousands) - GPT-4o-mini",
+      "value": "OpenAI.GlobalBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "centralus",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.GlobalStandard.gpt-4o-mini",
+     "limit": 2000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - GlobalStandard",
+      "value": "OpenAI.GlobalStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "global",
+     "scopeType": "Global",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.DataZoneStandard.gpt-4o-mini",
+     "limit": 1000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "us",
+     "scopeType": "DataZone",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.DataZoneBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued prompt tokens (thousands) - gpt-4o-mini - DataZoneBatch",
+      "value": "OpenAI.DataZoneBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "centralus",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
      "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/centralus/usages/OpenAI.GlobalStandard.text-embedding-3-small",
      "limit": 1000.0,
      "name": {
@@ -11655,6 +13687,118 @@
     }
    ],
    "cognitiveservices usage list eastus2": [
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.GlobalStandard.gpt-4o-mini-finetune",
+     "limit": 8.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini - finetune - GlobalStandard",
+      "value": "OpenAI.GlobalStandard.gpt-4o-mini-finetune"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.DataZoneStandard.gpt-4o-mini-finetune",
+     "limit": 8.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini - finetune - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini-finetune"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.GlobalBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued tokens (thousands) - GPT-4o-mini",
+      "value": "OpenAI.GlobalBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.Standard.gpt-4o-mini",
+     "limit": 200.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - GPT-4o-mini",
+      "value": "OpenAI.Standard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Regional",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.GlobalStandard.gpt-4o-mini",
+     "limit": 2000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - GlobalStandard",
+      "value": "OpenAI.GlobalStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "global",
+     "scopeType": "Global",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.DataZoneStandard.gpt-4o-mini",
+     "limit": 1000.0,
+     "name": {
+      "localizedValue": "Tokens Per Minute (thousands) - gpt-4o-mini - DataZoneStandard",
+      "value": "OpenAI.DataZoneStandard.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "us",
+     "scopeType": "DataZone",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
+    {
+     "currentValue": 0.0,
+     "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.DataZoneBatch.gpt-4o-mini",
+     "limit": 50000.0,
+     "name": {
+      "localizedValue": "Enqueued prompt tokens (thousands) - gpt-4o-mini - DataZoneBatch",
+      "value": "OpenAI.DataZoneBatch.gpt-4o-mini"
+     },
+     "nextResetTime": null,
+     "quotaPeriod": null,
+     "scopeId": "eastus2",
+     "scopeType": "Classic",
+     "status": null,
+     "type": "Microsoft.CognitiveServices/locations/usages",
+     "unit": "Count"
+    },
     {
      "currentValue": 0.0,
      "id": "/subscriptions/33333333-3333-4333-8333-333333333333/providers/Microsoft.CognitiveServices/locations/eastus2/usages/OpenAI.Standard.text-embedding-3-small",

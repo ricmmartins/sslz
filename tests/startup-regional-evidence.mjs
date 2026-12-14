@@ -50,7 +50,7 @@ process.env.AZURE_CLI_PREFIX_ARGS = JSON.stringify([resolve(root, "tests/mock-az
 process.env.AZ_TRACE_FILE = trace;
 
 // An AKS + Foundry + PostgreSQL founder input with no quota, capacity, latency or cost evidence of its own.
-function regionalInput({ nodeCount } = {}) {
+function regionalInput({ nodeCount, models } = {}) {
   const input = readJson("agent/examples/regional-planning-input.json");
   const workload = input.startupInput.workload;
   workload.requiresKubernetes = true;
@@ -65,7 +65,7 @@ function regionalInput({ nodeCount } = {}) {
   input.workloadPlan = planWorkload(input.startupInput);
   input.planningAt = planningAt;
   input.regionalRequirements.computeSku = "Standard_D4ds_v5";
-  input.regionalRequirements.foundry = [
+  input.regionalRequirements.foundry = models ?? [
     { model: "gpt-4.1", deploymentType: "GlobalStandard" },
     { model: "text-embedding-3-small", deploymentType: "GlobalStandard" },
   ];
@@ -538,6 +538,47 @@ assert(
     .flatMap(({ readErrors }) => readErrors)
     .every(({ code }) => code === "azure.signed-out"),
 );
+
+// 9. C1: deployment quota, not fine-tuning quota. In the real 2026-12-13 capture gpt-4o-mini lists two Data Zone
+// Standard SKUs: the deployment SKU (usage OpenAI.DataZoneStandard.gpt-4o-mini, limit 1000) and a fine-tuning SKU
+// (...gpt-4o-mini-finetune, limit 8). The usage list has the fine-tuning row first, which the collector used to read.
+const usageRows = liveFixture.responses.prod["cognitiveservices usage list eastus2"].map(({ name }) => name.value);
+assert(
+  usageRows.indexOf("OpenAI.DataZoneStandard.gpt-4o-mini-finetune") < usageRows.indexOf("OpenAI.DataZoneStandard.gpt-4o-mini"),
+  "The capture lists the fine-tuning row first.",
+);
+const miniInput = regionalInput({
+  models: [
+    { model: "gpt-4o-mini", deploymentType: "DataZoneStandard" },
+    { model: "text-embedding-3-small", deploymentType: "DataZoneStandard" },
+  ],
+});
+const mini = run(LIVE, { regional: miniInput });
+for (const name of ["prod", "nonprod"]) {
+  for (const region of ["eastus2", "centralus"]) {
+    const row = section(mini, name).details[region].foundryQuota.find(({ model }) => model === "gpt-4o-mini");
+    assert.equal(row.usageName, "OpenAI.DataZoneStandard.gpt-4o-mini", `${name} ${region}: deployment usage row`);
+    assert.equal(row.limit, 1000, `${name} ${region}: gpt-4o-mini reads its deployment quota (1000), not 8`);
+    assert.equal(row.available, 1000);
+  }
+}
+// A model offered only for fine-tuning with that deployment type is not listed for deployment.
+const fineTuneOnly = run(
+  variant("fine-tune-only", (responses) => {
+    for (const role of Object.keys(responses)) {
+      for (const model of responses[role]["cognitiveservices model list eastus2"]) {
+        if (model.model.name !== "gpt-4o-mini") continue;
+        model.model.skus = model.model.skus.filter(
+          (sku) => sku.name !== "DataZoneStandard" || /-finetune$/i.test(sku.usageName),
+        );
+      }
+    }
+  }),
+  { regional: miniInput },
+);
+const fineTuneRow = section(fineTuneOnly).details.eastus2.foundryQuota.find(({ model }) => model === "gpt-4o-mini");
+assert.equal(fineTuneRow.listed, false, "Only a fine-tuning SKU: not deployable.");
+assert.notEqual(fineTuneRow.usageName, "OpenAI.DataZoneStandard.gpt-4o-mini-finetune");
 
 rmSync(scratch, { recursive: true, force: true });
 console.log("Startup regional evidence collector tests passed.");
