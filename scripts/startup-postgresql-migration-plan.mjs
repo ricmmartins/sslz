@@ -123,8 +123,9 @@ function evidenceFreshness(observedAt, expiresAt, input) {
     !Number.isFinite(planningAt) ||
     !Number.isFinite(observed) ||
     !Number.isFinite(expires) ||
-    observed > planningAt ||
+    // C3 (Phase B2): evidence observed after planningAt is current; only age and expiry make it stale.
     expires <= planningAt ||
+    expires <= observed ||
     planningAt - observed >
       input.maxAssessmentAgeHours * 60 * 60 * 1000
   ) {
@@ -143,7 +144,7 @@ function resultCheck(id, classification, freshness, summary, evidenceReferences)
     freshness,
     summary:
       freshness === "stale"
-        ? `${summary} The supporting evidence is stale, future-dated, or expired.`
+        ? `${summary} The supporting evidence is stale or expired.`
         : summary,
     evidenceReferences: [...new Set(evidenceReferences)].sort(),
   };

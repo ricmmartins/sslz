@@ -201,13 +201,17 @@ node scripts/startup-postgresql-plan.mjs plan --input <postgresql-input.json> \
   --evidence .sslz/generated/<name>/regional-evidence.json
 ```
 
-**Freshness window.** Each planner input sets `planningAt` and `maxEvidenceAgeHours` (the regional and PostgreSQL
-examples use 24). Evidence is current when it was observed no more than `maxEvidenceAgeHours` before `planningAt`.
-Evidence observed after `planningAt` is also current: the collector normally runs after the input is written, so set
-`planningAt` to when you write the input and collect afterwards. A PostgreSQL input written before collection may
-leave `evidence` empty: `--evidence` fills it, and the planner refuses to plan with no evidence at all. Evidence older than the window is stale and blocks
-its check. A PostgreSQL observation is also stale once its `expiresAt` is on or before `planningAt`. Rerun the
-collector, with approval, when the saved evidence is older than the window.
+**Freshness window.** Each planner input sets `planningAt` and a window: `maxEvidenceAgeHours` for the regional and
+PostgreSQL planners (the examples use 24), and `maxAssessmentAgeHours` for the PostgreSQL migration, connectivity, and
+container image and CI/CD planners.
+- **Current:** evidence observed no more than the window before `planningAt`. Evidence observed after `planningAt` is
+  current too: the collector normally runs after the input is written, so set `planningAt` to when you write the input
+  and collect afterwards.
+- **Stale:** evidence older than the window, or with an `expiresAt` on or before `planningAt` or its own observation
+  time. Stale evidence blocks its check. Rerun the collector, with approval, when the saved evidence is older than the
+  window.
+- **No placeholder evidence:** a PostgreSQL input written before collection may leave `evidence` empty. `--evidence`
+  fills it, and the planner refuses to plan with no evidence at all.
 
 ## Plan a workload profile
 
