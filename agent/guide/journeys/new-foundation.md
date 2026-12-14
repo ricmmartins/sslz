@@ -17,12 +17,23 @@ Use the greenfield baseline:
 6. Treat multiple subscriptions under one billing account as an inventory and explicit mapping problem. Never select an
    ambiguous subscription or infer that credits follow the billing account.
 7. After the preflight, run the regional evidence collector, then the regional and PostgreSQL planners with
-   `--evidence`. Report each "blocked: missing evidence" item and who supplies it, then the "needs review before deploy" items. Say it is point-in-time evidence:
+   `--evidence` and `--save`. Run the regional planner for production and for non-production and report both. Report
+   each "blocked: missing evidence" item and who supplies it, then each deployment blocker (a quota shortfall, with the
+   quota tier that binds), then the "needs review before deploy" items. A quota shortfall blocks deployment, not
+   planning or IaC generation. Say it is point-in-time evidence:
    quota and SKU listings do not guarantee capacity at deploy time.
 8. If Defender for Servers is selected, require an explicit current workspace placement decision. Never accept Azure's
    default workspace placement as evidence. Record the paid plans and placement in the startup input's
    `security.defender`.
-9. Generate a reviewable SSLZ/IaC plan only after approval to write ignored local artifacts.
+9. Generate a reviewable SSLZ/IaC plan only after approval to write ignored local artifacts:
+   - ask for the settings the generator needs and only the founder can decide (budget split and start month, log
+     retention and daily cap; Terraform state names only if they want Terraform);
+   - write them with `startup-input-write.mjs --kind iac-settings --answers '<json>'`;
+   - build the input with `startup-iac-input-build.mjs` from the saved plans and say it writes input version 3.0.0;
+   - run `startup-iac-plan.mjs generate`, then read the generated files before describing them.
+   Say plainly that the output is the SSLZ landing-zone IaC (networking, monitoring, budgets, Defender, region policy),
+   not the workload. The workload plan is handed over as a specification in `workload-handover.json`; workload
+   templates are not generated or validated by SSLZ.
 10. Stop at the approval boundary. Provider registration and primary baseline deployment are separate, exact,
     single-purpose approvals with postchecks. Keep provider `apply` blocked in this profile until its approval authenticity
     is cryptographically protected.

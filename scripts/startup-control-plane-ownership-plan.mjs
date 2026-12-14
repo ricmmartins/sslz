@@ -100,6 +100,9 @@ const CONTROL_PLANE_OWNERSHIP_CHECK_ORDER = Object.freeze(
   Object.values(CONTROL_PLANE_OWNERSHIP_CHECK_IDS),
 );
 
+
+const USAGE =
+  "Usage: startup-control-plane-ownership-plan.mjs plan --input <path> --trusted-bindings <path> [--output json]";
 function load(relativePath) {
   return JSON.parse(readFileSync(resolve(root, relativePath), "utf8"));
 }
@@ -593,7 +596,7 @@ function planControlPlaneOwnership(input, options = {}) {
 function parseArguments(argv) {
   if (argv[0] !== "plan") {
     throw new Error(
-      "Usage: startup-control-plane-ownership-plan.mjs plan --input <path> --trusted-bindings <path> [--output json]",
+      USAGE,
     );
   }
   const options = { output: "json" };
@@ -618,6 +621,11 @@ function parseArguments(argv) {
 }
 
 function main(argv = process.argv.slice(2)) {
+  // B3-10: --help prints the usage and exits 0.
+  if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
   const options = parseArguments(argv);
   const input = JSON.parse(readFileSync(resolve(options.input), "utf8"));
   const trustedBindings = JSON.parse(

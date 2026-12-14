@@ -6,6 +6,7 @@ import {
   readFileSync,
   readdirSync,
 } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -114,6 +115,44 @@ for (const [path, text] of Object.entries(guides)) {
 for (const text of ["One command per call", "No pipes and no substitution", "Read files with the read tool", "`--help` alone", "Do not run `date` or `$(date)`"]) {
   assert(guides["agent/guide/command-shapes.md"].includes(text), `command-shapes.md is missing: ${text}`);
 }
+// D5 (B3-6, B3-9, B3-13): inputs as an argument or a founder file, never piped; planners save; the builder writes the
+// generator input; the digest entry point computes connectivity claims.
+for (const text of [
+  "--answers '<one JSON object>'",
+  "--answers-file <path>",
+  "Never pipe the answers in",
+  "Save plans, then read them.",
+  "startup-iac-input-build.mjs",
+  "startup-connectivity-digest.mjs",
+]) {
+  assert(guides["agent/guide/command-shapes.md"].includes(text), `command-shapes.md is missing: ${text}`);
+}
+assert(!/answers on stdin/i.test(combined), "No guide may tell the agent to pass answers on stdin.");
+// B3-14 and B3-17: the core states the input version and that the IaC is the landing zone, with the workload handed
+// over as a specification.
+for (const text of ["it writes input version 3.0.0, and you state that version", "The generated IaC is the SSLZ landing zone, not the workload", "`workload-handover.json`", "A quota shortfall blocks deployment, never generation"]) {
+  assert(agent.body.replace(/\s+/g, " ").includes(text), `The core profile is missing: ${text}`);
+}
+// B3-3: the migration journey warns up front about target evidence that may not exist yet.
+assert(
+  guides["agent/guide/journeys/migration.md"].startsWith(guides["agent/guide/journeys/migration.md"].split("**Say this up front")[0]) &&
+    guides["agent/guide/journeys/migration.md"].indexOf("**Say this up front") <
+      guides["agent/guide/journeys/migration.md"].indexOf("First distinguish a new Azure workload"),
+  "The migration journey must warn about target evidence before anything else.",
+);
+// B3-10: every documented entry point prints its usage and exits 0 with --help.
+for (const script of new Set(guides["agent/guide/entry-points.md"].match(/node scripts\/startup-[a-z0-9-]+\.mjs/g))) {
+  const result = spawnSync(process.execPath, [resolve(root, script.slice("node ".length)), "--help"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { PATH: process.env.PATH },
+    input: "",
+    timeout: 60_000,
+  });
+  assert.equal(result.status, 0, `${script} --help exits ${result.status}: ${result.stderr.slice(0, 200)}`);
+  assert.match(result.stdout, /usage/i, `${script} --help prints its usage on stdout.`);
+}
+
 // C4: the journeys that need a link explain how to record a completed review.
 for (const path of ["agent/guide/journeys/migration.md", "agent/guide/journeys/dual-cloud.md"]) {
   assert(guides[path].includes("`architecture.review`"), `${path} must explain architecture.review.`);
@@ -208,6 +247,8 @@ for (const command of [
   "node scripts/startup-connectivity-plan.mjs plan",
   "node scripts/startup-control-plane-ownership-plan.mjs plan",
   "node scripts/startup-program-lineage.mjs build",
+  "node scripts/startup-iac-input-build.mjs build",
+  "node scripts/startup-connectivity-digest.mjs digest",
   "node scripts/startup-iac-plan.mjs generate",
   "node scripts/startup-provider-remediation.mjs dry-run",
   "node scripts/startup-deployment-integration.mjs preview",

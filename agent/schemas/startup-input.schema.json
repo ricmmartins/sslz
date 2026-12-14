@@ -194,7 +194,10 @@
                 "defenderForContainers": { "type": "boolean" },
                 "defenderForDatabases": { "type": "boolean" },
                 "defenderForKeyVault": { "type": "boolean" },
-                "defenderForResourceManager": { "type": "boolean" },
+                "defenderForResourceManager": {
+                  "description": "B3-2: always true. Defender for Resource Manager is part of the SSLZ security baseline; the landing-zone template always enables it and IaC generation requires it.",
+                  "const": true
+                },
                 "defenderForStorage": { "type": "boolean" }
               }
             },

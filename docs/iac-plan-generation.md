@@ -15,15 +15,25 @@ apply evidence is claimed here. See the [implementation and evidence matrix](imp
 ## Purpose
 
 Phase 4 converts a ready workload profile and eligible regional recommendation into reviewable inputs for the existing
-SSLZ Bicep and Terraform roots. It does not add workload modules or apply managed infrastructure. The dispatch-only
+SSLZ Bicep and Terraform roots. **The output is the SSLZ landing-zone IaC** (networking, monitoring, budgets, Defender
+and region policy for the selected regions). **It does not create the workload**: no AKS cluster, PostgreSQL server or
+Foundry deployment. The workload plan is handed over as a specification in `workload-handover.json` next to
+`plan-summary.json`, and `plan-summary.json` says so in `scope`. Workload modules are a roadmap item. It does not apply
+managed infrastructure. The dispatch-only
 deployment workflows consume Phase 4 output only through the signed Phase 6 integration. Preview writes ignored local
 artifacts, and Terraform can acquire and release a remote-state backend lease.
 
 The input and output contracts are:
 
-- [`agent/schemas/iac-plan-input.schema.json`](/agent/schemas/iac-plan-input.schema.json) for compatible Phase 4 v1 inputs
-- [`agent/schemas/iac-plan-input-v2.schema.json`](/agent/schemas/iac-plan-input-v2.schema.json) for Phase 6-capable plans with an exact backend subscription
-- [`agent/schemas/iac-plan-input-v3.schema.json`](/agent/schemas/iac-plan-input-v3.schema.json) for approval-capable plans with readiness evidence
+- [`agent/schemas/iac-plan-input-v3.schema.json`](/agent/schemas/iac-plan-input-v3.schema.json): the current version
+  (`3.0.0`). Without readiness evidence it is a local review plan; with readiness evidence it is approval-capable. A
+  selected PostgreSQL extension requires the PostgreSQL plan. Terraform state names (`terraformBackend`) are needed only
+  to generate Terraform.
+- [`agent/schemas/iac-plan-input.schema.json`](/agent/schemas/iac-plan-input.schema.json) (`1.0.0`) and
+  [`agent/schemas/iac-plan-input-v2.schema.json`](/agent/schemas/iac-plan-input-v2.schema.json) (`2.0.0`): still read
+  for older saved inputs
+- [`agent/schemas/iac-settings.schema.json`](/agent/schemas/iac-settings.schema.json): the founder's settings for
+  `startup-iac-input-build.mjs`
 - [`agent/schemas/readiness-evidence.schema.json`](/agent/schemas/readiness-evidence.schema.json)
 - [`agent/schemas/aks-ingress-decision.schema.json`](/agent/schemas/aks-ingress-decision.schema.json)
 - [`agent/schemas/aks-ingress-postcheck.schema.json`](/agent/schemas/aks-ingress-postcheck.schema.json)
@@ -40,6 +50,27 @@ The input and output contracts are:
 - [`agent/schemas/container-apps-cool-profile-plan.schema.json`](/agent/schemas/container-apps-cool-profile-plan.schema.json)
 - [`agent/schemas/container-apps-cool-profile-manifest.schema.json`](/agent/schemas/container-apps-cool-profile-manifest.schema.json)
 - [`agent/schemas/terraform-plan-provenance.schema.json`](/agent/schemas/terraform-plan-provenance.schema.json)
+
+## Build the input from saved plans
+
+Save each plan with its planner's `--save`, write the founder's settings with `startup-input-write.mjs --kind
+iac-settings`, then build the generator input. The builder reads the saved files, so no client passes the plans as one
+large JSON document:
+
+```bash
+node scripts/startup-iac-input-build.mjs build \
+  --workload-plan .sslz/generated/my-plan/workload-plan.json \
+  --regional-plan .sslz/generated/my-plan/regional-plan-prod.json \
+  --postgresql-plan .sslz/generated/my-plan/postgresql-plan.json \
+  --settings .sslz/generated/my-plan/iac-settings.json \
+  --output .sslz/generated/my-plan/iac-input.json \
+  --preflight .sslz/generated/my-plan/preflight.json
+```
+
+It writes input version `3.0.0` (local review, approval pending), fills the target from the session like the input
+writer, and runs the generator's own input checks before writing. A quota shortfall in the regional or PostgreSQL plan
+does not stop it: the plans list it in `deploymentBlockers`, the generated `plan-summary.json` repeats it in
+`quotaBlockers`, and deployment refuses the plan until the quota is raised and the evidence collected again.
 
 ## Generate review inputs
 

@@ -32,8 +32,8 @@
     "mutations": [
       ["evidence.1.quota.status", "shortage"]
     ],
-    "expectedStatus": "blocked",
-    "expectedRegion": null,
+    "expectedStatus": "fallback-required",
+    "expectedRegion": "centralus",
     "expectedCodes": ["postgresql.quota.shortage"]
   },
   {
@@ -41,8 +41,8 @@
     "mutations": [
       ["evidence.1.quota.available", 1]
     ],
-    "expectedStatus": "blocked",
-    "expectedRegion": null,
+    "expectedStatus": "fallback-required",
+    "expectedRegion": "centralus",
     "expectedCodes": ["postgresql.quota.shortage"]
   },
   {

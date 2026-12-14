@@ -193,6 +193,9 @@ jobs:
       - name: Test local IaC plan generation
         run: node tests/startup-iac-plan.mjs
 
+      - name: Test the IaC input builder at scenario 1 size (saved plans to generated IaC)
+        run: node tests/startup-iac-input-build.mjs
+
       - name: Test readiness evidence binding
         run: node tests/startup-readiness-evidence.mjs
 

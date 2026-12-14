@@ -48,6 +48,9 @@ const STAGE_ORDER = Object.freeze([
   "completed",
 ]);
 
+
+const USAGE =
+  "Usage: startup-postgresql-rehearsal-plan.mjs plan --source-assessment <path> --migration-plan-input <path> --migration-plan <path> --evidence <path> --accepted-lineage <path> --as-of <date-time> --trusted-migration-plan-input-digest <sha256> --trusted-migration-plan-digest <sha256> --trusted-lineage-digest <sha256> [--output json]";
 function load(relativePath) {
   return JSON.parse(readFileSync(resolve(root, relativePath), "utf8"));
 }
@@ -1205,7 +1208,7 @@ function planPostgresqlRehearsal(
 function parseArguments(args) {
   if (args[0] !== "plan") {
     throw new Error(
-      "Usage: startup-postgresql-rehearsal-plan.mjs plan --source-assessment <path> --migration-plan-input <path> --migration-plan <path> --evidence <path> --accepted-lineage <path> --as-of <date-time> --trusted-migration-plan-input-digest <sha256> --trusted-migration-plan-digest <sha256> --trusted-lineage-digest <sha256> [--output json]",
+      USAGE,
     );
   }
   const parsed = {
@@ -1257,6 +1260,11 @@ function readJson(path) {
 }
 
 function main() {
+  // B3-10: --help prints the usage and exits 0.
+  if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
   try {
     const paths = parseArguments(process.argv.slice(2));
     const plan = planPostgresqlRehearsal(

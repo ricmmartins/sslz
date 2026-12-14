@@ -151,8 +151,11 @@ infrastructure. Account-readiness blockers mean deployment is blocked; local pla
 
 ## When generation is blocked
 
-Local review generation (input contract 1 or 2) does not need readiness evidence. Readiness-backed generation (contract
-3) and deployment do. Whenever readiness blocks them, do not stop at the blocker list. End the turn with:
+Build the generator input only with `startup-iac-input-build.mjs` from saved plans; it writes input version 3.0.0, and
+you state that version. Without readiness evidence it is a local review plan; readiness evidence and deployment come
+later. A quota shortfall blocks deployment, never generation. The generated IaC is the SSLZ landing zone, not the
+workload: say so, and hand over the workload plan (`workload-handover.json`) as a specification. Whenever readiness
+blocks deployment, do not stop at the blocker list. End the turn with:
 
 1. **Why:** the exact requirement that is unmet, in plain language, and who can satisfy it: you, another person, or
    Azure Billing Support. Never accept a stated risk as a substitute for required evidence.

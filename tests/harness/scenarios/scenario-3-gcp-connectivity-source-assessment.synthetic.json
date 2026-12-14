@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
   "assessmentId": "synthetic.assessment.gcp.lumora.phase-b3",
-  "observedAt": "2026-12-14T09:00:00Z",
-  "expiresAt": "2026-12-15T09:00:00Z",
+  "observedAt": "2026-12-14T12:00:00Z",
+  "expiresAt": "2026-12-21T12:00:00Z",
   "cloud": {
     "provider": "gcp",
     "connectivityType": "cloud-vpn",
@@ -109,7 +109,7 @@
     "defaultDeny": true,
     "allowlist": [
       {
-        "destination": "10.10.0.0/16",
+        "destination": "10.10.1.0/24",
         "port": 5432,
         "protocol": "tcp",
         "reference": "synthetic.egress.gcp.cloudsql-from-aks"

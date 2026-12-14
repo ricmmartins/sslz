@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { planSummary, savePlan } from "./startup-plan-output.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -19,6 +20,9 @@ const POSTGRESQL_CHECK_IDS = Object.freeze({
 });
 const POSTGRESQL_CHECK_ORDER = Object.freeze(Object.values(POSTGRESQL_CHECK_IDS));
 
+
+const USAGE =
+  "Usage: startup-postgresql-plan.mjs plan --input <path> [--evidence <regional-evidence.json> [--evidence-environment prod|nonprod|startup]] [--save .sslz/generated/<name>/postgresql-plan.json] [--output json]\n--save writes the full plan to that file and prints a short summary instead of the whole plan.";
 function load(relativePath) {
   return JSON.parse(readFileSync(resolve(root, relativePath), "utf8"));
 }
@@ -180,7 +184,8 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
       ? "review"
       : evidence.quota.status === "shortage" ||
           evidence.quota.available < evidence.quota.required
-        ? "fail"
+        ? // B3-1: a quota shortfall blocks deployment, not selection or IaC generation.
+          "blocks-deploy"
         : "pass";
   const capacityClassification = !evidence.capacity
     ? "review"
@@ -237,8 +242,8 @@ function candidateChecks(input, evidence, evidenceFreshness, evidenceDigest) {
       checkEvidence,
       quotaClassification === "pass"
         ? "Quota is eligible for the exact PostgreSQL selection."
-        : quotaClassification === "fail"
-          ? "Quota is insufficient for the exact PostgreSQL selection."
+        : quotaClassification === "blocks-deploy"
+          ? "Quota is insufficient for the exact PostgreSQL selection. This blocks deployment, not planning: request a quota increase and collect the evidence again before deploying."
           : evidence.quota
             ? "Needs review before deploy: quota eligibility is unknown."
             : "Needs review before deploy: quota was not supplied.",
@@ -427,8 +432,8 @@ function evaluateCandidate(input, evidence) {
     addReason(
       reasons,
       "postgresql.quota.shortage",
-      "fail",
-      "Eligible quota is below the exact selected SKU requirement.",
+      "blocks-deploy",
+      "Eligible quota is below the exact selected SKU requirement. This blocks deployment, not planning: request a quota increase before deploying.",
     );
   } else if (evidence.quota?.status === "unknown") {
     addReason(
@@ -477,7 +482,7 @@ function evaluateCandidate(input, evidence) {
     evidenceDigest,
   );
   const blockingChecks = checks.filter(
-    ({ classification }) => !["pass", "review"].includes(classification),
+    ({ classification }) => !["pass", "review", "blocks-deploy"].includes(classification),
   );
   const failedChecks = blockingChecks.filter(
     ({ classification }) => classification === "fail",
@@ -629,6 +634,13 @@ function planPostgresql(input) {
         .map(({ code, summary }) => ({ region: selected.region, code, summary }))
     : [];
   if (reviewItems.length > 0) plan.reviewItems = reviewItems;
+  // B3-1: a quota shortfall in the selected region is listed for deployment; it never blocks selection.
+  const deploymentBlockers = selected
+    ? selected.reasons
+        .filter(({ classification }) => classification === "blocks-deploy")
+        .map(({ code, summary }) => ({ region: selected.region, code, summary }))
+    : [];
+  if (deploymentBlockers.length > 0) plan.deploymentBlockers = deploymentBlockers;
   plan.decisionDigest = digest(
     Object.fromEntries(
       Object.entries(plan).filter(([key]) => key !== "decisionDigest"),
@@ -641,14 +653,18 @@ function planPostgresql(input) {
 function parseArguments(args) {
   if (args[0] !== "plan") {
     throw new Error(
-      "Usage: startup-postgresql-plan.mjs plan --input <path> [--evidence <regional-evidence.json> [--evidence-environment prod|nonprod|startup]] [--output json]",
+      USAGE,
     );
   }
   let inputPath = null;
   let evidencePath = null;
   let evidenceEnvironment;
+  let savePath = null;
   for (let index = 1; index < args.length; index += 1) {
-    if (args[index] === "--input") {
+    if (args[index] === "--save" && args[index + 1]) {
+      savePath = args[index + 1];
+      index += 1;
+    } else if (args[index] === "--input") {
       inputPath = args[index + 1];
       index += 1;
     } else if (args[index] === "--evidence" && args[index + 1]) {
@@ -669,7 +685,7 @@ function parseArguments(args) {
   if (!inputPath) {
     throw new Error("--input is required.");
   }
-  return { inputPath, evidencePath, evidenceEnvironment };
+  return { inputPath, evidencePath, evidenceEnvironment, savePath };
 }
 
 // Replaces the input's evidence with the PostgreSQL items from a startup-regional-evidence.mjs document.
@@ -689,8 +705,13 @@ function withCollectedEvidence(input, collected, environment) {
 }
 
 function main() {
+  // B3-10: --help prints the usage and exits 0.
+  if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
   try {
-    const { inputPath, evidencePath, evidenceEnvironment } = parseArguments(process.argv.slice(2));
+    const { inputPath, evidencePath, evidenceEnvironment, savePath } = parseArguments(process.argv.slice(2));
     let input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
     if (evidencePath) {
       input = withCollectedEvidence(
@@ -700,7 +721,8 @@ function main() {
       );
     }
     const plan = planPostgresql(input);
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    const output = savePath ? planSummary("postgresql", plan, savePlan(savePath, plan)) : plan;
+    process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;
   } catch (error) {
     process.stderr.write(`${error.message}\n`);

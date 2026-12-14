@@ -40,9 +40,10 @@ boundaries, synthetic and hosted validation, historical live preview evidence, a
 | `schemas/program-lineage-input.schema.json` | Canonical baseline identities plus exact PostgreSQL, container, and connectivity planner artifacts |
 | `schemas/program-lineage-envelope.schema.json` | Deterministic execution-disabled cross-program identity, stage chain, readiness separation, and authority boundary |
 | `schemas/program-lineage-trusted-digests.schema.json` | Externally protected PostgreSQL planner trust arguments supplied outside the artifact bundle |
-| `schemas/iac-plan-input.schema.json` | Profile, regional recommendation, target, and deployment decisions |
-| `schemas/iac-plan-input-v2.schema.json` | Phase 6-capable IaC input requiring the exact Terraform backend subscription |
-| `schemas/iac-plan-input-v3.schema.json` | Approval-capable IaC input requiring bound readiness evidence |
+| `schemas/iac-plan-input.schema.json` | Profile, regional recommendation, target, and deployment decisions (v1, still read for older saved inputs) |
+| `schemas/iac-plan-input-v2.schema.json` | v2: a Terraform backend, when present, names its exact subscription (still read for older saved inputs) |
+| `schemas/iac-plan-input-v3.schema.json` | The current version (3.0.0): local review without readiness evidence, readiness-backed with it; carries the PostgreSQL plan |
+| `schemas/iac-settings.schema.json` | The founder's IaC settings that `startup-iac-input-build.mjs` combines with the saved plans |
 | `schemas/readiness-evidence.schema.json` | Versioned code evidence and external/human attestations |
 | `schemas/iac-plan-summary.schema.json` | Sanitized parameter, preview, digest, and approval summary |
 | `schemas/cool-foundation-*.schema.json` | Execution-disabled nonproduction cool foundation contracts |
@@ -107,14 +108,17 @@ gates unless the operator explicitly uses the Phase 4-6 commands.
 ## Write planner inputs
 
 ```bash
-printf '%s' '<answers as one JSON object>' | node scripts/startup-input-write.mjs \
-  --kind startup --output .sslz/generated/my-plan/startup-input.json
+node scripts/startup-input-write.mjs --kind startup --output .sslz/generated/my-plan/startup-input.json \
+  --answers '<answers as one JSON object>'
 ```
 
+The answers are one single-quoted argument (`--answers`), a file inside the repository such as one the founder
+provided (`--answers-file`), or JSON on stdin. Agents use the first two, so no command needs a pipe or redirection.
 The writer validates the answers against the planner's input schema and writes one file (mode 600) under
 `.sslz/generated/` only, so no agent client needs a generic file-write tool. Kinds: `startup`, `regional`, `postgresql`,
 `postgresql-migration`, `container-image-cicd`, `connectivity`, `control-plane-ownership`, `program-lineage`,
-`container-apps-cool` and `iac`. Answers never need IDs: the exact values `"sslz:prod-subscription"` and
+`container-apps-cool`, `iac-settings` and `iac`. Defender for Resource Manager "off" is refused with the reason: it is
+part of the SSLZ security baseline. Answers never need IDs: the exact values `"sslz:prod-subscription"` and
 `"sslz:nonprod-subscription"` are filled from the `SSLZ_*` variables (or `--preflight`), and `"sslz:tenant"` from
 `--preflight <saved preflight.json>`. It refuses paths outside `.sslz/generated/`, symbolic links, an existing file
 without `--replace`, secrets and email addresses, and prints only the path, digest and filled token names.
@@ -173,8 +177,8 @@ Per target and region it collects:
 - service availability and provider registration from the resource providers;
 - VM size availability, restrictions, usable zones and vCPUs;
 - vCPU quota and usage in two tiers: the VM family and Total Regional vCPUs. A deployment needs headroom in both, so
-  the available headroom is the lower of the two, `quota.limitedBy` names the tier that sets it, and a failing quota
-  check says which tier is short. A missing row leaves headroom unknown. The required count is the workload plan's
+  the available headroom is the lower of the two, `quota.limitedBy` names the tier that sets it, and a short quota
+  check says which tier is short. The summary shows both tiers, including Total Regional vCPUs. A missing row leaves headroom unknown. The required count is the workload plan's
   AKS node count (`workload.aksNodeCount`, or the AKS profile baseline of 3, one node per zone) times the VM size's
   vCPUs; `regionalRequirements.requiredVcpus` overrides it. With the baseline, the workload plan and the regional quota
   check both say "3 nodes assumed; set workload.aksNodeCount to change";
@@ -252,8 +256,14 @@ into two kinds; neither ever makes the planner fail, and neither is treated as a
   availability and restrictions, quota when a required count is known, each Foundry model, residency, and the address
   space where it applies. A missing item makes its check `unresolved` ("Blocked: missing evidence: …") and adds an
   `evidence.collect.<region>` action.
-- **Review before deploy**: unknown capacity, quota with no required count, latency rank and cost. These checks are
-  `review` ("Needs review before deploy: …") and are listed in the plan's `reviewItems`. They never block selection.
+- **Review before deploy**: unknown capacity, quota with no required count, an exact quota fit for AKS (no room for
+  upgrade surge nodes), latency rank and cost. These checks are `review` ("Needs review before deploy: …") and are
+  listed in the plan's `reviewItems`. They never block selection.
+- **Blocks deployment, not planning** (B3-1): a quota shortfall in any tier, in a primary or recovery region. The
+  check is `blocks-deploy`, the region stays eligible, the plan is `review-required` and lists the shortfall in
+  `deploymentBlockers` with the tier that binds (`limitedBy`). IaC generation goes ahead and carries the blockers;
+  deployment refuses a plan that lists any. A PostgreSQL quota shortage works the same way. Capability gaps (service,
+  zones, SKU) still reject the region.
 
 A listed Foundry model is not simply available. A Deprecated version, or one whose retirement date is on or before
 `planningAt`, fails. A Deprecating version, or one that retires before `planningAt` plus

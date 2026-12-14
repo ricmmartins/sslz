@@ -89,6 +89,9 @@ const FUTURE_AUTHORITIES = Object.freeze({
     "capability-specific-live-control-plane-authorities",
 });
 
+
+const USAGE =
+  "Usage: startup-program-lineage.mjs build --input <path> --trusted-planner-digests <path> [--trusted-previous-envelope <path>] [--output json]";
 function load(relativePath) {
   return JSON.parse(readFileSync(resolve(root, relativePath), "utf8"));
 }
@@ -1070,7 +1073,7 @@ function buildProgramLineageEnvelope(input, options = {}) {
 function parseArguments(args) {
   if (args[0] !== "build") {
     throw new Error(
-      "Usage: startup-program-lineage.mjs build --input <path> --trusted-planner-digests <path> [--trusted-previous-envelope <path>] [--output json]",
+      USAGE,
     );
   }
   let inputPath = null;
@@ -1104,6 +1107,11 @@ function parseArguments(args) {
 }
 
 function main() {
+  // B3-10: --help prints the usage and exits 0.
+  if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
   try {
     const {
       inputPath,

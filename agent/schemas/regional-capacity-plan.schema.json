@@ -218,6 +218,26 @@
         }
       }
     },
+    "deploymentBlockers": {
+      "description": "B3-1: deployment blockers of the selected regions, such as a quota shortfall. They never block planning or IaC generation; each must be cleared, and the evidence collected again, before deployment. Listed only when present.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["region", "role", "id", "summary", "limitedBy"],
+        "properties": {
+          "region": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "role": { "enum": ["primary", "secondary"] },
+          "id": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 },
+          "limitedBy": {
+            "description": "The quota tier that binds: a VM family or Total Regional vCPUs.",
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
     "unresolvedDecisions": {
       "type": "array",
       "items": {
@@ -248,7 +268,8 @@
           "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$"
         },
         "classification": {
-          "enum": ["pass", "fail", "unresolved", "review", "not-required"]
+          "description": "blocks-deploy (B3-1): the region works, but deployment must wait, for example for a quota increase. It never blocks planning or IaC generation.",
+          "enum": ["pass", "fail", "unresolved", "review", "not-required", "blocks-deploy"]
         },
         "freshness": {
           "enum": ["current", "stale", "unresolved", "not-applicable"]
@@ -334,6 +355,10 @@
               "minimum": 0
             },
             "latencyRank": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "deployBlockers": {
               "type": "integer",
               "minimum": 0
             }

@@ -151,6 +151,7 @@ const allow = [
   "Bash(node scripts/startup-postgresql-rehearsal-plan.mjs plan:*)", "Bash(node scripts/startup-postgresql-execution-plan.mjs plan:*)",
   "Bash(node scripts/startup-container-image-cicd-plan.mjs plan:*)", "Bash(node scripts/startup-connectivity-plan.mjs plan:*)",
   "Bash(node scripts/startup-control-plane-ownership-plan.mjs plan:*)", "Bash(node scripts/startup-program-lineage.mjs build:*)",
+  "Bash(node scripts/startup-iac-input-build.mjs build:*)", "Bash(node scripts/startup-connectivity-digest.mjs digest:*)",
   "Bash(node scripts/startup-iac-plan.mjs generate:*)", "Bash(node scripts/startup-provider-remediation.mjs dry-run:*)",
   `Bash(mkdir -p ${out}:*)`, "WebFetch(domain:learn.microsoft.com)",
 ];

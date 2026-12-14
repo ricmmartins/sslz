@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { planSummary, savePlan } from "./startup-plan-output.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.1.0";
@@ -311,13 +312,32 @@ function quotaCheck(input, evidence) {
   }
   // The collector's available headroom is the lower of the VM family and Total Regional vCPUs; name the one that binds.
   const tier = evidence.quota.limitedBy ? ` (limited by ${evidence.quota.limitedBy})` : "";
+  // B3-1: a quota shortfall, in any tier and in a primary or recovery region, blocks deployment, not planning. The
+  // region stays eligible so the plan and the IaC review can go ahead; the plan lists the shortfall as a deployment
+  // blocker. Missing capability (services, zones, SKU) still rejects the region.
   if (available < required) {
     return check(
       input,
       CHECK_IDS.quota,
-      "fail",
+      "blocks-deploy",
       evidence.observedAt,
-      assumed(`Quota headroom is insufficient: ${available} ${unit} available${tier}, ${required} required.`),
+      assumed(
+        `Quota headroom is insufficient: ${available} ${unit} available${tier}, ${required} required. ` +
+          "This blocks deployment, not planning: request a quota increase and collect the evidence again before deploying.",
+      ),
+    );
+  }
+  // B3-21: an exact fit leaves no room for the surge nodes AKS adds during upgrades.
+  if (available === required && input.workloadPlan.computeProfile === "aks") {
+    return check(
+      input,
+      CHECK_IDS.quota,
+      "review",
+      evidence.observedAt,
+      assumed(
+        `Needs review before deploy: quota is an exact fit: ${available} ${unit} available${tier}, ${required} required. ` +
+          "AKS upgrades add surge nodes (at least one by default), which need spare vCPUs; request more quota before the first upgrade.",
+      ),
     );
   }
   return check(
@@ -670,6 +690,9 @@ function finalizeCandidate(candidate, preferenceRank, latencyRank) {
   const stale = candidate.checks.filter(
     (item) => item.freshness === "stale",
   ).length;
+  const deployBlockers = candidate.checks.filter(
+    (item) => item.classification === "blocks-deploy",
+  ).length;
   const disposition =
     failures > 0
       ? "rejected"
@@ -686,6 +709,7 @@ function finalizeCandidate(candidate, preferenceRank, latencyRank) {
       stale,
       preferenceRank,
       latencyRank,
+      deployBlockers,
     },
   };
 }
@@ -699,6 +723,8 @@ function rankCandidates(candidates) {
         left.score.failures - right.score.failures ||
         left.score.unresolved - right.score.unresolved ||
         left.score.stale - right.score.stale ||
+        // B3-1: among eligible regions, prefer one that can be deployed without waiting for quota.
+        (left.score.deployBlockers ?? 0) - (right.score.deployBlockers ?? 0) ||
         left.score.latencyRank - right.score.latencyRank ||
         (left.estimatedMonthlyCost ?? Infinity) - (right.estimatedMonthlyCost ?? Infinity) ||
         left.score.preferenceRank - right.score.preferenceRank ||
@@ -784,6 +810,17 @@ function actionForCheck(candidate, item) {
           : `Resolve ${item.id} before selecting ${candidate.region}.`,
     };
   }
+  if (item.classification === "blocks-deploy") {
+    return {
+      id: `${item.id}.resolve.${suffix}`,
+      type: actionTypes[item.id],
+      region: candidate.region,
+      summary:
+        item.freshness === "stale"
+          ? `Resolve ${item.id} in ${candidate.region} and refresh its stale evidence before deploying; planning and IaC generation can go ahead.`
+          : `Resolve ${item.id} in ${candidate.region} before deploying; planning and IaC generation can go ahead.`,
+    };
+  }
   if (item.classification === "unresolved") {
     return {
       id: `evidence.collect.${suffix}`,
@@ -817,6 +854,19 @@ function requiredActions(primaryCandidates, selectedPrimary, secondaryCandidates
     }
   }
 
+  // B3-1: a selected region's deployment blockers also need an action, though they do not block selection.
+  const selectedSecondary =
+    mode !== "single-region-ready"
+      ? secondaryCandidates.find((candidate) => candidate.disposition === "eligible")
+      : null;
+  for (const selected of [selectedPrimary, selectedSecondary]) {
+    if (selected && !candidates.includes(selected)) {
+      candidates.push({
+        ...selected,
+        checks: selected.checks.filter((item) => item.classification === "blocks-deploy"),
+      });
+    }
+  }
   const actions = candidates.flatMap((candidate) =>
     candidate.checks
       .map((item) => actionForCheck(candidate, item))
@@ -927,12 +977,27 @@ function planRegions(input) {
   const reviewItems = planReviewItems(
     [selectedPrimary, reviewOnly ? secondaryRecommendation : null].filter(Boolean),
   );
+  // B3-1: deployment blockers of the selected regions (a quota shortfall) never block the plan; they make it
+  // review-required, so deployment readiness still needs them cleared.
+  const deploymentBlockers = [selectedPrimary, reviewOnly ? secondaryRecommendation : null]
+    .filter(Boolean)
+    .flatMap((candidate) =>
+      candidate.checks
+        .filter(({ classification }) => classification === "blocks-deploy")
+        .map(({ id, summary }) => ({
+          region: candidate.region,
+          role: candidate.role,
+          id,
+          summary,
+          limitedBy: evidenceByRegion.get(candidate.region)?.quota?.limitedBy ?? null,
+        })),
+    );
   const status = reviewOnly
     ? selectedPrimary && secondaryRecommendation
       ? "review-required"
       : "blocked"
     : selectedPrimary
-      ? reviewItems.length > 0
+      ? reviewItems.length > 0 || deploymentBlockers.length > 0
         ? "review-required"
         : "ready"
       : "blocked";
@@ -988,6 +1053,7 @@ function planRegions(input) {
       requestedRegionalMode,
     ),
     reviewItems,
+    ...(deploymentBlockers.length > 0 ? { deploymentBlockers } : {}),
     unresolvedDecisions: unresolvedDecisions(input),
     iacGenerated: false,
     azureOperations: "none",
@@ -997,10 +1063,13 @@ function planRegions(input) {
 function usage() {
   return [
     "Usage:",
-    "  startup-regional-plan.mjs plan --input <path|-> [--evidence <regional-evidence.json> [--evidence-environment prod|nonprod|startup]] [--output json]",
+    "  startup-regional-plan.mjs plan --input <path|-> [--evidence <regional-evidence.json> [--evidence-environment prod|nonprod|startup]]",
+    "      [--save .sslz/generated/<name>/regional-plan-<environment>.json] [--output json]",
     "",
     "The planner evaluates supplied evidence only. It makes no Azure calls and generates no IaC.",
     "--evidence replaces the input's evidence with the regions collected by startup-regional-evidence.mjs.",
+    "--save writes the full plan to that file and prints a short summary instead of the whole plan.",
+    "Run it once per environment (prod and nonprod) to see both; prod is the default when the evidence has both.",
   ].join("\n");
 }
 
@@ -1015,10 +1084,14 @@ function parseArguments(args) {
   let inputPath;
   let evidencePath;
   let evidenceEnvironment;
+  let savePath;
   let output = "json";
   for (let index = 1; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--input") {
+    if (argument === "--save" && args[index + 1]) {
+      savePath = args[index + 1];
+      index += 1;
+    } else if (argument === "--input") {
       inputPath = args[index + 1];
       index += 1;
     } else if (argument === "--evidence") {
@@ -1043,7 +1116,7 @@ function parseArguments(args) {
   if (evidenceEnvironment && !["prod", "nonprod", "startup"].includes(evidenceEnvironment)) {
     throw new Error("--evidence-environment must be prod, nonprod or startup.");
   }
-  return { help: false, inputPath, evidencePath, evidenceEnvironment };
+  return { help: false, inputPath, evidencePath, evidenceEnvironment, savePath };
 }
 
 // Replaces the input's evidence with the regions from a startup-regional-evidence.mjs document.
@@ -1083,7 +1156,8 @@ function main() {
       );
     }
     const plan = planRegions(input);
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    const output = options.savePath ? planSummary("regional", plan, savePlan(options.savePath, plan)) : plan;
+    process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;
   } catch (error) {
     process.stderr.write(`Regional planning failed: ${error.message}\n`);

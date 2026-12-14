@@ -51,6 +51,34 @@
         }
       ]
     },
+    "scope": {
+      "description": "B3-14: what the IaC covers. It is the SSLZ landing zone; the workload is handed over as a specification.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generated", "statement", "workloadHandover"],
+      "properties": {
+        "generated": { "const": "landing-zone-foundation" },
+        "statement": { "type": "string", "minLength": 1 },
+        "workloadHandover": { "type": "string", "minLength": 1 }
+      }
+    },
+    "quotaBlockers": {
+      "description": "B3-1: quota shortfalls of the selected regions from the regional and PostgreSQL plans. They never stop generation; deployment refuses a plan that lists any.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "region", "role", "id", "summary", "limitedBy"],
+        "properties": {
+          "source": { "enum": ["regional-plan", "postgresql-plan"] },
+          "region": { "type": "string", "minLength": 1 },
+          "role": { "enum": ["primary", "secondary"] },
+          "id": { "type": "string", "minLength": 1 },
+          "summary": { "type": "string", "minLength": 1 },
+          "limitedBy": { "type": ["string", "null"] }
+        }
+      }
+    },
     "deploymentBlockers": {
       "description": "Account-readiness gaps from a saved preflight (--preflight). They never stop local generation; every item must be fixed, and the preflight must pass, before deployment.",
       "oneOf": [

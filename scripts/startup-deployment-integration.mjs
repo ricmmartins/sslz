@@ -802,6 +802,20 @@ function validateReviewedPlan(plan, evaluatedAt) {
         .join(", ")}. Resolve them, run the preflight again and regenerate the plan.`,
     );
   }
+  // B3-1: a quota shortfall never stops planning or IaC generation, but it blocks deployment. The blockers are part
+  // of the digest-bound decision model, so a reviewed plan cannot drop them.
+  const quotaBlockers = [
+    ...(plan.decisionModel.regional?.deploymentBlockers ?? []),
+    ...(plan.decisionModel.postgresql?.deploymentBlockers ?? []),
+  ];
+  if (quotaBlockers.length > 0) {
+    fail(
+      "deployment.quota.insufficient",
+      `The reviewed plan lists ${quotaBlockers.length} quota shortfall(s): ${quotaBlockers
+        .map(({ region, limitedBy, id, code }) => `${region} (${limitedBy ?? id ?? code})`)
+        .join(", ")}. Request the quota increase, collect the regional evidence again and regenerate the plan.`,
+    );
+  }
   const profile = plan.decisionModel.profile;
   const regional = plan.decisionModel.regional;
   try {

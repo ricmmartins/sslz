@@ -179,15 +179,20 @@ assert.deepEqual(
   ],
 );
 assert.deepEqual(section(live).details.eastus2.aksVersions.slice(-2), ["1.36", "1.37"]);
-// A failing blocking item (quota, with a known required count) blocks: every region is rejected.
-assert.equal(live.regionalPlan.status, "blocked");
+// B3-1: a quota shortfall (with a known required count) blocks deployment, not planning. eastus2 is rejected for its
+// zones; Central US stays selected with the shortfall listed as a deployment blocker.
+assert.equal(live.regionalPlan.status, "review-required");
+assert.equal(live.regionalPlan.selectedPrimary?.region, "centralus");
 for (const region of ["eastus2", "centralus"]) {
-  assert.equal(checkOf(live.regionalPlan, region, "quota.workload.headroom").classification, "fail");
+  assert.equal(checkOf(live.regionalPlan, region, "quota.workload.headroom").classification, "blocks-deploy");
   assert.equal(
     checkOf(live.regionalPlan, region, "quota.workload.headroom").summary,
-    "Quota headroom is insufficient: 0 vCPUs available (limited by standardDDSv5Family vCPUs), 12 required. 3 nodes assumed; set workload.aksNodeCount to change.",
+    "Quota headroom is insufficient: 0 vCPUs available (limited by standardDDSv5Family vCPUs), 12 required. This blocks deployment, not planning: request a quota increase and collect the evidence again before deploying. 3 nodes assumed; set workload.aksNodeCount to change.",
   );
 }
+assert.deepEqual(live.regionalPlan.deploymentBlockers.map(({ region, limitedBy }) => [region, limitedBy]), [
+  ["centralus", "standardDDSv5Family vCPUs"],
+]);
 // PostgreSQL: eastus2 reports zone-redundant HA disabled at region level although the SKU lists it.
 assert.deepEqual(
   [section(live).details.eastus2.postgresql.regionZoneRedundantHa, section(live).details.eastus2.postgresql.skuZoneRedundantHa],
@@ -277,9 +282,9 @@ assert.deepEqual(section(restricted).details.centralus.vmSizes[0].reasons, [
 ]);
 assert.equal(restricted.regionalPlan.status, "blocked", "eastus2 already fails zones; nothing is left.");
 
-// 4. No quota: the real capture (family limit 0) fails once a required count is known; without a node count it is
-// a review item, and requiredVcpus overrides the derived count.
-assert.equal(checkOf(live.regionalPlan, "centralus", "quota.workload.headroom").classification, "fail");
+// 4. No quota: the real capture (family limit 0) blocks deployment once a required count is known; without a node
+// count it is a review item, and requiredVcpus overrides the derived count.
+assert.equal(checkOf(live.regionalPlan, "centralus", "quota.workload.headroom").classification, "blocks-deploy");
 const overridden = regionalInput();
 overridden.regionalRequirements.requiredVcpus = 8;
 const override = run(variant("override", (responses) => grantQuota(responses, "8")), { regional: overridden });
@@ -684,7 +689,7 @@ assert.equal(lifecycleRegion(unknownRun, "gpt-4o-mini").classification, "fail");
 assert.match(lifecycleRegion(unknownRun, "gpt-4o-mini").summary, /gpt-4o-mini 2099-01-01 with DataZoneStandard is unavailable/);
 
 // 12. Two-tier vCPU quota: a deployment needs headroom in its VM family AND in Total Regional vCPUs ("cores"). The
-// plan blocks when either is short and names the tier that binds.
+// plan lists a deployment blocker when either is short and names the tier that binds (B3-1: planning goes on).
 function setQuota(responses, family, regional) {
   for (const role of Object.keys(responses)) {
     for (const [key, rows] of Object.entries(responses[role])) {
@@ -704,19 +709,36 @@ assert.deepEqual(section(regionalShort).details.centralus.vcpuQuota.families, [
 assert.deepEqual(section(regionalShort).details.centralus.vcpuQuota.regional, { limit: 10, currentValue: 4, available: 6 });
 assert.equal(regionEvidence(regionalShort, "centralus").quota.available, 6);
 assert.equal(regionEvidence(regionalShort, "centralus").quota.limitedBy, "Total Regional vCPUs");
-assert.equal(regionalShort.regionalPlan.status, "blocked");
+assert.equal(regionalShort.regionalPlan.status, "review-required");
 for (const region of ["eastus2", "centralus"]) {
   const quotaCheck = checkOf(regionalShort.regionalPlan, region, "quota.workload.headroom");
-  assert.equal(quotaCheck.classification, "fail");
+  assert.equal(quotaCheck.classification, "blocks-deploy");
   assert.match(quotaCheck.summary, /^Quota headroom is insufficient: 6 vCPUs available \(limited by Total Regional vCPUs\), 12 required\./);
 }
 // The reverse: the family is short (8 free) while the regional total has 96 free.
 const familyShort = run(variant("family-short", (responses) => setQuota(responses, 8, 100)));
-assert.equal(familyShort.regionalPlan.status, "blocked");
+assert.equal(familyShort.regionalPlan.status, "review-required");
 assert.match(
   checkOf(familyShort.regionalPlan, "centralus", "quota.workload.headroom").summary,
   /8 vCPUs available \(limited by standardDDSv5Family vCPUs\), 12 required/,
 );
+// B3-1: the shortfall blocks deployment, not planning: Central US stays selected and the plan lists the blocker.
+assert.equal(familyShort.regionalPlan.selectedPrimary?.region, "centralus");
+assert.deepEqual(
+  familyShort.regionalPlan.deploymentBlockers.map(({ region, id, limitedBy }) => [region, id, limitedBy]),
+  [["centralus", "quota.workload.headroom", "standardDDSv5Family vCPUs"]],
+);
+// B3-21: an exact fit (12 of 12) for AKS is a review item, not a pass: upgrades add surge nodes.
+const exactFit = run(variant("exact-fit", (responses) => setQuota(responses, 12, 100)));
+const exactCheck = checkOf(exactFit.regionalPlan, "centralus", "quota.workload.headroom");
+assert.equal(exactCheck.classification, "review");
+assert.match(exactCheck.summary, /exact fit: 12 vCPUs available \(limited by standardDDSv5Family vCPUs\), 12 required\. AKS upgrades add surge nodes/);
+assert.equal(exactFit.regionalPlan.status, "review-required");
+assert.ok(exactFit.regionalPlan.reviewItems.some(({ id, region }) => id === "quota.workload.headroom" && region === "centralus"));
+// B3-20: the summary shows both quota tiers, including Total Regional vCPUs.
+const exactSummary = redactedSummary(exactFit.document).environments.prod.regions.find(({ region }) => region === "centralus");
+assert.deepEqual(exactSummary.vcpuQuota.totalRegional, { limit: 100, used: 4, available: 96 });
+assert.deepEqual(exactSummary.vcpuQuota.families, [{ family: "standardDDSv5Family", limit: 12, used: 0, available: 12 }]);
 // Both have headroom: the check passes.
 const bothFine = run(variant("both-fine", (responses) => setQuota(responses, 100, 100)));
 assert.equal(checkOf(bothFine.regionalPlan, "centralus", "quota.workload.headroom").classification, "pass");

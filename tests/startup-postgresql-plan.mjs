@@ -188,14 +188,23 @@ assert.equal(
   "fail",
 );
 
-const quotaFailure = candidateByRegion(
-  planWith(["evidence.1.quota.status", "shortage"]),
-  "centralus",
-);
+// B3-1: a quota shortfall blocks deployment, not selection: centralus stays eligible and selected, and the plan
+// lists the shortfall as a deployment blocker.
+const quotaShortPlan = planWith(["evidence.1.quota.status", "shortage"]);
+const quotaFailure = candidateByRegion(quotaShortPlan, "centralus");
 assert.equal(
   checkById(quotaFailure, POSTGRESQL_CHECK_IDS.quota).classification,
-  "fail",
+  "blocks-deploy",
 );
+assert.equal(quotaFailure.disposition, "eligible");
+assert.equal(quotaShortPlan.selectedRegion, "centralus");
+assert.deepEqual(
+  quotaShortPlan.deploymentBlockers.map(({ region, code }) => [region, code]),
+  [["centralus", "postgresql.quota.shortage"]],
+);
+assert.equal(planPostgresql(base).deploymentBlockers, undefined, "No blocker list without a shortfall.");
+// A capability gap still rejects the region: an unsupported extension leaves centralus rejected.
+assert.equal(candidateByRegion(planWith(["evidence.1.supportedExtensions", ["pgcrypto"]]), "centralus").disposition, "rejected");
 const quotaUnknown = candidateByRegion(
   planWith(["evidence.1.quota.status", "unknown"]),
   "centralus",

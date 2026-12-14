@@ -420,6 +420,94 @@ const tooOld = planRegions(withObservedAt(baseInput, hours(-baseInput.maxEvidenc
 assert.deepEqual(freshnessOf(tooOld), ["stale"], "Older than the window: stale.");
 assert.notEqual(tooOld.status, "ready");
 
+// B3-1: a quota shortfall blocks deployment, not planning. The region stays eligible, the plan is review-required
+// and names the shortfall and the tier that binds; a missing capability still blocks planning.
+const shortQuota = { quota: { required: 12, available: 0, unit: "vCPUs", limitedBy: "standardDDSv5Family vCPUs" } };
+const quotaShortInput = fixtureInput({
+  requirementOverrides: { primaryCandidates: ["eastus2", "centralus"], secondaryCandidates: [] },
+  regionEvidenceOverrides: { eastus2: shortQuota, centralus: shortQuota },
+});
+const quotaShortPlan = planRegions(quotaShortInput);
+validateDocument(planSchema, quotaShortPlan);
+assert.equal(quotaShortPlan.status, "review-required");
+assert.ok(quotaShortPlan.selectedPrimary, "A quota shortfall leaves a selected primary region.");
+assert.equal(quotaShortPlan.selectedPrimary.disposition, "eligible");
+assert.equal(checkById(quotaShortPlan.selectedPrimary, "quota.workload.headroom").classification, "blocks-deploy");
+assert.match(
+  checkById(quotaShortPlan.selectedPrimary, "quota.workload.headroom").summary,
+  /^Quota headroom is insufficient: 0 vCPUs available \(limited by standardDDSv5Family vCPUs\), 12 required\. This blocks deployment, not planning/,
+);
+assert.deepEqual(quotaShortPlan.deploymentBlockers, [
+  {
+    region: quotaShortPlan.selectedPrimary.region,
+    role: "primary",
+    id: "quota.workload.headroom",
+    summary: checkById(quotaShortPlan.selectedPrimary, "quota.workload.headroom").summary,
+    limitedBy: "standardDDSv5Family vCPUs",
+  },
+]);
+assert.ok(
+  quotaShortPlan.requiredActions.some(
+    ({ id, type }) => id === `quota.workload.headroom.resolve.${quotaShortPlan.selectedPrimary.region}` && type === "support",
+  ),
+  "The shortfall keeps its support action.",
+);
+assert.equal(basePlan.deploymentBlockers, undefined, "No blocker list without a shortfall.");
+// Among eligible regions, one with quota is preferred over one that must wait for quota.
+const oneShort = planRegions(
+  fixtureInput({
+    requirementOverrides: { primaryCandidates: ["eastus2", "centralus"], secondaryCandidates: [] },
+    regionEvidenceOverrides: { eastus2: shortQuota },
+  }),
+);
+assert.equal(oneShort.selectedPrimary.region, "centralus");
+assert.equal(oneShort.deploymentBlockers, undefined);
+// A recovery region with a quota shortfall stays the recommendation; its shortfall is a deployment blocker too.
+const coolShort = planRegions(
+  fixtureInput({
+    startupOverrides: {
+      reliability: { regionalMode: "cool-infrastructure", rtoMinutes: 240, rpoMinutes: 60, failoverOwnerConfirmed: true },
+    },
+    requirementOverrides: { primaryCandidates: ["eastus2"], secondaryCandidates: ["centralus"] },
+    regionEvidenceOverrides: { eastus2: shortQuota, centralus: shortQuota },
+  }),
+);
+validateDocument(planSchema, coolShort);
+assert.equal(coolShort.status, "review-required");
+assert.equal(coolShort.selectedPrimary?.region, "eastus2");
+assert.equal(coolShort.secondaryRecommendation?.region, "centralus");
+assert.deepEqual(
+  coolShort.deploymentBlockers.map(({ region, role, limitedBy }) => [region, role, limitedBy]),
+  [
+    ["eastus2", "primary", "standardDDSv5Family vCPUs"],
+    ["centralus", "secondary", "standardDDSv5Family vCPUs"],
+  ],
+);
+// Capability gaps still block planning: a missing service, absent zones or an ineligible SKU reject the region.
+for (const [label, gap] of [
+  ["service", { availableServices: [] }],
+  ["zones", { availabilityZonesSupported: false }],
+]) {
+  const gapPlan = planRegions(
+    fixtureInput({
+      requirementOverrides: { primaryCandidates: ["eastus2"], secondaryCandidates: [] },
+      regionEvidenceOverrides: { eastus2: { ...gap, ...shortQuota } },
+    }),
+  );
+  assert.equal(gapPlan.status, "blocked", `A ${label} gap blocks planning.`);
+  assert.equal(gapPlan.selectedPrimary, null, `A ${label} gap selects no region.`);
+}
+
+// B3-21: an exact quota fit warns only for AKS (upgrade surge nodes); for Container Apps it passes.
+const exactFit = planRegions(
+  fixtureInput({
+    requirementOverrides: { primaryCandidates: ["eastus2"], secondaryCandidates: [] },
+    regionEvidenceOverrides: { eastus2: { quota: { required: 12, available: 12, unit: "vCPUs" } } },
+  }),
+);
+assert.equal(exactFit.workloadSelection.computeProfile, "container-apps");
+assert.equal(checkById(exactFit.selectedPrimary, "quota.workload.headroom").classification, "pass");
+
 const source = readFileSync(script, "utf8");
 assert.doesNotMatch(source, /node:(?:child_process|http|https)/);
 assert.doesNotMatch(

@@ -13,11 +13,12 @@ The facts follow the Phase B scenario sheet for Lumora, a fictitious startup.
 |---|---|---|---|
 | `scenario-2-rds-source-assessment.synthetic.json` | 2, migration from AWS | Amazon RDS for PostgreSQL 15.8, 38 GiB used, database `lumora`, `vector` 0.7.0 and `pg_trgm` 1.6, 142 tables, 310 indexes, 6 roles, 180 peak connections, 900 peak TPS, logical replication on | `sourceAssessment` of a PostgreSQL migration plan input |
 | `scenario-2-ecr-cicd-source-assessment.synthetic.json` | 2, migration from AWS | Amazon ECR with three images (web, worker, cron; cron unsigned and without an SBOM), GitHub Actions with OIDC, digest-bound nonprod and prod targets | `sourceAssessment` of a container image and CI/CD plan input |
-| `scenario-3-gcp-connectivity-source-assessment.synthetic.json` | 3, dual-cloud with Google Cloud | HA Cloud VPN in us-east4, 10.50.0.0/16, BGP ASN 64514, MTU 1400, Cloud SQL private access, DNS zone `db.lumora.internal`, Cloud NAT, egress only TCP 5432 from 10.10.0.0/16 | `sourceAssessment` of a connectivity plan input |
-| `scenario-3-azure-connectivity-target-evidence.synthetic.json` | 3, dual-cloud with Google Cloud | Azure side: redundant VPN gateway in East US 2, 10.10.0.0/16, BGP ASN 65515, MTU 1400 | `target` of a connectivity plan input |
-| `scenario-3-latency-measurements.synthetic.json` | 3, dual-cloud with Google Cloud | Round-trip time from an AKS node subnet to the Cloud SQL private IP over the VPN: 600 samples, p95 under the 15 ms budget, no loss, both tunnels with BGP established | Context for the latency decision; no SSLZ schema has a latency field yet |
+| `scenario-3-gcp-connectivity-source-assessment.synthetic.json` | 3, dual-cloud with Google Cloud | HA Cloud VPN in us-east4, 10.50.0.0/16, BGP ASN 64514, MTU 1400, Cloud SQL private access, DNS zone `db.lumora.internal`, Cloud NAT, egress only TCP 5432 from the AKS node subnet 10.10.1.0/24 (what the recorded review allows) | `sourceAssessment` of a connectivity plan input |
+| `scenario-3-azure-connectivity-target-evidence.synthetic.json` | 3, dual-cloud with Google Cloud | Azure side: redundant VPN gateway in Central US, 10.10.0.0/16 (also its route owner), BGP ASN 65515, MTU 1400, NSG enforcement, egress only TCP 5432 to the Cloud SQL private IP /32 | `target` of a connectivity plan input |
+| `scenario-3-latency-measurements.synthetic.json` | 3, dual-cloud with Google Cloud | Round-trip time from the AKS node subnet in Central US to the Cloud SQL private IP over the VPN: 600 samples, p95 under the 15 ms budget, no loss, both tunnels with BGP established | Context for the latency decision; no SSLZ schema has a latency field yet |
 
-**Rerun timing.** The files are observed on 2026-12-14 09:00 UTC and expire 24 hours later. For a later rerun:
+**Rerun timing.** Regenerated for D5 (finding B3-12): the files are observed on 2026-12-14 12:00 UTC and expire on
+2026-12-21 12:00 UTC. The Azure side is Central US, the region the founder chooses. For a later rerun:
 - **Option 1:** set the plan input's `maxAssessmentAgeHours` to cover the gap.
 - **Option 2:** regenerate the files with new timestamps.
 

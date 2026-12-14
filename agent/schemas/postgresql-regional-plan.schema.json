@@ -80,7 +80,7 @@
               "required": ["code", "classification", "summary"],
               "properties": {
                 "code": { "$ref": "#/$defs/reference" },
-                "classification": { "enum": ["fail", "unresolved", "review"] },
+                "classification": { "enum": ["fail", "unresolved", "review", "blocks-deploy"] },
                 "summary": { "type": "string", "minLength": 1 }
               }
             }
@@ -152,6 +152,21 @@
     "deploymentBoundary": { "const": "planning-only" },
     "azureOperations": { "const": "none" },
     "capacityReservationClaimed": { "const": false },
+    "deploymentBlockers": {
+      "description": "B3-1: present only when the selected region is short of quota. A shortfall blocks deployment, not selection or IaC generation; deploy readiness still requires every check to pass.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["region", "code", "summary"],
+        "properties": {
+          "region": { "$ref": "#/$defs/region" },
+          "code": { "$ref": "#/$defs/reference" },
+          "summary": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "reviewItems": {
       "description": "Present only when the selected region has items to review before deploy (extensions, recovery minimums, quota, capacity, cost, exact minor version). They do not block selection; deploy readiness still requires every check to pass.",
       "type": "array",
@@ -203,7 +218,7 @@
             "workload.postgresql.provider-parity"
           ]
         },
-        "classification": { "enum": ["pass", "fail", "unresolved", "review"] },
+        "classification": { "enum": ["pass", "fail", "unresolved", "review", "blocks-deploy"] },
         "freshness": { "enum": ["current", "stale", "not-applicable"] },
         "evidenceTimestamp": {
           "oneOf": [

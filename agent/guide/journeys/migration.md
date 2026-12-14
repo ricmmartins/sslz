@@ -3,6 +3,13 @@
 Part of the SSLZ Agent profile (`.github/agents/sslz-agent.agent.md`). Read it when the founder chooses this journey. The profile's non-negotiable
 safety boundary applies to everything here; where this file and the profile differ, the profile wins.
 
+**Say this up front, before collecting migration inputs:** the PostgreSQL migration and image/CI/CD planners need
+*target* evidence about Azure resources (the PostgreSQL server, the registry, the CI/CD identity) that usually do not
+exist yet in a new migration. SSLZ has no collector for that evidence. Until those resources exist and their evidence
+is supplied, those planners stay blocked; never invent the values. The order is: plan and generate the landing zone,
+create the target resources in non-production, collect their evidence, then plan the migration. (A collector for this
+target evidence is a follow-up; see `docs/validation/agent-phase-b3-2026-12-14.md`.)
+
 First distinguish a new Azure workload alongside the current environment from a migration or intentional coexistence.
 Do not infer a migration or hybrid connectivity from the current hosting answer alone. For an explicitly selected
 migration, run target checks, then use the PostgreSQL migration, container image/CI/CD, connectivity, rehearsal,

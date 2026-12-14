@@ -170,6 +170,12 @@ const approved = [
   `node scripts/startup-workload-plan.mjs plan --input ${OUT}/startup-input.json --output json > ${OUT}/workload-plan.json`,
   `node scripts/startup-iac-plan.mjs generate --input ${OUT}/iac-input.json --provider both --output-dir ${OUT}`,
   "node scripts/startup-regional-evidence.mjs --help",
+  // B3-6, B3-9, B3-13, B3-4: answers as one single-quoted argument or a file, saved plans, the builder, the digests.
+  `node scripts/startup-input-write.mjs --kind iac-settings --output ${OUT}/iac-settings.json --answers '{"planId": "x", "note": "a b"}'`,
+  `node scripts/startup-input-write.mjs --kind connectivity --answers-file ${OUT}/source/answers.json --output ${OUT}/connectivity-input.json`,
+  `node scripts/startup-regional-plan.mjs plan --input ${OUT}/regional-input.json --evidence ${OUT}/regional-evidence.json --evidence-environment prod --save ${OUT}/regional-plan-prod.json`,
+  `node scripts/startup-iac-input-build.mjs build --workload-plan ${OUT}/workload-plan.json --regional-plan ${OUT}/regional-plan-prod.json --postgresql-plan ${OUT}/postgresql-plan.json --settings ${OUT}/iac-settings.json --output ${OUT}/iac-input.json --preflight ${OUT}/preflight.json`,
+  `node scripts/startup-connectivity-digest.mjs digest --source-assessment ${OUT}/source/gcp.json --target ${OUT}/source/azure.json`,
 ];
 for (const command of approved) assert.equal(decide(command), "allow", command);
 const prompted = [
@@ -186,6 +192,11 @@ const prompted = [
   `node scripts/startup-status.mjs; rm -rf ${OUT}`,
   "node scripts/startup-status.mjs && git check-ignore .sslz",
   `node scripts/startup-regional-plan.mjs plan --input /etc/passwd`,
+  `node scripts/startup-input-write.mjs --kind startup --output ${OUT}/x.json --answers '{"a": 1}' ; rm -rf ${OUT}`,
+  `node scripts/startup-input-write.mjs --kind startup --output ${OUT}/x.json --answers "{\\"a\\": \\"$HOME\\"}"`,
+  `node scripts/startup-input-write.mjs --kind startup --output ${OUT}/x.json --answers-file /etc/passwd`,
+  `node scripts/startup-regional-plan.mjs plan --input ${OUT}/regional-input.json --save /tmp/plan.json`,
+  `node scripts/startup-connectivity-digest.mjs digest --source-assessment ~/gcp.json --target ${OUT}/azure.json`,
 ];
 for (const command of prompted) assert.equal(decide(command), "prompt", command);
 assert.equal(decide("node scripts/startup-status.mjs", "/tmp/anywhere"), "prompt", "An unsafe output folder approves nothing.");
