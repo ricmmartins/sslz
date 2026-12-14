@@ -1931,6 +1931,19 @@ function defenderWorkspaceUsesSharedSubscription(plan, selection) {
   );
 }
 
+// D6 (B3-18): each environment's VNet; plans generated before D6 used the primary VNet for both.
+function planVnetCidr(plan, environmentName) {
+  return (
+    plan.decisionModel.regional.environmentVnetCidrs?.[environmentName] ??
+    plan.decisionModel.regional.primary.vnetCidr
+  );
+}
+
+// D6 (B3-15): the Defender for Servers plan; absent means the template default, P2.
+function planDefenderForServersPlan(plan) {
+  return plan.decisionModel.configuration.defenderForServersPlan ?? "P2";
+}
+
 function expectedBicepParameters(plan, selection) {
   const configuration = plan.decisionModel.configuration;
   const paidPlans = plan.decisionModel.paidPlans;
@@ -1948,7 +1961,7 @@ function expectedBicepParameters(plan, selection) {
       configuration.monthlyBudgetAmounts[selection.target.name],
     budgetAlertEmails: ["budget-alerts@example.invalid"],
     deployNetworking: configuration.deployNetworking,
-    vnetAddressPrefix: plan.decisionModel.regional.primary.vnetCidr,
+    vnetAddressPrefix: planVnetCidr(plan, selection.target.name),
     appSubnetDelegation: configuration.appSubnetDelegation,
     aksIngressMode: configuration.aksIngressMode,
     aksIngressFrontendPort: configuration.aksIngressFrontendPort,
@@ -1959,6 +1972,9 @@ function expectedBicepParameters(plan, selection) {
     aksIngressReservedNsgPriorities:
       configuration.aksIngressReservedNsgPriorities,
     enableDefenderForServers: paidPlans.defenderForServers,
+    ...(configuration.defenderForServersPlan
+      ? { defenderForServersPlan: configuration.defenderForServersPlan }
+      : {}),
     enableDefenderForContainers: paidPlans.defenderForContainers,
     enableDefenderForDatabases: paidPlans.defenderForDatabases,
     enableDefenderForKeyVault: paidPlans.defenderForKeyVault,
@@ -2179,7 +2195,7 @@ function expectedTerraformVariables(plan, selection) {
     monthly_budget_amount:
       configuration.monthlyBudgetAmounts[selection.target.name],
     deploy_networking: configuration.deployNetworking,
-    vnet_address_prefix: plan.decisionModel.regional.primary.vnetCidr,
+    vnet_address_prefix: planVnetCidr(plan, selection.target.name),
     app_subnet_delegation: configuration.appSubnetDelegation,
     aks_ingress_mode: configuration.aksIngressMode,
     aks_ingress_frontend_port: configuration.aksIngressFrontendPort,
@@ -2190,6 +2206,9 @@ function expectedTerraformVariables(plan, selection) {
     aks_ingress_reserved_nsg_priorities:
       configuration.aksIngressReservedNsgPriorities,
     enable_defender_for_servers: paidPlans.defenderForServers,
+    ...(configuration.defenderForServersPlan
+      ? { defender_for_servers_plan: configuration.defenderForServersPlan }
+      : {}),
     enable_defender_for_containers: paidPlans.defenderForContainers,
     enable_defender_for_databases: paidPlans.defenderForDatabases,
     enable_defender_for_key_vault: paidPlans.defenderForKeyVault,
@@ -4358,7 +4377,9 @@ function expectedNetworkTopology(decision, subscriptionId, resourceGroupName) {
             `/providers/Microsoft.Network/networkSecurityGroups/nsg-${name}`
           ).toLowerCase(),
         delegations:
-          name === "snet-app" ? [decision.appSubnetDelegation] : [],
+          name === "snet-app" && decision.appSubnetDelegation !== "none"
+            ? [decision.appSubnetDelegation]
+            : [],
         provisioningState: "Succeeded",
       })),
     networkSecurityGroups: Object.keys(rules)
@@ -4665,7 +4686,7 @@ function postDeploymentChecks(manifest, runner) {
       defenderMap.get(name)?.pricingTier === tier &&
       (name !== "VirtualMachines" ||
         tier !== "Standard" ||
-        defenderMap.get(name)?.subPlan === "P2") &&
+        defenderMap.get(name)?.subPlan === decision.defenderForServersPlan) &&
       (name !== "StorageAccounts" ||
         (tier === "Standard"
           ? defenderMap.get(name)?.subPlan === "DefenderForStorageV2"
@@ -4880,6 +4901,7 @@ function verificationDecision(manifest) {
     logRetentionInDays: manifest.planDecision.logRetentionInDays,
     logDailyQuotaGb: manifest.planDecision.logDailyQuotaGb,
     paidPlans: manifest.planDecision.paidPlans,
+    defenderForServersPlan: manifest.planDecision.defenderForServersPlan,
   };
 }
 
@@ -4892,9 +4914,10 @@ function withVerificationDecision(manifest, plan) {
       monthlyBudgetAmount:
         plan.decisionModel.configuration.monthlyBudgetAmounts[environment],
       deployNetworking: plan.decisionModel.configuration.deployNetworking,
-      vnetAddressPrefix: plan.decisionModel.regional.primary.vnetCidr,
+      vnetAddressPrefix: planVnetCidr(plan, environment),
       appSubnetDelegation:
         plan.decisionModel.configuration.appSubnetDelegation,
+      defenderForServersPlan: planDefenderForServersPlan(plan),
       logRetentionInDays: plan.decisionModel.configuration.logRetentionInDays,
       logDailyQuotaGb: plan.decisionModel.configuration.logDailyQuotaGb,
       paidPlans: plan.decisionModel.paidPlans,

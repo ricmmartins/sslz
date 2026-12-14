@@ -263,12 +263,22 @@ function defenderDecision(input) {
       reason: "A new workspace placement needs a region.",
     });
   }
+  // B3-11: the Defender for Servers plan tier; P2 (the template default) when Defender for Servers is on and none is recorded.
+  if (defender.serversPlan && !workspaceRequired) {
+    throw new Error("security.defender.serversPlan is set, but Defender for Servers is off (paidPlans.defenderForServers).");
+  }
   return {
     decision: {
       status: unresolved.length ? "placement-required" : "recorded",
       source: "founder-decision",
       workspaceRequired,
       paidPlans: structuredClone(defender.paidPlans),
+      ...(workspaceRequired
+        ? {
+            serversPlan: defender.serversPlan ?? "P2",
+            serversPlanSource: defender.serversPlan ? "founder-decision" : "template-default",
+          }
+        : {}),
       workspacePlacement: structuredClone(placement),
     },
     unresolved,

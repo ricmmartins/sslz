@@ -347,11 +347,14 @@ resource "azurerm_subnet" "app" {
   virtual_network_name = azurerm_virtual_network.this.name
   address_prefixes     = [local.subnets.app.address_prefix]
 
-  delegation {
-    name = "delegation-web"
-    service_delegation {
-      name    = var.app_subnet_delegation
-      actions = var.app_subnet_delegation == "Microsoft.Web/serverFarms" ? ["Microsoft.Network/virtualNetworks/subnets/action"] : []
+  dynamic "delegation" {
+    for_each = var.app_subnet_delegation == "none" ? [] : [var.app_subnet_delegation]
+    content {
+      name = "delegation-web"
+      service_delegation {
+        name    = delegation.value
+        actions = delegation.value == "Microsoft.Web/serverFarms" ? ["Microsoft.Network/virtualNetworks/subnets/action"] : []
+      }
     }
   }
 }

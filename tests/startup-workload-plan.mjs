@@ -410,4 +410,24 @@ assert.throws(
   /workspacePlacement\.mode/,
 );
 
+// B3-11: the Defender for Servers plan tier is recorded; P2 (the template default) when none is given.
+{
+  assert.equal(baseInput.security.defender.paidPlans.defenderForServers, true);
+  const defaultPlan = planWorkload(baseInput).defenderDecision;
+  assert.deepEqual([defaultPlan.serversPlan, defaultPlan.serversPlanSource], ["P2", "template-default"]);
+  const planOne = structuredClone(baseInput);
+  planOne.security.defender.serversPlan = "P1";
+  const recorded = planWorkload(planOne).defenderDecision;
+  assert.deepEqual([recorded.serversPlan, recorded.serversPlanSource], ["P1", "founder-decision"]);
+  const serversOff = structuredClone(planOne);
+  serversOff.security.defender.paidPlans.defenderForServers = false;
+  serversOff.security.defender.workspacePlacement = { mode: "not-needed" };
+  assert.throws(() => planWorkload(serversOff), /serversPlan is set, but Defender for Servers is off/);
+  const invalid = structuredClone(baseInput);
+  invalid.security.defender.serversPlan = "P3";
+  assert.throws(() => planWorkload(invalid), /serversPlan/);
+  delete serversOff.security.defender.serversPlan;
+  assert.equal(planWorkload(serversOff).defenderDecision.serversPlan, undefined, "No plan tier when Defender for Servers is off.");
+}
+
 console.log("Startup workload planner fixture tests passed.");

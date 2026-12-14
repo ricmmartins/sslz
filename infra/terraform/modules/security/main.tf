@@ -24,7 +24,7 @@ resource "azurerm_security_center_subscription_pricing" "cspm" {
 resource "azurerm_security_center_subscription_pricing" "servers" {
   tier          = var.enable_defender_for_servers ? "Standard" : "Free"
   resource_type = "VirtualMachines"
-  subplan       = var.enable_defender_for_servers ? "P2" : null
+  subplan       = var.enable_defender_for_servers ? var.defender_for_servers_plan : null
 }
 
 # Defender for Containers

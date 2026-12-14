@@ -1669,6 +1669,74 @@ try {
     }
   }
 
+  // D6: B3-15 (Defender for Servers plan), B3-16 (no app subnet delegation for AKS), B3-18 (distinct VNets).
+  {
+    const parameterLines = (plan, name) =>
+      readFileSync(resolve(root, plan.artifacts.find((artifact) => basename(artifact.path) === name).path), "utf8");
+    const local = (options = {}) => {
+      const input = createInput({ regionalMode: "single-region-ready", ...options });
+      delete input.readinessEvidence;
+      delete input.deployment.defenderWorkspacePlacement;
+      return input;
+    };
+
+    // Defaults: Container Apps keeps its delegation, no plan parameter (template default P2), distinct VNets.
+    const base = generateIacPlan(local(), { providers: ["bicep", "terraform"], outputPath: `${outputRelative}-d6-base` });
+    const prodBicep = parameterLines(base, "prod-primary.local.bicepparam");
+    const nonprodBicep = parameterLines(base, "nonprod-primary.local.bicepparam");
+    assert.match(prodBicep, /^param vnetAddressPrefix = '10\.20\.0\.0\/16'$/m);
+    assert.match(nonprodBicep, /^param vnetAddressPrefix = '10\.21\.0\.0\/16'$/m, "Non-production gets its own /16.");
+    assert.match(parameterLines(base, "nonprod-primary.auto.tfvars"), /^vnet_address_prefix = "10\.21\.0\.0\/16"$/m);
+    assert.deepEqual(base.decisionModel.regional.environmentVnetCidrs, { prod: "10.20.0.0/16", nonprod: "10.21.0.0/16" });
+    assert.doesNotMatch(prodBicep, /defenderForServersPlan/, "No plan parameter without a founder choice.");
+    assert.doesNotMatch(prodBicep, /appSubnetDelegation = 'none'/);
+    const baseHandover = JSON.parse(readFileSync(resolve(root, base.scope.workloadHandover), "utf8"));
+    assert.equal(baseHandover.workload.defenderForServersPlan, "P2");
+    assert.deepEqual(baseHandover.landingZone.vnetCidrs, { prod: "10.20.0.0/16", nonprod: "10.21.0.0/16" });
+
+    // B3-15: the founder's plan reaches both providers; it needs Defender for Servers on.
+    const planOne = local();
+    planOne.deployment.defenderForServersPlan = "P1";
+    const p1 = generateIacPlan(planOne, { providers: ["bicep", "terraform"], outputPath: `${outputRelative}-d6-p1` });
+    assert.match(parameterLines(p1, "prod-primary.local.bicepparam"), /^param defenderForServersPlan = 'P1'$/m);
+    assert.match(parameterLines(p1, "prod-primary.auto.tfvars"), /^defender_for_servers_plan = "P1"$/m);
+    assert.equal(JSON.parse(readFileSync(resolve(root, p1.scope.workloadHandover), "utf8")).workload.defenderForServersPlan, "P1");
+    const planWithoutServers = local({ defenderForServers: false });
+    planWithoutServers.deployment.defenderForServersPlan = "P1";
+    assert.throws(
+      () => generateIacPlan(planWithoutServers, { providers: ["bicep"], outputPath: `${outputRelative}-d6-noservers` }),
+      /defenderForServersPlan is set, but Defender for Servers is off/,
+    );
+
+    // B3-16: AKS leaves the app subnet undelegated; B3-11: the probe path reaches the handover.
+    const aksIngressWithPath = structuredClone(publicAksIngress);
+    aksIngressWithPath.healthProbe.requestPath = "/healthz";
+    const aksInput = local({ aksIngress: aksIngressWithPath });
+    aksInput.deployment.services = aksInput.deployment.services.map((service) =>
+      service.type === "Microsoft.App/managedEnvironments"
+        ? { type: "Microsoft.ContainerService/managedClusters", purpose: "application compute" }
+        : service,
+    );
+    const aks = generateIacPlan(aksInput, { providers: ["bicep", "terraform"], outputPath: `${outputRelative}-d6-aks` });
+    assert.match(parameterLines(aks, "prod-primary.local.bicepparam"), /^param appSubnetDelegation = 'none'$/m);
+    assert.match(parameterLines(aks, "nonprod-primary.auto.tfvars"), /^app_subnet_delegation = "none"$/m);
+    const aksHandover = JSON.parse(readFileSync(resolve(root, aks.scope.workloadHandover), "utf8"));
+    assert.equal(aksHandover.workload.aksHealthProbeRequestPath, "/healthz");
+    assert.equal(aksHandover.landingZone.appSubnetDelegation, "none");
+
+    // B3-18 with a recovery region: non-production skips the recovery VNet's /16, and the cool foundation checks
+    // overlap against non-production's primary VNet (both are in non-production).
+    const cool = createInput();
+    delete cool.readinessEvidence;
+    delete cool.deployment.defenderWorkspacePlacement;
+    cool.regionalPlan.secondaryRecommendation.proposedVnetCidr = "10.21.0.0/16";
+    const coolPlan = generateIacPlan(cool, { providers: ["bicep"], outputPath: `${outputRelative}-d6-cool` });
+    assert.deepEqual(coolPlan.decisionModel.regional.environmentVnetCidrs, { prod: "10.20.0.0/16", nonprod: "10.22.0.0/16" });
+    const secondary = parameterLines(coolPlan, "nonprod-secondary.local.bicepparam");
+    assert.match(secondary, /^param primaryVnetAddressPrefix = '10\.22\.0\.0\/16'$/m);
+    assert.match(secondary, /^param secondaryVnetAddressPrefix = '10\.21\.0\.0\/16'$/m);
+  }
+
   const source = readFileSync(script, "utf8");
   assert.doesNotMatch(source, /\bterraform\s+apply\b/i);
   assert.doesNotMatch(source, /\bdeployment\s+(?:create|complete)\b/i);

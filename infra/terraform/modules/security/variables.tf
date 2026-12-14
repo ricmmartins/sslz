@@ -11,6 +11,16 @@ variable "enable_defender_for_servers" {
   type        = bool
   default     = false
 }
+
+variable "defender_for_servers_plan" {
+  description = "Defender for Servers plan when enabled: P1 or P2"
+  type        = string
+  default     = "P2"
+  validation {
+    condition     = contains(["P1", "P2"], var.defender_for_servers_plan)
+    error_message = "defender_for_servers_plan must be P1 or P2."
+  }
+}
 variable "enable_defender_for_containers" {
   description = "Enable Defender for Containers"
   type        = bool

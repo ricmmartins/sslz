@@ -92,6 +92,19 @@ function assemble(workloadPlan, regionalPlan, postgresqlPlan, settings) {
   if (!postgresqlSelected && postgresqlPlan) {
     throw new BuildError("The workload does not select PostgreSQL: leave out --postgresql-plan.");
   }
+  // B3-11, B3-15: the founder's Defender for Servers plan, recorded in the startup input, flows to the generator.
+  const defender = workloadPlan.defenderDecision;
+  const recordedPlan = defender?.serversPlanSource === "founder-decision" ? defender.serversPlan : undefined;
+  const settingsPlan = settings.deployment.defenderForServersPlan;
+  if (recordedPlan && settingsPlan && recordedPlan !== settingsPlan) {
+    throw new BuildError(
+      `The settings say Defender for Servers ${settingsPlan}, but the startup input records ${recordedPlan}. Correct one of them.`,
+    );
+  }
+  if (recordedPlan && settings.deployment.paidPlans?.defenderForServers !== true) {
+    throw new BuildError("The startup input records a Defender for Servers plan, but the settings turn Defender for Servers off.");
+  }
+  const defenderForServersPlan = settingsPlan ?? recordedPlan;
   return {
     schemaVersion: CURRENT_INPUT_VERSION,
     planId: settings.planId,
@@ -105,7 +118,11 @@ function assemble(workloadPlan, regionalPlan, postgresqlPlan, settings) {
     workloadPlan,
     regionalPlan,
     ...(postgresqlPlan ? { postgresqlPlan } : {}),
-    deployment: { proposedActions: [], ...settings.deployment },
+    deployment: {
+      proposedActions: [],
+      ...settings.deployment,
+      ...(defenderForServersPlan ? { defenderForServersPlan } : {}),
+    },
     approval: null,
   };
 }
@@ -132,6 +149,9 @@ function build(options) {
       }`,
       postgresqlPlan: postgresqlPlan ? `${postgresqlPlan.status}, ${postgresqlPlan.selectedRegion}` : null,
       terraformBackend: settings.deployment.terraformBackend ? "set" : "not set (Bicep only)",
+      defenderForServersPlan: input.deployment.paidPlans?.defenderForServers
+        ? input.deployment.defenderForServersPlan ?? "P2 (template default)"
+        : "off",
     },
     deploymentBlockers: [
       ...(regionalPlan.deploymentBlockers ?? []).map(({ region, summary }) => ({ region, summary })),

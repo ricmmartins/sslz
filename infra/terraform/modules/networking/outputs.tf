@@ -37,3 +37,18 @@ output "aks_ingress_nsg_rules" {
   description = "Deterministic AKS ingress NSG rules"
   value       = local.aks_security_rules
 }
+
+output "vnet_address_space" {
+  description = "VNet address space"
+  value       = azurerm_virtual_network.this.address_space
+}
+
+output "app_subnet_delegations" {
+  description = "Service delegations on the app subnet; empty when app_subnet_delegation is none"
+  value       = [for delegation in azurerm_subnet.app.delegation : delegation.service_delegation[0].name]
+}
+
+output "app_subnet_delegation_actions" {
+  description = "Actions of each app subnet delegation"
+  value       = [for delegation in azurerm_subnet.app.delegation : delegation.service_delegation[0].actions]
+}

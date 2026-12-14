@@ -69,6 +69,10 @@
         "logDailyQuotaGb": {
           "type": "integer"
         },
+        "defenderForServersPlan": {
+          "description": "B3-15: the Defender for Servers plan when Defender for Servers is on. Absent means the template default, P2.",
+          "enum": ["P1", "P2"]
+        },
         "paidPlans": {
           "type": "object",
           "additionalProperties": false,

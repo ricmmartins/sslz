@@ -145,6 +145,17 @@ function validateAksIngressDecision(input) {
     }
   }
 
+  // B3-11: an optional HTTP path for the load balancer probe, recorded for the workload's Service annotation.
+  const requestPath = input.healthProbe.requestPath;
+  if (requestPath !== undefined) {
+    if (input.mode !== "public-azure-load-balancer") {
+      review("A health-probe request path applies only to public Azure Load Balancer ingress.");
+    }
+    if (typeof requestPath !== "string" || requestPath.length > 256 || !/^\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$/.test(requestPath)) {
+      review("The health-probe request path must be an absolute HTTP path such as /healthz.");
+    }
+  }
+
   const normalized = {
     mode: input.mode,
     serviceType: input.serviceType,
@@ -155,6 +166,7 @@ function validateAksIngressDecision(input) {
     healthProbe: {
       sourcePrefix: input.healthProbe.sourcePrefix,
       port: input.healthProbe.port,
+      ...(requestPath !== undefined ? { requestPath } : {}),
     },
     dataSourcePrefixes: [...input.dataSourcePrefixes].sort(),
     reservedNsgPriorities: reserved,

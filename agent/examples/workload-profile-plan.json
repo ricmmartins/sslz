@@ -77,6 +77,8 @@
       "defenderForResourceManager": true,
       "defenderForStorage": false
     },
+    "serversPlan": "P2",
+    "serversPlanSource": "template-default",
     "workspacePlacement": {
       "mode": "new",
       "environment": "prod",

@@ -251,9 +251,10 @@ Open `parameters/prod.local.bicepparam` and change these values (the `.local.` c
 Everything else has a default in `main.bicep`, so you can leave it out. To override a default, add a line `param <name> = <value>` to your `.local.bicepparam` file. The full list, with descriptions and allowed values, is in the `@description` comments in [`infra/bicep/main.bicep`](infra/bicep/main.bicep). The ones you are most likely to change:
 - `deployNetworking` — `true` by default. Set `false` to skip the VNet and networking resources.
 - `vnetAddressPrefix` — Must be a `/16`. Defaults to `10.0.0.0/16` for prod and `10.1.0.0/16` for nonprod.
-- `appSubnetDelegation` — Which Azure service is allowed to use the app subnet (`snet-app`). Keep the default `Microsoft.Web/serverFarms` for App Service or Functions. Use `Microsoft.App/environments` for Azure Container Apps. A subnet can be delegated to only one of them, so pick the one you will run.
+- `appSubnetDelegation` — Which Azure service is allowed to use the app subnet (`snet-app`). Keep the default `Microsoft.Web/serverFarms` for App Service or Functions. Use `Microsoft.App/environments` for Azure Container Apps. A subnet can be delegated to only one of them, so pick the one you will run. Use `none` to leave it undelegated, for example for AKS nodes.
 - `logRetentionInDays` (30-730, default 90) and `logDailyQuotaGb` (default 5, `-1` for unlimited).
 - `enableDefenderForServers`, `enableDefenderForContainers`, `enableDefenderForDatabases`, `enableDefenderForKeyVault` — Defender plans. Defaults depend on the environment.
+- `defenderForServersPlan` — `P2` by default. Set `P1` for the lower-cost Defender for Servers plan; it applies only when `enableDefenderForServers` is `true`.
 - `existingLogAnalyticsWorkspaceId` — Reuse an approved central workspace instead of creating one.
 
 ```bash

@@ -1124,6 +1124,15 @@ function assertSemanticInput(input, evaluatedAt) {
       throw new Error("The PostgreSQL plan has no selected region; resolve it before generating IaC.");
     }
   }
+  // B3-15: the Defender for Servers plan applies only when Defender for Servers is on.
+  if (input.deployment.defenderForServersPlan && input.deployment.paidPlans.defenderForServers !== true) {
+    throw new Error("defenderForServersPlan is set, but Defender for Servers is off (paidPlans.defenderForServers).");
+  }
+  // B3-18: production and non-production get distinct address spaces; fails here when none is free.
+  environmentVnetCidrs(
+    input.regionalPlan.selectedPrimary.proposedVnetCidr,
+    input.regionalPlan.requestedRegionalMode === "single-region-ready" ? null : (secondary?.proposedVnetCidr ?? null),
+  );
   if (
     input.deployment.logDailyQuotaGb !== -1 &&
     input.deployment.logDailyQuotaGb < 1
@@ -1334,6 +1343,28 @@ function regionalAttemptIdentity(decisionModel, provider, environment) {
   });
 }
 
+// B3-18: production keeps the regional plan's primary VNet; non-production gets the next /16 that overlaps neither it
+// nor the recovery-region VNet (which is deployed in non-production). The templates' own defaults are unchanged.
+function alignedSlash16(cidr) {
+  const match = /^(\d{1,3})\.(\d{1,3})\.0\.0\/16$/.exec(cidr ?? "");
+  if (!match || Number(match[1]) > 255 || Number(match[2]) > 255) return null;
+  return [Number(match[1]), Number(match[2])];
+}
+
+function environmentVnetCidrs(primaryCidr, secondaryCidr) {
+  const primary = alignedSlash16(primaryCidr);
+  if (!primary) {
+    throw new Error(`The primary VNet CIDR must be an aligned IPv4 /16 (the landing-zone subnet layout assumes /16): ${primaryCidr}.`);
+  }
+  const secondary = secondaryCidr ? alignedSlash16(secondaryCidr) : null;
+  for (let offset = 1; offset < 256; offset += 1) {
+    const second = (primary[1] + offset) % 256;
+    if (secondary && secondary[0] === primary[0] && secondary[1] === second) continue;
+    return { prod: primaryCidr, nonprod: `${primary[0]}.${second}.0.0/16` };
+  }
+  throw new Error(`No free /16 for non-production next to ${primaryCidr}.`);
+}
+
 function buildDecisionModel(input) {
   const primary = input.regionalPlan.selectedPrimary;
   const secondary =
@@ -1452,6 +1483,10 @@ function buildDecisionModel(input) {
         region: primary.region,
         vnetCidr: primary.proposedVnetCidr,
       },
+      environmentVnetCidrs: environmentVnetCidrs(
+        primary.proposedVnetCidr,
+        secondary?.proposedVnetCidr ?? null,
+      ),
       secondary: secondary
         ? {
             region: secondary.region,
@@ -1521,10 +1556,17 @@ function buildDecisionModel(input) {
       deployNetworking: input.deployment.deployNetworking,
       logRetentionInDays: input.deployment.logRetentionInDays,
       logDailyQuotaGb: input.deployment.logDailyQuotaGb,
+      // B3-16: AKS nodes need an undelegated subnet.
       appSubnetDelegation:
         input.workloadPlan.computeProfile === "container-apps"
           ? "Microsoft.App/environments"
-          : "Microsoft.Web/serverFarms",
+          : input.workloadPlan.computeProfile === "aks"
+            ? "none"
+            : "Microsoft.Web/serverFarms",
+      // B3-15: the founder's Defender for Servers plan; absent means the template default (P2).
+      ...(input.deployment.defenderForServersPlan
+        ? { defenderForServersPlan: input.deployment.defenderForServersPlan }
+        : {}),
       aksIngressMode:
         input.workloadPlan.aksIngress?.mode ?? "not-applicable",
       aksIngressFrontendPort:
@@ -1768,7 +1810,7 @@ function parameterValues(
       location: regionalTarget.region,
       companyName: decisionModel.configuration.companyName,
       environment: "nonprod",
-      primaryVnetAddressPrefix: decisionModel.regional.primary.vnetCidr,
+      primaryVnetAddressPrefix: decisionModel.regional.environmentVnetCidrs.nonprod,
       secondaryVnetAddressPrefix: regionalTarget.vnetCidr,
       appSubnetDelegation: decisionModel.configuration.appSubnetDelegation,
       logRetentionInDays: decisionModel.configuration.logRetentionInDays,
@@ -1802,7 +1844,7 @@ function parameterValues(
       decisionModel.configuration.monthlyBudgetAmounts[environment.name],
     budgetAlertEmails: notificationContacts.budgetAlertEmails,
     deployNetworking: decisionModel.configuration.deployNetworking,
-    vnetAddressPrefix: regionalTarget.vnetCidr,
+    vnetAddressPrefix: decisionModel.regional.environmentVnetCidrs[environment.name],
     appSubnetDelegation: decisionModel.configuration.appSubnetDelegation,
     aksIngressMode: decisionModel.configuration.aksIngressMode,
     aksIngressFrontendPort: decisionModel.configuration.aksIngressFrontendPort,
@@ -1815,6 +1857,9 @@ function parameterValues(
     aksIngressReservedNsgPriorities:
       decisionModel.configuration.aksIngressReservedNsgPriorities,
     enableDefenderForServers: decisionModel.paidPlans.defenderForServers,
+    ...(decisionModel.configuration.defenderForServersPlan
+      ? { defenderForServersPlan: decisionModel.configuration.defenderForServersPlan }
+      : {}),
     enableDefenderForContainers: decisionModel.paidPlans.defenderForContainers,
     enableDefenderForDatabases: decisionModel.paidPlans.defenderForDatabases,
     enableDefenderForKeyVault: decisionModel.paidPlans.defenderForKeyVault,
@@ -2898,7 +2943,9 @@ function workloadHandover(input, decisionModel, digest, quotaBlockers) {
     landingZone: {
       primaryRegion: decisionModel.regional.primary.region,
       primaryVnetCidr: decisionModel.regional.primary.vnetCidr,
+      vnetCidrs: decisionModel.regional.environmentVnetCidrs,
       secondaryRegion: decisionModel.regional.secondary?.region ?? null,
+      appSubnetDelegation: decisionModel.configuration.appSubnetDelegation,
     },
     workload: {
       computeProfile: decisionModel.profile.computeProfile,
@@ -2923,6 +2970,11 @@ function workloadHandover(input, decisionModel, digest, quotaBlockers) {
           }
         : null,
       paidPlans: decisionModel.paidPlans,
+      defenderForServersPlan: decisionModel.paidPlans.defenderForServers
+        ? (decisionModel.configuration.defenderForServersPlan ?? "P2")
+        : null,
+      // B3-11: the HTTP path the AKS Service's Azure Load Balancer probe should request, when recorded.
+      aksHealthProbeRequestPath: decisionModel.profile.aksIngress?.healthProbe?.requestPath ?? null,
     },
     deploymentBlockers: quotaBlockers,
     notGeneratedBySslz: [

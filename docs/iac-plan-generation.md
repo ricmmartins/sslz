@@ -51,6 +51,17 @@ The input and output contracts are:
 - [`agent/schemas/container-apps-cool-profile-manifest.schema.json`](/agent/schemas/container-apps-cool-profile-manifest.schema.json)
 - [`agent/schemas/terraform-plan-provenance.schema.json`](/agent/schemas/terraform-plan-provenance.schema.json)
 
+## Values the generator sets for the agent
+
+The templates' defaults are those of the classic deployment. The generator overrides three of them from the plan:
+
+- **VNet address spaces:** production uses the regional plan's primary VNet; non-production gets the next free `/16`
+  that overlaps neither production nor the recovery-region VNet. Both appear in `plan-summary.json`
+  (`decisionModel.regional.environmentVnetCidrs`) and in `workload-handover.json`.
+- **App subnet delegation:** `none` for AKS, `Microsoft.App/environments` for Container Apps.
+- **Defender for Servers plan:** the founder's `serversPlan` from the startup input (`P1` or `P2`), as
+  `defenderForServersPlan`. Without it the parameter is left out and the template's `P2` applies.
+
 ## Build the input from saved plans
 
 Save each plan with its planner's `--save`, write the founder's settings with `startup-input-write.mjs --kind
