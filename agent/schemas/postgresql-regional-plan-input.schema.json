@@ -67,8 +67,8 @@
       }
     },
     "evidence": {
+      "description": "Evidence per candidate region. May be empty when the planner runs with --evidence <collected evidence>, which replaces it; the planner refuses to plan with no evidence at all.",
       "type": "array",
-      "minItems": 1,
       "items": { "$ref": "#/$defs/evidence" }
     }
   },

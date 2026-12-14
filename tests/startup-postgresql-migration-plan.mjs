@@ -323,6 +323,22 @@ assert.doesNotMatch(
   /migration-user|BEGIN [A-Z ]+PRIVATE KEY/,
 );
 
+// C3 (Phase B2): an assessment observed after planningAt is current; one past the age window or expired is not.
+{
+  const at = (hours) => new Date(Date.parse(base.planningAt) + hours * 3600 * 1000).toISOString().replace(".000Z", "Z");
+  const basePlan = planWith();
+  const assessment = (plan) => checkById(plan, "migration.postgresql.assessment-current");
+  assert.equal(assessment(basePlan).freshness, "current");
+  const later = planWith(["sourceAssessment.observedAt", at(0.25)], ["sourceAssessment.expiresAt", at(24)]);
+  assert.equal(assessment(later).freshness, "current", "Evidence observed after planningAt is current.");
+  assert.equal(assessment(later).classification, assessment(basePlan).classification);
+  assert.equal(later.status, basePlan.status);
+  const old = planWith(["sourceAssessment.observedAt", at(-base.maxAssessmentAgeHours - 1)], ["sourceAssessment.expiresAt", at(24)]);
+  assert.equal(assessment(old).freshness, "stale");
+  const expiredBeforeObserved = planWith(["sourceAssessment.observedAt", at(0.25)], ["sourceAssessment.expiresAt", at(0.1)]);
+  assert.equal(assessment(expiredBeforeObserved).freshness, "stale");
+}
+
 console.log(
   `PostgreSQL migration planner tests passed for ${scenarios.length} synthetic scenarios.`,
 );

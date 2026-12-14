@@ -1118,7 +1118,7 @@ function targetRequiredMessage(environment = process.env) {
     ];
   }
   const restart =
-    "Restart through the launcher, which lists them by name and asks you to choose: bash scripts/start-sslz-agent.sh";
+    "Restart through the launcher, which lists them by name and asks you to choose: bash scripts/start-sslz-agent.sh --client claude (or copilot or codex, whichever assistant you use)";
   const account = readEvidence(["account", "show", "--output", "json"]);
   if (account.error || !account.value?.tenantId) {
     return [

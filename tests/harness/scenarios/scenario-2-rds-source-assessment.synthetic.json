@@ -1,0 +1,2339 @@
+{
+  "schemaVersion": "1.0.0",
+  "assessmentId": "synthetic.assessment.rds.lumora.phase-b3",
+  "observedAt": "2026-12-14T09:00:00Z",
+  "expiresAt": "2026-12-15T09:00:00Z",
+  "provider": "aws-rds",
+  "sourceType": "managed",
+  "engine": {
+    "family": "postgresql",
+    "major": 15,
+    "minor": 8
+  },
+  "size": {
+    "allocatedGiB": 100,
+    "usedGiB": 38,
+    "monthlyGrowthGiB": 2
+  },
+  "databases": [
+    {
+      "reference": "synthetic.database.lumora",
+      "sizeGiB": 38,
+      "encoding": "UTF8",
+      "locale": "en_US.UTF-8",
+      "collation": "en_US.UTF-8"
+    }
+  ],
+  "extensions": [
+    {
+      "name": "vector",
+      "version": "0.7.0",
+      "databaseReferences": [
+        "synthetic.database.lumora"
+      ]
+    },
+    {
+      "name": "pg_trgm",
+      "version": "1.6",
+      "databaseReferences": [
+        "synthetic.database.lumora"
+      ]
+    }
+  ],
+  "inventory": {
+    "schemas": [
+      {
+        "reference": "synthetic.schema.app",
+        "ownerReference": "synthetic.role.lumora_owner"
+      },
+      {
+        "reference": "synthetic.schema.search",
+        "ownerReference": "synthetic.role.lumora_owner"
+      },
+      {
+        "reference": "synthetic.schema.billing",
+        "ownerReference": "synthetic.role.lumora_owner"
+      },
+      {
+        "reference": "synthetic.schema.audit",
+        "ownerReference": "synthetic.role.lumora_owner"
+      }
+    ],
+    "tables": [
+      {
+        "reference": "synthetic.table.search.document_chunks",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 2016000,
+        "sizeGiB": 14.0,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.documents",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 18720000,
+        "sizeGiB": 6.5,
+        "partitioned": false,
+        "hasGeneratedColumns": true
+      },
+      {
+        "reference": "synthetic.table.audit.events",
+        "schemaReference": "synthetic.schema.audit",
+        "rowCount": 9216000,
+        "sizeGiB": 3.2,
+        "partitioned": true,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_003",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 160186,
+        "sizeGiB": 0.056,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_004",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 556600,
+        "sizeGiB": 0.193,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_005",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 405963,
+        "sizeGiB": 0.141,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_006",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 193621,
+        "sizeGiB": 0.067,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_007",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 334017,
+        "sizeGiB": 0.116,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_008",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 387379,
+        "sizeGiB": 0.135,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_009",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 42780,
+        "sizeGiB": 0.015,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_010",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 93678,
+        "sizeGiB": 0.033,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_011",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 366631,
+        "sizeGiB": 0.127,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_012",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 426859,
+        "sizeGiB": 0.148,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_013",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 343569,
+        "sizeGiB": 0.119,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_014",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 313667,
+        "sizeGiB": 0.109,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_015",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 130297,
+        "sizeGiB": 0.045,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_016",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 65257,
+        "sizeGiB": 0.023,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_017",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 87098,
+        "sizeGiB": 0.03,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_018",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 45777,
+        "sizeGiB": 0.016,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_019",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 460664,
+        "sizeGiB": 0.16,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_020",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 570624,
+        "sizeGiB": 0.198,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_021",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 470430,
+        "sizeGiB": 0.163,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_022",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 62935,
+        "sizeGiB": 0.022,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_023",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 565159,
+        "sizeGiB": 0.196,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_024",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 147766,
+        "sizeGiB": 0.051,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_025",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 138552,
+        "sizeGiB": 0.048,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_026",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 378692,
+        "sizeGiB": 0.131,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_027",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 201718,
+        "sizeGiB": 0.07,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_028",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 521642,
+        "sizeGiB": 0.181,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_029",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 365717,
+        "sizeGiB": 0.127,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_030",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 147244,
+        "sizeGiB": 0.051,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_031",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 131030,
+        "sizeGiB": 0.045,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_032",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 385145,
+        "sizeGiB": 0.134,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_033",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 58590,
+        "sizeGiB": 0.02,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_034",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 196128,
+        "sizeGiB": 0.068,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_035",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 506486,
+        "sizeGiB": 0.176,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_036",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 143183,
+        "sizeGiB": 0.05,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_037",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 407404,
+        "sizeGiB": 0.141,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_038",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 213932,
+        "sizeGiB": 0.074,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_039",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 124475,
+        "sizeGiB": 0.043,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_040",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 139123,
+        "sizeGiB": 0.048,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_041",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 414931,
+        "sizeGiB": 0.144,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_042",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 251077,
+        "sizeGiB": 0.087,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_043",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 447009,
+        "sizeGiB": 0.155,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_044",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 97354,
+        "sizeGiB": 0.034,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_045",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 173138,
+        "sizeGiB": 0.06,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_046",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 106401,
+        "sizeGiB": 0.037,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_047",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 226845,
+        "sizeGiB": 0.079,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_048",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 365530,
+        "sizeGiB": 0.127,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_049",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 374610,
+        "sizeGiB": 0.13,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_050",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 379418,
+        "sizeGiB": 0.132,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_051",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 425619,
+        "sizeGiB": 0.148,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_052",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 324384,
+        "sizeGiB": 0.113,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_053",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 215630,
+        "sizeGiB": 0.075,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_054",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 228330,
+        "sizeGiB": 0.079,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_055",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 78789,
+        "sizeGiB": 0.027,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_056",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 33108,
+        "sizeGiB": 0.011,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_057",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 207378,
+        "sizeGiB": 0.072,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_058",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 389357,
+        "sizeGiB": 0.135,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_059",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 353707,
+        "sizeGiB": 0.123,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_060",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 172936,
+        "sizeGiB": 0.06,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_061",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 155020,
+        "sizeGiB": 0.054,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_062",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 438781,
+        "sizeGiB": 0.152,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_063",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 351524,
+        "sizeGiB": 0.122,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_064",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 463200,
+        "sizeGiB": 0.161,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_065",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 78798,
+        "sizeGiB": 0.027,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_066",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 541177,
+        "sizeGiB": 0.188,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_067",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 381707,
+        "sizeGiB": 0.133,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_068",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 172113,
+        "sizeGiB": 0.06,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_069",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 364017,
+        "sizeGiB": 0.126,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_070",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 169097,
+        "sizeGiB": 0.059,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_071",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 492735,
+        "sizeGiB": 0.171,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_072",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 538499,
+        "sizeGiB": 0.187,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_073",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 463507,
+        "sizeGiB": 0.161,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_074",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 418591,
+        "sizeGiB": 0.145,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_075",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 289821,
+        "sizeGiB": 0.101,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_076",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 284427,
+        "sizeGiB": 0.099,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_077",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 161223,
+        "sizeGiB": 0.056,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_078",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 190932,
+        "sizeGiB": 0.066,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_079",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 195335,
+        "sizeGiB": 0.068,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_080",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 240860,
+        "sizeGiB": 0.084,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_081",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 570681,
+        "sizeGiB": 0.198,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_082",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 181045,
+        "sizeGiB": 0.063,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_083",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 279291,
+        "sizeGiB": 0.097,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_084",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 272219,
+        "sizeGiB": 0.095,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_085",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 345355,
+        "sizeGiB": 0.12,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_086",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 179184,
+        "sizeGiB": 0.062,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_087",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 365694,
+        "sizeGiB": 0.127,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_088",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 196008,
+        "sizeGiB": 0.068,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_089",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 170009,
+        "sizeGiB": 0.059,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_090",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 357708,
+        "sizeGiB": 0.124,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_091",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 267873,
+        "sizeGiB": 0.093,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_092",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 514368,
+        "sizeGiB": 0.179,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_093",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 216758,
+        "sizeGiB": 0.075,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_094",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 172771,
+        "sizeGiB": 0.06,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_095",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 117622,
+        "sizeGiB": 0.041,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_096",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 121440,
+        "sizeGiB": 0.042,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_097",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 133515,
+        "sizeGiB": 0.046,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_098",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 325252,
+        "sizeGiB": 0.113,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_099",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 402613,
+        "sizeGiB": 0.14,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_100",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 399436,
+        "sizeGiB": 0.139,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_101",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 431070,
+        "sizeGiB": 0.15,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_102",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 468060,
+        "sizeGiB": 0.163,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_103",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 165964,
+        "sizeGiB": 0.058,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_104",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 335967,
+        "sizeGiB": 0.117,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_105",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 146104,
+        "sizeGiB": 0.051,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_106",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 155577,
+        "sizeGiB": 0.054,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_107",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 133058,
+        "sizeGiB": 0.046,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_108",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 465458,
+        "sizeGiB": 0.162,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_109",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 542068,
+        "sizeGiB": 0.188,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_110",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 261177,
+        "sizeGiB": 0.091,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_111",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 211213,
+        "sizeGiB": 0.073,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_112",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 322943,
+        "sizeGiB": 0.112,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_113",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 501714,
+        "sizeGiB": 0.174,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_114",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 576228,
+        "sizeGiB": 0.2,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_115",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 311645,
+        "sizeGiB": 0.108,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_116",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 167953,
+        "sizeGiB": 0.058,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_117",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 280768,
+        "sizeGiB": 0.097,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_118",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 46395,
+        "sizeGiB": 0.016,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_119",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 363682,
+        "sizeGiB": 0.126,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_120",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 393870,
+        "sizeGiB": 0.137,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_121",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 385076,
+        "sizeGiB": 0.134,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_122",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 258958,
+        "sizeGiB": 0.09,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_123",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 571088,
+        "sizeGiB": 0.198,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_124",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 441606,
+        "sizeGiB": 0.153,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_125",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 36683,
+        "sizeGiB": 0.013,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_126",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 334452,
+        "sizeGiB": 0.116,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_127",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 412286,
+        "sizeGiB": 0.143,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_128",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 66758,
+        "sizeGiB": 0.023,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_129",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 487631,
+        "sizeGiB": 0.169,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_130",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 218550,
+        "sizeGiB": 0.076,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_131",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 560069,
+        "sizeGiB": 0.194,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_132",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 384188,
+        "sizeGiB": 0.133,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_133",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 320114,
+        "sizeGiB": 0.111,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_134",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 490720,
+        "sizeGiB": 0.17,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_135",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 65271,
+        "sizeGiB": 0.023,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_136",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 382843,
+        "sizeGiB": 0.133,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_137",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 316446,
+        "sizeGiB": 0.11,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_138",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 562632,
+        "sizeGiB": 0.195,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.search.table_139",
+        "schemaReference": "synthetic.schema.search",
+        "rowCount": 201096,
+        "sizeGiB": 0.07,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.billing.table_140",
+        "schemaReference": "synthetic.schema.billing",
+        "rowCount": 572112,
+        "sizeGiB": 0.199,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      },
+      {
+        "reference": "synthetic.table.app.table_141",
+        "schemaReference": "synthetic.schema.app",
+        "rowCount": 298665,
+        "sizeGiB": 0.104,
+        "partitioned": false,
+        "hasGeneratedColumns": false
+      }
+    ],
+    "partitions": [
+      {
+        "tableReference": "synthetic.table.audit.events",
+        "count": 24,
+        "types": [
+          "range"
+        ]
+      }
+    ],
+    "indexes": [
+      {
+        "tableReference": "synthetic.table.search.document_chunks",
+        "count": 6,
+        "types": [
+          "btree",
+          "hnsw"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.documents",
+        "count": 4,
+        "types": [
+          "btree",
+          "gin"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.audit.events",
+        "count": 4,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_003",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_004",
+        "count": 3,
+        "types": [
+          "btree",
+          "gin"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_005",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_006",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_007",
+        "count": 3,
+        "types": [
+          "btree",
+          "gin"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_008",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_009",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_010",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_011",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_012",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_013",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_014",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_015",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_016",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_017",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_018",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_019",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_020",
+        "count": 3,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_021",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_022",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_023",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_024",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_025",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_026",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_027",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_028",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_029",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_030",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_031",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_032",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_033",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_034",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_035",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_036",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_037",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_038",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_039",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_040",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_041",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_042",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_043",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_044",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_045",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_046",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_047",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_048",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_049",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_050",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_051",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_052",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_053",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_054",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_055",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_056",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_057",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_058",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_059",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_060",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_061",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_062",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_063",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_064",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_065",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_066",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_067",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_068",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_069",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_070",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_071",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_072",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_073",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_074",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_075",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_076",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_077",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_078",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_079",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_080",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_081",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_082",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_083",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_084",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_085",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_086",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_087",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_088",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_089",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_090",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_091",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_092",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_093",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_094",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_095",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_096",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_097",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_098",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_099",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_100",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_101",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_102",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_103",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_104",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_105",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_106",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_107",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_108",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_109",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_110",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_111",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_112",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_113",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_114",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_115",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_116",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_117",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_118",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_119",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_120",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_121",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_122",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_123",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_124",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_125",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_126",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_127",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_128",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_129",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_130",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_131",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_132",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_133",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_134",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_135",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_136",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_137",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_138",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.search.table_139",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.billing.table_140",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      },
+      {
+        "tableReference": "synthetic.table.app.table_141",
+        "count": 2,
+        "types": [
+          "btree"
+        ]
+      }
+    ],
+    "constraints": {
+      "primaryKeys": 142,
+      "foreignKeys": 96,
+      "unique": 31,
+      "check": 18
+    },
+    "sequences": 9,
+    "generatedColumns": [
+      "synthetic.column.documents.search_vector"
+    ],
+    "functions": {
+      "count": 7,
+      "languages": [
+        "sql",
+        "plpgsql"
+      ]
+    },
+    "triggers": 5,
+    "largeObjects": {
+      "count": 0,
+      "totalGiB": 0
+    }
+  },
+  "security": {
+    "roles": [
+      {
+        "reference": "synthetic.role.lumora_owner",
+        "login": false,
+        "superuser": false,
+        "replication": false
+      },
+      {
+        "reference": "synthetic.role.lumora_app",
+        "login": true,
+        "superuser": false,
+        "replication": false
+      },
+      {
+        "reference": "synthetic.role.lumora_readonly",
+        "login": true,
+        "superuser": false,
+        "replication": false
+      },
+      {
+        "reference": "synthetic.role.lumora_migrations",
+        "login": true,
+        "superuser": false,
+        "replication": false
+      },
+      {
+        "reference": "synthetic.role.lumora_reporting",
+        "login": true,
+        "superuser": false,
+        "replication": false
+      },
+      {
+        "reference": "synthetic.role.lumora_replication",
+        "login": true,
+        "superuser": false,
+        "replication": true
+      }
+    ],
+    "ownership": {
+      "ownedObjectCount": 478,
+      "distinctOwnerCount": 1
+    },
+    "rowLevelSecurity": {
+      "enabledTableCount": 0,
+      "policyCount": 0
+    }
+  },
+  "replication": {
+    "walLevel": "logical",
+    "logicalReplicationEnabled": true,
+    "maxReplicationSlots": 10,
+    "availableReplicationSlots": 10,
+    "replicaIdentityReady": true,
+    "slots": [],
+    "publications": []
+  },
+  "availability": {
+    "highAvailability": "multi-zone",
+    "readReplicas": 0,
+    "backupRetentionDays": 7,
+    "pointInTimeRecovery": true
+  },
+  "workload": {
+    "maxConnections": 400,
+    "peakConnections": 180,
+    "averageTps": 320,
+    "peakTps": 900,
+    "peakIops": 2600,
+    "maintenanceWindowReference": "synthetic.window.rds.lumora.sunday"
+  },
+  "network": {
+    "exposure": "private",
+    "connectivity": "planned",
+    "dnsReference": "synthetic.dns.rds.lumora",
+    "certificateReference": "synthetic.certificate.rds.lumora"
+  },
+  "identity": {
+    "authenticationModes": [
+      "postgresql-native"
+    ],
+    "identityProviderReference": "synthetic.identity.rds.lumora",
+    "secretReferences": [
+      "synthetic.secretref.rds.lumora.admin"
+    ]
+  },
+  "observability": {
+    "metricsReference": "synthetic.observability.rds.metrics",
+    "logsReference": "synthetic.observability.rds.logs",
+    "auditReference": "synthetic.observability.rds.audit"
+  },
+  "governance": {
+    "sourceOfTruth": "source",
+    "dataResidency": "UnitedStates",
+    "compliance": [],
+    "toleratedDowntimeMinutes": 60,
+    "rtoMinutes": 240,
+    "rpoMinutes": 15,
+    "owner": {
+      "role": "CTO",
+      "reference": "synthetic.owner.database.cto"
+    },
+    "evidenceReferences": [
+      "synthetic.evidence.rds.catalog",
+      "synthetic.evidence.rds.performance"
+    ]
+  }
+}

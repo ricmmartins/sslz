@@ -77,6 +77,12 @@
         "gpuSku": {
           "type": ["string", "null"]
         },
+        "planningHorizonMonths": {
+          "description": "Optional, default 12. A Foundry model that retires before planningAt plus this horizon needs review before deploy; one already retired or Deprecated fails.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
         "requiredVcpus": {
           "description": "Optional. The vCPUs the workload needs in the selected VM family. The evidence collector copies it into quota.required; without it the quota check is blocked: missing evidence.",
           "type": "integer",
@@ -156,6 +162,11 @@
         "deploymentType": {
           "type": "string",
           "minLength": 1
+        },
+        "version": {
+          "description": "Optional model version (for example 2024-07-18). Without it the collector uses the version Azure marks as default.",
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -222,6 +233,11 @@
               "type": "string",
               "minLength": 1
             },
+            "limitedBy": {
+              "description": "The quota tier that sets the available headroom: a VM family (for example standardDDSv5Family vCPUs) or Total Regional vCPUs. A deployment needs headroom in both.",
+              "type": "string",
+              "minLength": 1
+            },
             "assumption": {
               "description": "An assumption behind the required count, repeated in the quota check summary (for example the default AKS node count).",
               "type": "string",
@@ -272,6 +288,20 @@
               },
               "available": {
                 "type": ["boolean", "null"]
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "lifecycleStatus": {
+                "description": "Azure's lifecycle status for the version, for example GenerallyAvailable, Legacy, Deprecating or Deprecated.",
+                "type": "string",
+                "minLength": 1
+              },
+              "retirementDate": {
+                "description": "When the version stops serving this deployment type.",
+                "type": "string",
+                "format": "date-time"
               }
             }
           }

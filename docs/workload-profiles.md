@@ -263,6 +263,40 @@ none apply: `architectureReview.required` is `unresolved`, the plan is `blocked`
 `architecture.boundaries.required` asks the founder to answer each condition. Cross-cloud VPNs and replication links
 count as hybrid connectivity.
 
+### Recording a completed review
+
+A migration with a temporary replication link, or a dual-cloud design with a VPN, should not stay blocked once
+someone has reviewed it. Record the review in `architecture.review`:
+
+```json
+"review": {
+  "reviewedBy": "CTO",
+  "reviewedAt": "2026-12-13T18:00:00Z",
+  "scope": "Temporary replication link to the source cloud, removed after the rollback window.",
+  "decisions": [
+    {
+      "trigger": "hybrid-connectivity",
+      "decision": "accepted-with-conditions",
+      "rationale": "TLS-only logical replication over the source database's public endpoint; no network peering.",
+      "conditions": ["Remove the link after the rollback window."]
+    }
+  ]
+}
+```
+
+- **Who and when:** `reviewedBy` is a role or a name, never an email address. `reviewedAt` is when the review was
+  done.
+- **What it clears:** each decision clears one trigger. An unsupported requirement needs a decision with
+  `trigger: "unsupported-requirement"` and the exact `requirement` text. Any trigger without a decision keeps the
+  plan in `architecture-review`.
+- **What it can't clear:** only hybrid connectivity, centralized egress inspection, regulated controls and unsupported
+  requirements are reviewable. The other conditions need graduation, and a decision for them is reported as one that
+  cannot clear it.
+- **What the plan records:** when every trigger is covered, planning continues. The plan keeps
+  `architectureReview.required: true`, adds `architectureReview.review` with the decisions, and states in its
+  assumptions that the reviewed items are designed and operated outside the SSLZ startup profiles.
+- **What it doesn't replace:** the separate external architecture approval that deployment readiness requires.
+
 ## Official guidance
 
 - [Azure compute decision tree][compute-tree]

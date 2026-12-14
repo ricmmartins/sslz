@@ -1,0 +1,143 @@
+{
+  "schemaVersion": "1.0.0",
+  "assessmentId": "synthetic.assessment.gcp.lumora.phase-b3",
+  "observedAt": "2026-12-14T09:00:00Z",
+  "expiresAt": "2026-12-15T09:00:00Z",
+  "cloud": {
+    "provider": "gcp",
+    "connectivityType": "cloud-vpn",
+    "region": "us-east4"
+  },
+  "network": {
+    "cidrs": [
+      "10.50.0.0/16"
+    ],
+    "addressTranslation": null,
+    "gateways": [
+      {
+        "reference": "synthetic.gateway.gcp.havpn.lumora",
+        "kind": "vpn-tunnel",
+        "routingDomainReference": "synthetic.routingdomain.lumora",
+        "redundant": true,
+        "bgpAsn": 64514,
+        "mtu": 1400
+      }
+    ],
+    "routing": {
+      "model": "dynamic-bgp",
+      "symmetric": true,
+      "defaultRouteAdvertised": false,
+      "defaultRouteAccepted": false,
+      "routeOwners": [
+        {
+          "prefix": "10.50.0.0/16",
+          "ownerReference": "synthetic.owner.route.gcp"
+        }
+      ]
+    },
+    "firewallPolicy": {
+      "enforcementPoint": "firewall",
+      "intentReference": "synthetic.intent.firewall.gcp.cloudsql-5432",
+      "explicitDenyByDefault": true
+    },
+    "privateAccess": [
+      {
+        "service": "cloud-sql",
+        "kind": "private-endpoint",
+        "reference": "synthetic.privateaccess.gcp.cloudsql"
+      }
+    ]
+  },
+  "dns": {
+    "zones": [
+      {
+        "name": "db.lumora.internal",
+        "authority": "source",
+        "sourceOfTruthReference": "synthetic.dns.sot.clouddns"
+      }
+    ],
+    "resolvers": [
+      {
+        "reference": "synthetic.resolver.gcp.inbound-forwarder",
+        "reachableFromSource": true,
+        "reachableFromTarget": true
+      }
+    ],
+    "forwarding": {
+      "conditionalForwardingConfigured": true,
+      "splitHorizon": false,
+      "loopDetected": false
+    },
+    "ttlPolicy": {
+      "maxTtlSeconds": 300,
+      "negativeCachingSeconds": 60
+    },
+    "certificates": [
+      {
+        "reference": "synthetic.cert.db.lumora.internal",
+        "sniDependent": false,
+        "dnsDependencyResolved": true
+      }
+    ]
+  },
+  "identity": {
+    "federation": {
+      "issuer": "https://token.actions.githubusercontent.com",
+      "audience": "AzureADTokenExchange",
+      "subject": "repo:lumora-example/app:environment:prod",
+      "environment": "prod",
+      "usesLongLivedSecret": false,
+      "privilege": "least"
+    },
+    "environments": [
+      {
+        "name": "nonprod",
+        "purpose": "nonprod",
+        "isolatedIdentity": true
+      },
+      {
+        "name": "prod",
+        "purpose": "prod",
+        "isolatedIdentity": true
+      }
+    ]
+  },
+  "egress": {
+    "consumers": [
+      "workload"
+    ],
+    "defaultDeny": true,
+    "allowlist": [
+      {
+        "destination": "10.10.0.0/16",
+        "port": 5432,
+        "protocol": "tcp",
+        "reference": "synthetic.egress.gcp.cloudsql-from-aks"
+      }
+    ],
+    "natOrProxyReference": "synthetic.cloudnat.lumora"
+  },
+  "governance": {
+    "sourceOfTruth": "source-network",
+    "dataResidency": "UnitedStates",
+    "owner": {
+      "role": "cto",
+      "reference": "synthetic.owner.network.cto",
+      "confirmed": true
+    },
+    "evidenceReferences": [
+      "synthetic.evidence.gcp.vpn-status",
+      "synthetic.evidence.gcp.bgp-routes"
+    ],
+    "telemetry": {
+      "monitoringReference": "synthetic.telemetry.gcp.lumora",
+      "logsCentralized": true,
+      "alertingConfigured": true
+    },
+    "recovery": {
+      "rpoMinutes": 15,
+      "rtoMinutes": 240,
+      "rollbackReference": "synthetic.runbook.gcp.rollback"
+    }
+  }
+}

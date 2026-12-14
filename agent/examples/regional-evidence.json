@@ -100,6 +100,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -115,12 +116,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -145,6 +152,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -160,12 +168,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -285,6 +299,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",
@@ -314,23 +329,31 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "Legacy"
             },
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "GenerallyAvailable"
             }
           ],
@@ -377,6 +400,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",
@@ -406,23 +430,31 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "Legacy"
             },
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "GenerallyAvailable"
             }
           ],
@@ -507,6 +539,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -522,12 +555,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -552,6 +591,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -567,12 +607,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -692,6 +738,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",
@@ -721,23 +768,31 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "Legacy"
             },
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "GenerallyAvailable"
             }
           ],
@@ -784,6 +839,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",
@@ -813,23 +869,31 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "Legacy"
             },
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,
               "currentValue": 0,
               "available": 1000,
               "unit": "Count",
+              "quotaUnit": "thousand tokens per minute",
+              "tokensPerMinuteAvailable": 1000000,
               "lifecycleStatus": "GenerallyAvailable"
             }
           ],

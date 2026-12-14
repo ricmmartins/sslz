@@ -171,13 +171,17 @@ Per target and region it collects:
   expanded);
 - service availability and provider registration from the resource providers;
 - VM size availability, restrictions, usable zones and vCPUs;
-- vCPU quota and usage for the VM family, bounded by the regional total. The required count is the workload plan's
+- vCPU quota and usage in two tiers: the VM family and Total Regional vCPUs. A deployment needs headroom in both, so
+  the available headroom is the lower of the two, `quota.limitedBy` names the tier that sets it, and a failing quota
+  check says which tier is short. A missing row leaves headroom unknown. The required count is the workload plan's
   AKS node count (`workload.aksNodeCount`, or the AKS profile baseline of 3, one node per zone) times the VM size's
   vCPUs; `regionalRequirements.requiredVcpus` overrides it. With the baseline, the workload plan and the regional quota
   check both say "3 nodes assumed; set workload.aksNodeCount to change";
 - AKS versions;
-- Foundry model and deployment-type availability, model lifecycle, and model quota, one result per model, joined on
-  each SKU's `usageName`;
+- Foundry model and deployment-type availability, version, lifecycle, retirement date and deployment quota, one result
+  per model, joined on each SKU's `usageName`. Fine-tuning SKUs (usage name ending in `-finetune`) are ignored: their
+  quota is not deployment quota. A selection may name a `version`; otherwise the version Azure marks as default is
+  used;
 - PostgreSQL Flexible Server editions, SKUs, major versions, zones and zone-redundant HA (a region-level "Disabled"
   wins over a SKU that lists it);
 - the proposed VNet range, set to the SSLZ default for the environment (production `10.0.0.0/16`, non-production
@@ -198,6 +202,18 @@ node scripts/startup-regional-plan.mjs plan --input <regional-input.json> \
 node scripts/startup-postgresql-plan.mjs plan --input <postgresql-input.json> \
   --evidence .sslz/generated/<name>/regional-evidence.json
 ```
+
+**Freshness window.** Each planner input sets `planningAt` and a window: `maxEvidenceAgeHours` for the regional and
+PostgreSQL planners (the examples use 24), and `maxAssessmentAgeHours` for the PostgreSQL migration, connectivity, and
+container image and CI/CD planners.
+- **Current:** evidence observed no more than the window before `planningAt`. Evidence observed after `planningAt` is
+  current too: the collector normally runs after the input is written, so set `planningAt` to when you write the input
+  and collect afterwards.
+- **Stale:** evidence older than the window, or with an `expiresAt` on or before `planningAt` or its own observation
+  time. Stale evidence blocks its check. Rerun the collector, with approval, when the saved evidence is older than the
+  window.
+- **No placeholder evidence:** a PostgreSQL input written before collection may leave `evidence` empty. `--evidence`
+  fills it, and the planner refuses to plan with no evidence at all.
 
 ## Plan a workload profile
 
@@ -237,6 +253,20 @@ into two kinds; neither ever makes the planner fail, and neither is treated as a
   `evidence.collect.<region>` action.
 - **Review before deploy**: unknown capacity, quota with no required count, latency rank and cost. These checks are
   `review` ("Needs review before deploy: …") and are listed in the plan's `reviewItems`. They never block selection.
+
+A listed Foundry model is not simply available. A Deprecated version, or one whose retirement date is on or before
+`planningAt`, fails. A Deprecating version, or one that retires before `planningAt` plus
+`regionalRequirements.planningHorizonMonths` (default 12), is a review item that names the retirement date: Azure
+stops offering a Deprecating version to subscriptions that have never deployed it.
+
+**Model quota units.** Azure reports model quota with the unit "Count", and the row's own label says what is counted.
+The collector reads that label and adds `quotaUnit`, and where the conversion is documented, `tokensPerMinuteAvailable`.
+- **Standard, GlobalStandard and DataZoneStandard:** the label is "Tokens Per Minute (thousands)", so a limit of 1000
+  is 1,000,000 tokens per minute ([quota management](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/quota)).
+  The requests-per-minute limit follows from it at a ratio that varies by model, so the collector does not compute it.
+- **Provisioned:** quota is in provisioned throughput units (PTUs). How many tokens per minute a PTU delivers depends on
+  the model ([provisioned throughput](https://learn.microsoft.com/azure/ai-foundry/openai/concepts/provisioned-throughput)).
+- **Any other label:** the collector passes it through as observed and does not interpret it.
 
 A single-region plan with a selected primary and review items is `review-required`, not `ready`, so a founder with
 collected evidence and no other input gets a usable plan unless a blocking item fails. Deploy readiness is unchanged:

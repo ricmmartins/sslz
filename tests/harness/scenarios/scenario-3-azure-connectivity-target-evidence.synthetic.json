@@ -1,0 +1,129 @@
+{
+  "regionPolicy": {
+    "allowedRegions": [
+      "eastus2"
+    ],
+    "residency": "UnitedStates"
+  },
+  "connectivityTargetEvidence": {
+    "schemaVersion": "1.0.0",
+    "observedAt": "2026-12-14T09:00:00Z",
+    "expiresAt": "2026-12-15T09:00:00Z",
+    "reference": "synthetic.evidence.azure.connectivity",
+    "region": "eastus2",
+    "residency": "UnitedStates",
+    "gatewayKind": "vpn-gateway",
+    "routingDomainReference": "synthetic.routingdomain.lumora",
+    "redundant": true,
+    "bgpAsn": 65515,
+    "mtu": 1400,
+    "azureCidrs": [
+      "10.10.0.0/16"
+    ],
+    "ownerReference": "synthetic.owner.network.cto",
+    "routing": {
+      "symmetric": true,
+      "defaultRouteAdvertised": false,
+      "defaultRouteAccepted": false,
+      "routeOwners": [
+        {
+          "prefix": "10.40.0.0/16",
+          "ownerReference": "synthetic.owner.route.azure.lumora"
+        }
+      ]
+    },
+    "firewallPolicy": {
+      "enforcementPoint": "nva",
+      "intentReference": "synthetic.intent.firewall.azure.lumora",
+      "explicitDenyByDefault": true
+    },
+    "privateEndpoints": [
+      {
+        "service": "blob-storage",
+        "kind": "private-endpoint",
+        "reference": "synthetic.pe.azure.blob.lumora"
+      }
+    ],
+    "telemetry": {
+      "monitoringReference": "synthetic.telemetry.azure.lumora",
+      "logsCentralized": true,
+      "alertingConfigured": true
+    }
+  },
+  "dnsTargetEvidence": {
+    "schemaVersion": "1.0.0",
+    "observedAt": "2026-12-14T09:00:00Z",
+    "expiresAt": "2026-12-15T09:00:00Z",
+    "reference": "synthetic.evidence.azure.dns",
+    "zones": [
+      {
+        "name": "db.lumora.internal",
+        "authority": "source",
+        "sourceOfTruthReference": "synthetic.dns.sot.clouddns"
+      }
+    ],
+    "resolvers": [
+      {
+        "reference": "synthetic.resolver.azure.dns.lumora",
+        "reachableFromSource": true,
+        "reachableFromTarget": true
+      }
+    ],
+    "forwarding": {
+      "conditionalForwardingConfigured": true,
+      "splitHorizon": true,
+      "loopDetected": false
+    },
+    "ttlPolicy": {
+      "maxTtlSeconds": 300,
+      "negativeCachingSeconds": 60
+    },
+    "certificates": []
+  },
+  "identityTargetEvidence": {
+    "schemaVersion": "1.0.0",
+    "observedAt": "2026-12-14T09:00:00Z",
+    "expiresAt": "2026-12-15T09:00:00Z",
+    "reference": "synthetic.evidence.azure.identity",
+    "federation": {
+      "issuer": "https://token.actions.githubusercontent.com",
+      "audience": "AzureADTokenExchange",
+      "subject": "repo:lumora-example/app:environment:prod",
+      "environment": "prod",
+      "usesLongLivedSecret": false,
+      "privilege": "least"
+    },
+    "environments": [
+      {
+        "name": "nonprod",
+        "purpose": "nonprod",
+        "isolatedIdentity": true
+      },
+      {
+        "name": "prod",
+        "purpose": "prod",
+        "isolatedIdentity": true
+      }
+    ]
+  },
+  "egressTargetEvidence": {
+    "schemaVersion": "1.0.0",
+    "observedAt": "2026-12-14T09:00:00Z",
+    "expiresAt": "2026-12-15T09:00:00Z",
+    "reference": "synthetic.evidence.azure.egress",
+    "consumers": [
+      "runner",
+      "workload"
+    ],
+    "defaultDeny": true,
+    "allowlist": [
+      {
+        "destination": "20.190.128.0/18",
+        "port": 443,
+        "protocol": "tcp",
+        "reference": "synthetic.egress.azure.aad.lumora"
+      }
+    ],
+    "natOrProxyReference": "synthetic.natgw.azure.aks"
+  }
+}

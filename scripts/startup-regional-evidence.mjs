@@ -267,10 +267,17 @@ function vcpuQuota(usage, families) {
     };
   });
   const regionalAvailable = headroom(regional);
-  const values = [...rows.map((item) => item.available), regionalAvailable];
-  const available = values.some((value) => value === null) ? null : Math.min(...values);
+  const tiers = [
+    ...rows.map((item) => ({ name: `${item.family} vCPUs`, available: item.available })),
+    { name: "Total Regional vCPUs", available: regionalAvailable },
+  ];
+  const available = tiers.some((tier) => tier.available === null) ? null : Math.min(...tiers.map((tier) => tier.available));
+  // Which quota tier sets the headroom: a VM family or the regional total (the regional total on a tie).
+  const limitedBy =
+    available === null ? null : tiers.filter((tier) => tier.available === available).at(-1).name;
   return {
     available,
+    limitedBy,
     families: rows,
     regional: regional
       ? { limit: toNumber(regional.limit), currentValue: toNumber(regional.currentValue), available: regionalAvailable }
@@ -294,14 +301,67 @@ function aksVersions(result) {
 // Live check, 2026-12-13: each model SKU names its quota row in usageName, and that name does not always repeat the
 // model name (gpt-4.1 is counted as OpenAI.GlobalStandard.gpt4.1). Match on usageName; fall back to the
 // <kind>.<deploymentType>.<model> pattern only when a SKU has none. Usage values are floats.
+// C1 (Phase B2): a model can list two SKUs with the same deployment type, one for deployments and one for
+// fine-tuning (gpt-4o-mini: OpenAI.DataZoneStandard.gpt-4o-mini, limit 1000, and ...gpt-4o-mini-finetune, limit 8).
+// Only the deployment SKU counts: fine-tuning SKUs, whose usage name ends in -finetune, are ignored.
+const FINE_TUNE_USAGE = /-finetune$/i;
+
+// C9 (Phase B2): usage rows report unit "Count"; the row's own label says what is counted. Standard, GlobalStandard and
+// DataZoneStandard rows read "Tokens Per Minute (thousands) - ...": quota is in units of 1,000 tokens per minute and
+// requests per minute follow from it at a model-specific ratio
+// (https://learn.microsoft.com/azure/ai-foundry/openai/how-to/quota). Provisioned quota is in provisioned throughput
+// units (https://learn.microsoft.com/azure/ai-foundry/openai/concepts/provisioned-throughput), whose tokens per minute
+// depend on the model. Any other label is passed through as observed, never interpreted.
+function modelQuotaUnit(usageRow, deploymentType) {
+  const label = String(usageRow?.name?.localizedValue ?? "");
+  if (/^Tokens Per Minute \(thousands\)/i.test(label)) {
+    return { unit: "thousand tokens per minute", tokensPerUnit: 1000, label };
+  }
+  if (/provisioned/i.test(deploymentType)) {
+    return { unit: "provisioned throughput units (PTU); tokens per minute per PTU depend on the model", tokensPerUnit: null, label };
+  }
+  return { unit: usageRow ? `${usageRow.unit ?? "unknown"} (${label || "no label"})` : null, tokensPerUnit: null, label };
+}
+
+function isFineTuneSku(sku) {
+  return FINE_TUNE_USAGE.test(String(sku.usageName ?? ""));
+}
+
+// C2 (Phase B2): the model version decides lifecycle and retirement. A selection names a version, or the
+// collector takes the version Azure marks as default (isDefaultVersion), else every listed version. The retirement
+// date is the earliest deprecationDate of the deployment SKUs, else the model's inference deprecation date.
+function versionEntries(entries, version) {
+  if (version) return entries.filter((item) => String(item.model?.version) === String(version));
+  const defaults = entries.filter((item) => item.model?.isDefaultVersion === true);
+  return defaults.length ? defaults : entries;
+}
+
+function isoDate(value) {
+  const time = Date.parse(value ?? "");
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
+function retirementDate(entries, skus) {
+  const dates = [
+    ...skus.map((sku) => isoDate(sku.deprecationDate)),
+    ...(skus.some((sku) => isoDate(sku.deprecationDate))
+      ? []
+      : entries.map((item) => isoDate(item.model?.deprecation?.inference))),
+  ].filter(Boolean);
+  return dates.length ? dates.sort()[0] : null;
+}
+
 function foundryEvidence(models, usage, selections) {
   if (models === undefined) return { deployments: undefined, quota: [] };
   const quota = [];
-  const deployments = selections.map(({ model, deploymentType }) => {
-    const entries = (models ?? []).filter((item) => item.model?.name === model);
+  const deployments = selections.map(({ model, deploymentType, version }) => {
+    const entries = versionEntries(
+      (models ?? []).filter((item) => item.model?.name === model),
+      version,
+    );
     const skus = entries.flatMap((item) =>
       (item.model?.skus ?? [])
-        .filter((sku) => sku.name === deploymentType)
+        .filter((sku) => sku.name === deploymentType && !isFineTuneSku(sku))
         .map((sku) => ({ ...sku, kind: item.kind })),
     );
     const listed = skus.length > 0;
@@ -317,21 +377,31 @@ function foundryEvidence(models, usage, selections) {
         ? null
         : Math.max(0, (toNumber(usageRow.limit) ?? 0) - (toNumber(usageRow.currentValue) ?? 0));
     const lifecycle = unique(entries.map((item) => item.model?.lifecycleStatus).filter(Boolean));
+    const versions = unique(entries.map((item) => item.model?.version).filter(Boolean).map(String));
+    const retires = retirementDate(entries, skus);
+    const meaning = modelQuotaUnit(usageRow, deploymentType);
     quota.push({
       model,
       deploymentType,
+      version: versions.length ? versions.join(", ") : null,
+      retirementDate: retires,
       listed,
       usageName: usageRow ? String(usageRow.name.value) : usageNames[0] ?? null,
       limit: usageRow ? toNumber(usageRow.limit) : null,
       currentValue: usageRow ? toNumber(usageRow.currentValue) : null,
       available,
       unit: usageRow?.unit ?? null,
+      quotaUnit: meaning.unit,
+      tokensPerMinuteAvailable: available !== null && meaning.tokensPerUnit ? available * meaning.tokensPerUnit : null,
       lifecycleStatus: lifecycle.length ? lifecycle.join(", ") : null,
     });
     return {
       model,
       deploymentType,
       available: !listed ? false : available === null ? null : available > 0,
+      ...(versions.length ? { version: versions.join(", ") } : {}),
+      ...(lifecycle.length ? { lifecycleStatus: lifecycle.join(", ") } : {}),
+      ...(retires ? { retirementDate: retires } : {}),
     };
   });
   return { deployments, quota };
@@ -552,6 +622,7 @@ function collectEnvironment(name, subscriptionId, requirements, collectedAt, exp
     const required = requiredVcpus(requirements, sizeStates[0]);
     if (quota) {
       evidence.quota = { required: required.value, available: quota.available, unit: "vCPUs" };
+      if (quota.limitedBy) evidence.quota.limitedBy = quota.limitedBy;
       if (required.assumption) evidence.quota.assumption = required.assumption;
     }
     evidence.capacity = { status: "unknown", observedAt: collectedAt };
@@ -714,19 +785,26 @@ function redactedSummary(document, savedTo = null) {
         vcpuQuota: detail.vcpuQuota
           ? {
               available: detail.vcpuQuota.available,
+              limitedBy: detail.vcpuQuota.limitedBy,
               required: detail.vcpuQuota.required,
               requiredSource: detail.vcpuQuota.requiredSource,
               unit: "vCPUs",
             }
           : "missing evidence",
         aksVersions: detail.aksVersions ?? "missing evidence",
-        foundry: detail.foundryQuota.map(({ model, deploymentType, listed, available, lifecycleStatus }) => ({
-          model,
-          deploymentType,
-          listed,
-          quotaAvailable: available,
-          lifecycleStatus,
-        })),
+        foundry: detail.foundryQuota.map(
+          ({ model, deploymentType, version, listed, available, quotaUnit, tokensPerMinuteAvailable, lifecycleStatus, retirementDate }) => ({
+            model,
+            deploymentType,
+            version,
+            listed,
+            quotaAvailable: available,
+            quotaUnit,
+            tokensPerMinuteAvailable,
+            lifecycleStatus,
+            retirementDate,
+          }),
+        ),
         postgresql: detail.postgresql
           ? {
               majorVersions: detail.postgresql.supportedMajorVersions,
@@ -837,6 +915,7 @@ export {
   WRITE_VERBS,
   buildAzArgs,
   collect,
+  modelQuotaUnit,
   postgresqlCapabilities,
   redactedSummary,
   vmSkuState,

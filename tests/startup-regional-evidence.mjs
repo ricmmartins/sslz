@@ -14,6 +14,7 @@ import {
   WRITE_VERBS,
   buildAzArgs,
   collect,
+  modelQuotaUnit,
   redactedSummary,
 } from "../scripts/startup-regional-evidence.mjs";
 import {
@@ -50,7 +51,7 @@ process.env.AZURE_CLI_PREFIX_ARGS = JSON.stringify([resolve(root, "tests/mock-az
 process.env.AZ_TRACE_FILE = trace;
 
 // An AKS + Foundry + PostgreSQL founder input with no quota, capacity, latency or cost evidence of its own.
-function regionalInput({ nodeCount } = {}) {
+function regionalInput({ nodeCount, models } = {}) {
   const input = readJson("agent/examples/regional-planning-input.json");
   const workload = input.startupInput.workload;
   workload.requiresKubernetes = true;
@@ -65,7 +66,7 @@ function regionalInput({ nodeCount } = {}) {
   input.workloadPlan = planWorkload(input.startupInput);
   input.planningAt = planningAt;
   input.regionalRequirements.computeSku = "Standard_D4ds_v5";
-  input.regionalRequirements.foundry = [
+  input.regionalRequirements.foundry = models ?? [
     { model: "gpt-4.1", deploymentType: "GlobalStandard" },
     { model: "text-embedding-3-small", deploymentType: "GlobalStandard" },
   ];
@@ -154,6 +155,7 @@ for (const name of ["prod", "nonprod"]) {
       required: 12,
       available: 0,
       unit: "vCPUs",
+      limitedBy: "standardDDSv5Family vCPUs",
       assumption: "3 nodes assumed; set workload.aksNodeCount to change",
     });
     assert.equal(section(live, name).details[region].vcpuQuota.requiredSource, "3 nodes (profile-default) x 4 vCPUs");
@@ -183,7 +185,7 @@ for (const region of ["eastus2", "centralus"]) {
   assert.equal(checkOf(live.regionalPlan, region, "quota.workload.headroom").classification, "fail");
   assert.equal(
     checkOf(live.regionalPlan, region, "quota.workload.headroom").summary,
-    "Quota headroom is insufficient: 0 vCPUs available, 12 required. 3 nodes assumed; set workload.aksNodeCount to change.",
+    "Quota headroom is insufficient: 0 vCPUs available (limited by standardDDSv5Family vCPUs), 12 required. 3 nodes assumed; set workload.aksNodeCount to change.",
   );
 }
 // PostgreSQL: eastus2 reports zone-redundant HA disabled at region level although the SKU lists it.
@@ -219,16 +221,24 @@ for (const id of [
   "region.availability-zones.supported",
   "region.skus.eligible",
   "quota.workload.headroom",
-  "region.foundry-model.available",
   "region.data-residency.compatible",
 ]) {
   assert.equal(checkOf(full.regionalPlan, "centralus", id).classification, "pass", id);
 }
+// C2: gpt-4.1 2025-04-14 is Legacy and retires on 2027-04-14, within 12 months of planningAt: review, not pass.
+assert.equal(checkOf(full.regionalPlan, "centralus", "region.foundry-model.available").classification, "review");
 assert.deepEqual(
-  full.regionalPlan.reviewItems.map(({ id }) => id),
-  ["capacity.workload.available", "review.latency-rank", "review.monthly-cost"],
+  full.regionalPlan.reviewItems.map(({ id }) => id).sort(),
+  ["capacity.workload.available", "region.foundry-model.available", "review.latency-rank", "review.monthly-cost"],
 );
-assert.match(full.regionalPlan.reviewItems[0].summary, /do not guarantee capacity at deploy time/);
+assert.match(
+  full.regionalPlan.reviewItems.find(({ id }) => id === "capacity.workload.available").summary,
+  /do not guarantee capacity at deploy time/,
+);
+assert.match(
+  full.regionalPlan.reviewItems.find(({ id }) => id === "region.foundry-model.available").summary,
+  /gpt-4\.1 2025-04-14 with GlobalStandard is listed; it retires on 2027-04-14, within the 12-month planning horizon/,
+);
 const zonesOpen = run(
   variant("zones-open", (responses) => {
     grantQuota(responses);
@@ -273,10 +283,10 @@ assert.equal(checkOf(live.regionalPlan, "centralus", "quota.workload.headroom").
 const overridden = regionalInput();
 overridden.regionalRequirements.requiredVcpus = 8;
 const override = run(variant("override", (responses) => grantQuota(responses, "8")), { regional: overridden });
-assert.deepEqual(regionEvidence(override, "centralus").quota, { required: 8, available: 8, unit: "vCPUs" });
+assert.deepEqual(regionEvidence(override, "centralus").quota, { required: 8, available: 8, unit: "vCPUs", limitedBy: "Total Regional vCPUs" });
 assert.equal(section(override).details.centralus.vcpuQuota.requiredSource, "override");
 const sized = run(variant("sized", (responses) => grantQuota(responses)), { regional: regionalInput({ nodeCount: 5 }) });
-assert.deepEqual(regionEvidence(sized, "centralus").quota, { required: 20, available: 100, unit: "vCPUs" }, "5 nodes x 4 vCPUs.");
+assert.deepEqual(regionEvidence(sized, "centralus").quota, { required: 20, available: 100, unit: "vCPUs", limitedBy: "Total Regional vCPUs" }, "5 nodes x 4 vCPUs.");
 assert.equal(
   checkOf(sized.regionalPlan, "centralus", "quota.workload.headroom").summary,
   "Quota headroom is sufficient: 100 vCPUs available, 20 required.",
@@ -301,7 +311,7 @@ const modelMissing = run(
     });
   }),
 );
-assert.equal(checkOf(modelMissing.regionalPlan, "eastus2", "region.foundry-model.available").classification, "pass");
+assert.equal(checkOf(modelMissing.regionalPlan, "eastus2", "region.foundry-model.available").classification, "review");
 assert.equal(checkOf(modelMissing.regionalPlan, "centralus", "region.foundry-model.available").classification, "fail");
 assert.deepEqual(
   candidate(modelMissing.regionalPlan, "centralus").foundryModelChecks.map(({ model, classification }) => [
@@ -309,7 +319,7 @@ assert.deepEqual(
     classification,
   ]),
   [
-    ["gpt-4.1", "pass"],
+    ["gpt-4.1", "review"],
     ["text-embedding-3-small", "fail"],
   ],
 );
@@ -538,6 +548,191 @@ assert(
     .flatMap(({ readErrors }) => readErrors)
     .every(({ code }) => code === "azure.signed-out"),
 );
+
+// 9. C1: deployment quota, not fine-tuning quota. In the real 2026-12-13 capture gpt-4o-mini lists two Data Zone
+// Standard SKUs: the deployment SKU (usage OpenAI.DataZoneStandard.gpt-4o-mini, limit 1000) and a fine-tuning SKU
+// (...gpt-4o-mini-finetune, limit 8). The usage list has the fine-tuning row first, which the collector used to read.
+const usageRows = liveFixture.responses.prod["cognitiveservices usage list eastus2"].map(({ name }) => name.value);
+assert(
+  usageRows.indexOf("OpenAI.DataZoneStandard.gpt-4o-mini-finetune") < usageRows.indexOf("OpenAI.DataZoneStandard.gpt-4o-mini"),
+  "The capture lists the fine-tuning row first.",
+);
+const miniInput = regionalInput({
+  models: [
+    { model: "gpt-4o-mini", deploymentType: "DataZoneStandard" },
+    { model: "text-embedding-3-small", deploymentType: "DataZoneStandard" },
+  ],
+});
+const mini = run(LIVE, { regional: miniInput });
+for (const name of ["prod", "nonprod"]) {
+  for (const region of ["eastus2", "centralus"]) {
+    const row = section(mini, name).details[region].foundryQuota.find(({ model }) => model === "gpt-4o-mini");
+    assert.equal(row.usageName, "OpenAI.DataZoneStandard.gpt-4o-mini", `${name} ${region}: deployment usage row`);
+    assert.equal(row.limit, 1000, `${name} ${region}: gpt-4o-mini reads its deployment quota (1000), not 8`);
+    assert.equal(row.available, 1000);
+    // C9: the row's label says "Tokens Per Minute (thousands)", so 1000 means 1,000,000 tokens per minute.
+    assert.equal(row.unit, "Count");
+    assert.equal(row.quotaUnit, "thousand tokens per minute");
+    assert.equal(row.tokensPerMinuteAvailable, 1000000);
+  }
+}
+// C9: the redacted summary the agent reads carries the unit next to the number.
+const miniSummaryRow = redactedSummary(mini.document)
+  .environments.prod.regions.find(({ region }) => region === "centralus")
+  .foundry.find(({ model }) => model === "gpt-4o-mini");
+assert.equal(miniSummaryRow.quotaAvailable, 1000);
+assert.equal(miniSummaryRow.quotaUnit, "thousand tokens per minute");
+assert.equal(miniSummaryRow.tokensPerMinuteAvailable, 1000000);
+// Provisioned quota is in PTUs, with no fixed token conversion; any other label is passed through, not interpreted.
+assert.deepEqual(
+  modelQuotaUnit({ unit: "Count", name: { localizedValue: "Provisioned Managed Throughput Unit - gpt-4o" } }, "GlobalProvisionedManaged"),
+  {
+    unit: "provisioned throughput units (PTU); tokens per minute per PTU depend on the model",
+    tokensPerUnit: null,
+    label: "Provisioned Managed Throughput Unit - gpt-4o",
+  },
+);
+assert.deepEqual(modelQuotaUnit({ unit: "Count", name: { localizedValue: "Enqueued tokens (thousands) - x" } }, "GlobalBatch"), {
+  unit: "Count (Enqueued tokens (thousands) - x)",
+  tokensPerUnit: null,
+  label: "Enqueued tokens (thousands) - x",
+});
+assert.equal(modelQuotaUnit(undefined, "Standard").unit, null);
+// A model offered only for fine-tuning with that deployment type is not listed for deployment.
+const fineTuneOnly = run(
+  variant("fine-tune-only", (responses) => {
+    for (const role of Object.keys(responses)) {
+      for (const model of responses[role]["cognitiveservices model list eastus2"]) {
+        if (model.model.name !== "gpt-4o-mini") continue;
+        model.model.skus = model.model.skus.filter(
+          (sku) => sku.name !== "DataZoneStandard" || /-finetune$/i.test(sku.usageName),
+        );
+      }
+    }
+  }),
+  { regional: miniInput },
+);
+const fineTuneRow = section(fineTuneOnly).details.eastus2.foundryQuota.find(({ model }) => model === "gpt-4o-mini");
+assert.equal(fineTuneRow.listed, false, "Only a fine-tuning SKU: not deployable.");
+assert.notEqual(fineTuneRow.usageName, "OpenAI.DataZoneStandard.gpt-4o-mini-finetune");
+
+// 10. C2: lifecycle and retirement. gpt-4o-mini 2024-07-18 is Deprecating and retires on 2027-04-14 in the capture.
+const lifecycleRegion = (result, model) =>
+  candidate(result.regionalPlan, "centralus").foundryModelChecks.find((item) => item.model === model);
+const miniGranted = run(variant("mini-granted", (responses) => grantQuota(responses)), { regional: miniInput });
+const miniCheck = lifecycleRegion(miniGranted, "gpt-4o-mini");
+assert.equal(miniCheck.classification, "review", "Deprecating: not available, review before deploy.");
+assert.equal(miniCheck.lifecycleStatus, "Deprecating");
+assert.equal(miniCheck.retirementDate, "2027-04-14T00:00:00.000Z");
+assert.match(miniCheck.summary, /gpt-4o-mini 2024-07-18 with DataZoneStandard is listed but Deprecating.*retires on 2027-04-14/);
+assert.equal(lifecycleRegion(miniGranted, "text-embedding-3-small").classification, "pass");
+assert.match(lifecycleRegion(miniGranted, "text-embedding-3-small").summary, /is available \(retires 2028-02-09\)/);
+assert.equal(miniGranted.regionalPlan.status, "review-required", "Review does not block the plan.");
+const regionSummary = redactedSummary(miniGranted.document).environments.prod.regions.find(({ region }) => region === "centralus").foundry;
+assert.deepEqual(
+  regionSummary.map(({ model, version, lifecycleStatus, retirementDate }) => [model, version, lifecycleStatus, retirementDate]),
+  [
+    ["gpt-4o-mini", "2024-07-18", "Deprecating", "2027-04-14T00:00:00.000Z"],
+    ["text-embedding-3-small", "1", "GenerallyAvailable", "2028-02-09T00:00:00.000Z"],
+  ],
+);
+
+// A shorter horizon: gpt-4.1 (Legacy, retiring 2027-04-14) passes with a 3-month horizon, and its date is shown.
+const shortHorizon = regionalInput();
+shortHorizon.regionalRequirements.planningHorizonMonths = 3;
+const shortRun = run(variant("short-horizon", (responses) => grantQuota(responses)), { regional: shortHorizon });
+assert.equal(lifecycleRegion(shortRun, "gpt-4.1").classification, "pass");
+assert.match(lifecycleRegion(shortRun, "gpt-4.1").summary, /gpt-4\.1 2025-04-14 with GlobalStandard is available \(retires 2027-04-14\)/);
+
+// Deprecated fails; so does a retirement date on or before planningAt.
+function lifecycleVariant(name, change) {
+  return variant(name, (responses) => {
+    grantQuota(responses);
+    for (const role of Object.keys(responses)) {
+      for (const region of ["eastus2", "centralus"]) {
+        for (const entry of responses[role][`cognitiveservices model list ${region}`]) {
+          if (entry.model.name === "gpt-4o-mini") change(entry.model);
+        }
+      }
+    }
+  });
+}
+const deprecated = run(lifecycleVariant("deprecated", (model) => (model.lifecycleStatus = "Deprecated")), { regional: miniInput });
+assert.equal(lifecycleRegion(deprecated, "gpt-4o-mini").classification, "fail");
+assert.match(lifecycleRegion(deprecated, "gpt-4o-mini").summary, /is listed but retired \(retirement 2027-04-14\); its lifecycle status is Deprecated/);
+assert.equal(checkOf(deprecated.regionalPlan, "centralus", "region.foundry-model.available").classification, "fail");
+const retired = run(
+  lifecycleVariant("retired", (model) => {
+    model.lifecycleStatus = "GenerallyAvailable";
+    for (const sku of model.skus) sku.deprecationDate = "2026-12-01T00:00:00+00:00";
+  }),
+  { regional: miniInput },
+);
+assert.equal(lifecycleRegion(retired, "gpt-4o-mini").classification, "fail");
+assert.match(lifecycleRegion(retired, "gpt-4o-mini").summary, /retired \(retirement 2026-12-01\)/);
+
+// A version that is not listed fails; the listed version matches.
+const pinned = regionalInput({
+  models: [{ model: "gpt-4o-mini", deploymentType: "DataZoneStandard", version: "2024-07-18" }],
+});
+assert.equal(lifecycleRegion(run(variant("pinned", (responses) => grantQuota(responses)), { regional: pinned }), "gpt-4o-mini").classification, "review");
+const unknownVersion = regionalInput({
+  models: [{ model: "gpt-4o-mini", deploymentType: "DataZoneStandard", version: "2099-01-01" }],
+});
+const unknownRun = run(variant("unknown-version", (responses) => grantQuota(responses)), { regional: unknownVersion });
+assert.equal(lifecycleRegion(unknownRun, "gpt-4o-mini").classification, "fail");
+assert.match(lifecycleRegion(unknownRun, "gpt-4o-mini").summary, /gpt-4o-mini 2099-01-01 with DataZoneStandard is unavailable/);
+
+// 12. Two-tier vCPU quota: a deployment needs headroom in its VM family AND in Total Regional vCPUs ("cores"). The
+// plan blocks when either is short and names the tier that binds.
+function setQuota(responses, family, regional) {
+  for (const role of Object.keys(responses)) {
+    for (const [key, rows] of Object.entries(responses[role])) {
+      if (!key.startsWith("vm list-usage ")) continue;
+      for (const row of rows) {
+        if (row.name.value === "standardDDSv5Family") Object.assign(row, { limit: String(family), currentValue: 0 });
+        if (row.name.value === "cores") Object.assign(row, { limit: String(regional), currentValue: 4 });
+      }
+    }
+  }
+}
+// Family has 100 vCPUs free; the regional total has 10 - 4 = 6 free; 12 are required.
+const regionalShort = run(variant("regional-short", (responses) => setQuota(responses, 100, 10)));
+assert.deepEqual(section(regionalShort).details.centralus.vcpuQuota.families, [
+  { family: "standardDDSv5Family", limit: 100, currentValue: 0, available: 100 },
+]);
+assert.deepEqual(section(regionalShort).details.centralus.vcpuQuota.regional, { limit: 10, currentValue: 4, available: 6 });
+assert.equal(regionEvidence(regionalShort, "centralus").quota.available, 6);
+assert.equal(regionEvidence(regionalShort, "centralus").quota.limitedBy, "Total Regional vCPUs");
+assert.equal(regionalShort.regionalPlan.status, "blocked");
+for (const region of ["eastus2", "centralus"]) {
+  const quotaCheck = checkOf(regionalShort.regionalPlan, region, "quota.workload.headroom");
+  assert.equal(quotaCheck.classification, "fail");
+  assert.match(quotaCheck.summary, /^Quota headroom is insufficient: 6 vCPUs available \(limited by Total Regional vCPUs\), 12 required\./);
+}
+// The reverse: the family is short (8 free) while the regional total has 96 free.
+const familyShort = run(variant("family-short", (responses) => setQuota(responses, 8, 100)));
+assert.equal(familyShort.regionalPlan.status, "blocked");
+assert.match(
+  checkOf(familyShort.regionalPlan, "centralus", "quota.workload.headroom").summary,
+  /8 vCPUs available \(limited by standardDDSv5Family vCPUs\), 12 required/,
+);
+// Both have headroom: the check passes.
+const bothFine = run(variant("both-fine", (responses) => setQuota(responses, 100, 100)));
+assert.equal(checkOf(bothFine.regionalPlan, "centralus", "quota.workload.headroom").classification, "pass");
+// A missing regional row leaves headroom unknown, never assumed.
+const noRegionalRow = run(
+  variant("no-regional-row", (responses) => {
+    setQuota(responses, 100, 100);
+    for (const role of Object.keys(responses)) {
+      for (const key of Object.keys(responses[role])) {
+        if (key.startsWith("vm list-usage ")) responses[role][key] = responses[role][key].filter((row) => row.name.value !== "cores");
+      }
+    }
+  }),
+);
+assert.equal(regionEvidence(noRegionalRow, "centralus").quota.available, null);
+assert.notEqual(checkOf(noRegionalRow.regionalPlan, "centralus", "quota.workload.headroom").classification, "pass");
 
 rmSync(scratch, { recursive: true, force: true });
 console.log("Startup regional evidence collector tests passed.");

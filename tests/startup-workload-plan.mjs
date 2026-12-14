@@ -293,6 +293,83 @@ const hybrid = planWorkload(merge(baseInput, { architecture: { hybridConnectivit
 assert.equal(hybrid.status, "architecture-review");
 assert.equal(hybrid.architectureReview.required, true);
 
+// C4: a recorded architecture review lets planning continue, but only for the triggers it covers and only for
+// reviewable ones.
+const hybridReview = {
+  reviewedBy: "CTO",
+  reviewedAt: "2026-12-13T18:00:00Z",
+  scope: "Temporary replication link to the source cloud, removed after the 7-day rollback window.",
+  decisions: [
+    {
+      trigger: "hybrid-connectivity",
+      decision: "accepted-with-conditions",
+      rationale: "TLS-only logical replication over the source database's public endpoint; no network peering.",
+      conditions: ["Remove the link after the rollback window.", "Allow only the replication port from the target."],
+    },
+  ],
+};
+const reviewed = planWorkload(merge(baseInput, { architecture: { hybridConnectivity: true, review: hybridReview } }));
+validateDocument(planSchema, reviewed);
+assert.equal(reviewed.status, answeredArchitecture.status, "Planning continues as without the trigger.");
+assert.equal(reviewed.computeProfile, answeredArchitecture.computeProfile);
+assert.deepEqual(reviewed.architectureReview, {
+  required: true,
+  reasons: ["Hybrid connectivity requires architecture review."],
+  review: {
+    status: "completed",
+    reviewedBy: "CTO",
+    reviewedAt: "2026-12-13T18:00:00Z",
+    scope: hybridReview.scope,
+    decisions: hybridReview.decisions,
+  },
+});
+assert(
+  reviewed.assumptions.includes(
+    "Architecture review completed by CTO on 2026-12-13 for: hybrid-connectivity. The reviewed items are designed and operated outside the SSLZ startup profiles.",
+  ),
+);
+// A review that covers another trigger does not clear this one.
+const wrongTrigger = planWorkload(
+  merge(baseInput, {
+    architecture: {
+      hybridConnectivity: true,
+      centralizedEgressInspection: true,
+      review: { ...hybridReview, decisions: [{ ...hybridReview.decisions[0], trigger: "centralized-egress-inspection" }] },
+    },
+  }),
+);
+assert.equal(wrongTrigger.status, "architecture-review");
+assert.deepEqual(wrongTrigger.architectureReview.reasons, ["Hybrid connectivity requires architecture review."]);
+// Triggers that need graduation are never cleared by a review.
+const activeActive = planWorkload(
+  merge(baseInput, {
+    architecture: {
+      activeActiveMultiRegionWrites: true,
+      review: { ...hybridReview, decisions: [{ ...hybridReview.decisions[0], trigger: "active-active-writes" }] },
+    },
+  }),
+);
+assert.equal(activeActive.status, "architecture-review");
+assert.match(activeActive.architectureReview.reasons[0], /A recorded review cannot clear it: it needs graduation/);
+// An unsupported requirement is cleared only by a decision naming that exact requirement.
+const requirementInput = (requirement) =>
+  merge(baseInput, {
+    architecture: {
+      unsupportedRequirements: ["Cross-cloud service mesh"],
+      review: {
+        ...hybridReview,
+        decisions: [{ trigger: "unsupported-requirement", requirement, decision: "accepted", rationale: "Mesh is owned by the platform engineer." }],
+      },
+    },
+  });
+assert.equal(planWorkload(requirementInput("Cross-cloud service mesh")).status, answeredArchitecture.status);
+assert.equal(planWorkload(requirementInput("Something else")).status, "architecture-review");
+// Who reviewed is a role or name, never an email address.
+assert.throws(
+  () => planWorkload(merge(baseInput, { architecture: { hybridConnectivity: true, review: { ...hybridReview, reviewedBy: "cto@example.com" } } })),
+  /reviewedBy/,
+);
+
 // B11: the Defender selection and workspace placement are recorded in the input and echoed in the plan.
 assert.equal(answeredArchitecture.defenderDecision.status, "recorded");
 assert.equal(answeredArchitecture.defenderDecision.source, "founder-decision");

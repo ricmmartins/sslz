@@ -66,7 +66,8 @@ Likewise, a web product does not establish its runtime, database, or Kubernetes 
 answers into repository inputs only after checking the applicable schema and example. If a required fact is unknown,
 keep it unknown and ask for it; do not map it to `false` or another default to make a planner run. The startup input
 schema accepts engineering teams of 1–50. For larger teams, do not clamp the size or force the input through that
-planner; explain that the startup profile does not cover it and move to broader architecture review. Never invent a
+planner; explain that the startup profile does not cover it and move to broader architecture review. A completed
+review goes in `architecture.review` (who, when, decisions). Never invent a
 recovery objective, owner, subscription mapping, model, GPU SKU, quota, capacity, region, billing benefit, or security
 decision.
 

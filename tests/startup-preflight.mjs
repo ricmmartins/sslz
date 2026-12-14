@@ -399,7 +399,7 @@ for (const [fixture, subscriptionArguments, expected, forbidden] of [
   [
     "az-named-subscriptions.json",
     [],
-    [/^Choose your production and non-production subscriptions\./, /sees 3 enabled subscriptions in this tenant \(contoso-nonprod, contoso-prod, contoso-shared\)/, /never picks one/, /start-sslz-agent\.sh/],
+    [/^Choose your production and non-production subscriptions\./, /sees 3 enabled subscriptions in this tenant \(contoso-nonprod, contoso-prod, contoso-shared\)/, /never picks one/, /start-sslz-agent\.sh --client claude \(or copilot or codex, whichever assistant you use\)/],
     /Retired|Other tenant/,
   ],
   [
