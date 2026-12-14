@@ -418,6 +418,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "lifecycle",
         "strategy",
         "coexistenceWindowMinutes",
         "validationReference",
@@ -427,6 +428,14 @@
         "rollbackPlan"
       ],
       "properties": {
+        "lifecycle": {
+          "description": "migration: the link exists to move a workload and ends after cutover; it needs a bounded coexistence window and runner traffic across the link. permanent: the link stays (for example dual-cloud with the database in the source cloud); no coexistence window, coexistenceWindowMinutes 0, and runner traffic across the link only when cicdDeploysAcrossLink is true.",
+          "enum": ["migration", "permanent"]
+        },
+        "cicdDeploysAcrossLink": {
+          "description": "Required for a permanent link: true when CI/CD runners deploy across the link, so runner egress must be on both allowlists. Ignored for a migration, which always needs it.",
+          "type": "boolean"
+        },
         "strategy": { "enum": ["auto", "phased-connectivity-cutover"] },
         "coexistenceWindowMinutes": { "type": "integer", "minimum": 0 },
         "validationReference": { "$ref": "#/$defs/reference" },

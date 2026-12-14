@@ -35,7 +35,8 @@ combination, never from an entry point run alone.
 - **No IDs.** Outputs and saved files show `sslz:tenant`, `sslz:prod-subscription` and `sslz:nonprod-subscription`
   instead of IDs; scripts resolve them. Use those tokens in answers, and never read `.sslz/private/`.
 - **Generator input.** Never pass plans as JSON. Write the founder's settings with `--kind iac-settings`, then build the
-  input from the saved plans with `startup-iac-input-build.mjs`; it writes input version 3.0.0.
+  input from the saved plans with `startup-iac-input-build.mjs`; it writes input version 3.0.0. To rebuild it after
+  an input or plan changes, add `--replace`; without it the builder refuses to overwrite the existing file.
 - **Connectivity digests.** Compute `integrityClaims` with `startup-connectivity-digest.mjs` from the founder's files;
   never hash a document yourself.
 - **When a command fails,** report it in the next message as the safety boundary requires. Do not retry it combined

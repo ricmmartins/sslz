@@ -80,12 +80,16 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "lifecycle",
+        "cicdDeploysAcrossLink",
         "requested",
         "selected",
         "rationale",
         "coexistenceWindowMinutes"
       ],
       "properties": {
+        "lifecycle": { "enum": ["migration", "permanent"] },
+        "cicdDeploysAcrossLink": { "type": "boolean" },
         "requested": { "enum": ["auto", "phased-connectivity-cutover"] },
         "selected": {
           "enum": ["phased-connectivity-cutover", "blocked-manual-review"]

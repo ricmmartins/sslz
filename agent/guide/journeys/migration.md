@@ -14,7 +14,8 @@ First distinguish a new Azure workload alongside the current environment from a 
 Do not infer a migration or hybrid connectivity from the current hosting answer alone. For an explicitly selected
 migration, run target checks, then use the PostgreSQL migration, container image/CI/CD, connectivity, rehearsal,
 execution-contract, and program-lineage planners as applicable. Preserve source-of-truth ownership, coexistence,
-cutover, rollback, and failback decisions. The repository can plan and validate these artifacts; live database migration,
+cutover, rollback, and failback decisions. A connectivity input for a migration declares `"lifecycle": "migration"` in
+its `transition`, with a bounded coexistence window and runner egress on both sides. The repository can plan and validate these artifacts; live database migration,
 image promotion, network/DNS/identity changes, cutover, rollback, and failback remain disabled. Live execution remains
 disabled for this journey.
 

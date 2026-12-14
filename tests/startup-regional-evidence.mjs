@@ -477,6 +477,8 @@ function cli(args, environment, fixture = LIVE) {
       AZURE_CLI_PREFIX_ARGS: process.env.AZURE_CLI_PREFIX_ARGS,
       AZ_TRACE_FILE: trace,
       AZ_FIXTURE: fixture,
+      // Never the developer's session target file (B4-2): only what the case sets.
+      SSLZ_TARGET_FILE: resolve(root, ".sslz/generated/tests-no-session-target.json"),
       ...environment,
     },
   });

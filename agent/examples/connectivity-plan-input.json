@@ -301,6 +301,7 @@
     "requireOwnerConfirmation": true
   },
   "transition": {
+    "lifecycle": "migration",
     "strategy": "auto",
     "coexistenceWindowMinutes": 2880,
     "validationReference": "runbook.connectivity.validation.orders.v1",

@@ -58,7 +58,10 @@ The evaluator checks each of these controls and blocks if any fails:
   accepted under the configured minimum route prefix length; BGP ASNs are within the acceptable set; MTU is compatible
   end to end; and the gateway is redundant/highly available.
 - **Firewall/NSG/NVA intent and private access** — firewall or NSG or NVA policy intent is explicit (not implicit
-  allow-all), and private endpoint or service endpoint evidence is present where the target requires it.
+  allow-all), and private endpoint or service endpoint evidence is present where the target requires it. A service that
+  stays in the source cloud (`"location": "source-cloud"`) needs no Azure endpoint; instead its private IP must be in an
+  advertised range, its name must resolve to that IP with split-horizon DNS, and a source firewall rule must admit the
+  SSLZ AKS subnet.
 - **Target binding and source-of-truth authority** — the target evidence is bound to the assessed source region and
   scope, and the source network remains the explicit, singular authority until an approved cutover completes.
 - **DNS authority, loop prevention, and resolver reachability** — DNS zone authority and source of truth are explicit; no
@@ -68,12 +71,17 @@ The evaluator checks each of these controls and blocks if any fails:
 - **Workload identity federation and least privilege** — OIDC issuer, audience, and subject are pinned and match the
   target's expectations; no long-lived secret or static credential is present; access is least-privilege scoped; and
   nonproduction and production environments are not mixed in a single identity or trust boundary.
-- **Bounded egress** — runner/workload egress destinations are an explicit, bounded allowlist (never a broad `0.0.0.0/0`
+- **Bounded egress** — workload egress, and runner egress when CI/CD deploys across the link (always for a migration
+  link), is present on both sides; egress destinations are an explicit, bounded allowlist (never a broad `0.0.0.0/0`
   or `::/0` assumption, or a prefix broader than the configured minimum); a default-deny egress posture is enforced; and
   an explicit NAT or proxy reference is recorded on both the source and target side where required.
 - **Telemetry, ownership, recovery, and bounded transition** — telemetry coverage, an explicit accountable owner, a
-  recovery plan meeting the RPO/RTO policy, and a bounded transition window with a complete rollback/failback plan are
-  all present.
+  recovery plan meeting the RPO/RTO policy, and a complete rollback/failback plan are all present. The transition
+  declares the link lifecycle (`transition.lifecycle`, covered by the transition digest and the plan digest): a
+  `migration` link needs a bounded, positive coexistence window; a `permanent` link (for example dual-cloud with the
+  database staying in the source cloud) has none, so `coexistenceWindowMinutes` is 0, and it states
+  `cicdDeploysAcrossLink`. The strategy and stage names still describe a cutover; a steady-state model for permanent
+  links is a follow-up.
 - **Freshness, tamper/replay protection, and integrity lineage** — the source assessment and target evidence digests
   match their integrity claims (detecting tamper or a mismatched target); replay lineage rejects a reused assessment ID
   or nonce and rejects a non-monotonic (out-of-order or duplicated) attempt ordinal.

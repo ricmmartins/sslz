@@ -452,6 +452,16 @@ function evaluate(input) {
   const ordinalMonotonic = input.lineage.attemptOrdinal > maxAcceptedOrdinal;
 
   const rollbackPlan = input.transition.rollbackPlan;
+  const link = linkLifecycle(input);
+  const requiredConsumers = link.cicdDeploysAcrossLink ? ["runner", "workload"] : ["workload"];
+  const missingEgressConsumers = [
+    ...requiredConsumers.filter((consumer) => !sa.egress.consumers.includes(consumer)).map((consumer) => `${consumer} (source side)`),
+    ...requiredConsumers.filter((consumer) => !ete.consumers.includes(consumer)).map((consumer) => `${consumer} (Azure side)`),
+  ];
+  const emptyEgressAllowlists = [
+    ...(sa.egress.allowlist.length === 0 ? ["source side"] : []),
+    ...(ete.allowlist.length === 0 ? ["Azure side"] : []),
+  ];
 
   const values = {
     architectureSupported:
@@ -516,7 +526,10 @@ function evaluate(input) {
       sa.governance.recovery.rpoMinutes <= req.maxRpoMinutes &&
       sa.governance.recovery.rtoMinutes <= req.maxRtoMinutes &&
       Boolean(sa.governance.recovery.rollbackReference),
-    transitionBounded: input.transition.coexistenceWindowMinutes > 0,
+    transitionBounded:
+      link.lifecycle === "permanent"
+        ? input.transition.coexistenceWindowMinutes === 0
+        : input.transition.coexistenceWindowMinutes > 0,
     rollbackComplete:
       rollbackPlan !== null &&
       rollbackPlan.rollbackWindowMinutes > 0 &&
@@ -560,12 +573,8 @@ function evaluate(input) {
       allEnvironmentsIsolated &&
       federationEnvironmentBound,
     egressBoundedAllowlist:
-      sa.egress.allowlist.length > 0 &&
-      ete.allowlist.length > 0 &&
-      sa.egress.consumers.includes("runner") &&
-      sa.egress.consumers.includes("workload") &&
-      ete.consumers.includes("runner") &&
-      ete.consumers.includes("workload") &&
+      emptyEgressAllowlists.length === 0 &&
+      missingEgressConsumers.length === 0 &&
       broadEgressDestinations.length === 0,
     egressDefaultDenyEnforced:
       sa.egress.defaultDeny === true && ete.defaultDeny === true,
@@ -778,8 +787,12 @@ function evaluate(input) {
       values.transitionBounded ? "pass" : "fail",
       "not-applicable",
       values.transitionBounded
-        ? "The coexistence window is explicitly bounded."
-        : "The coexistence window is not bounded.",
+        ? link.lifecycle === "permanent"
+          ? "Permanent link: there is no coexistence window to end."
+          : "The coexistence window is explicitly bounded."
+        : link.lifecycle === "permanent"
+          ? "A permanent link has no coexistence window; set coexistenceWindowMinutes to 0, or declare the lifecycle as migration."
+          : "The coexistence window is not bounded.",
       [input.transition.cutoverReference, input.transition.validationReference],
     ),
     resultCheck(
@@ -887,7 +900,21 @@ function evaluate(input) {
       combined(sourceFreshness, egressFreshness),
       values.egressBoundedAllowlist
         ? "Egress is bounded by an explicit, non-empty allowlist with no broad destination on either side."
-        : `Egress allowlist is empty or includes a broad destination: ${broadEgressDestinations.join(", ")}.`,
+        : [
+            emptyEgressAllowlists.length ? `The egress allowlist is empty on the ${emptyEgressAllowlists.join(" and the ")}.` : null,
+            missingEgressConsumers.length
+              ? `Egress across the link is missing for: ${missingEgressConsumers.join(", ")}.${
+                  missingEgressConsumers.some((item) => item.startsWith("runner"))
+                    ? link.lifecycle === "permanent"
+                      ? " CI/CD deploys across this permanent link (cicdDeploysAcrossLink), so the runners need egress on both sides."
+                      : " A migration link needs runner egress on both sides, because CI/CD deploys across it."
+                    : ""
+                }`
+              : null,
+            broadEgressDestinations.length ? `The egress allowlist includes a broad destination: ${broadEgressDestinations.join(", ")}.` : null,
+          ]
+            .filter(Boolean)
+            .join(" "),
       [egressReference],
     ),
     resultCheck(
@@ -929,6 +956,7 @@ function evaluate(input) {
         unreachableResolvers,
         unresolvedSniCertificates,
         broadEgressDestinations,
+        missingEgressConsumers,
       },
     },
   };
@@ -976,7 +1004,7 @@ const REMEDIATIONS = Object.freeze({
   [CONNECTIVITY_CHECK_IDS.recoveryComplete]:
     "Bring recovery point and time objectives within policy and record a rollback reference.",
   [CONNECTIVITY_CHECK_IDS.transitionBounded]:
-    "Set an explicit, positive coexistence window for the transition.",
+    "For a migration link, set an explicit, positive coexistence window; for a permanent link, set it to 0.",
   [CONNECTIVITY_CHECK_IDS.rollbackComplete]:
     "Provide a rollback owner, bounded window, conditions, source-network failback, and steps.",
   [CONNECTIVITY_CHECK_IDS.dnsAuthorityExplicit]:
@@ -1000,7 +1028,7 @@ const REMEDIATIONS = Object.freeze({
   [CONNECTIVITY_CHECK_IDS.identityEnvironmentSeparation]:
     "Isolate nonproduction and production identity environments and bind the federation environment explicitly, never shared.",
   [CONNECTIVITY_CHECK_IDS.egressBoundedAllowlist]:
-    "Replace any broad egress destination with a bounded, explicit allowlist on both sides.",
+    "Keep a non-empty, bounded allowlist on both sides with egress for the workload, and for the CI/CD runners when they deploy across the link (always for a migration link); replace any broad destination.",
   [CONNECTIVITY_CHECK_IDS.egressDefaultDenyEnforced]:
     "Enable default-deny egress on both the source and target side.",
   [CONNECTIVITY_CHECK_IDS.egressNatProxyExplicit]:
@@ -1017,10 +1045,15 @@ function selectStrategy(input, checks) {
   } else {
     selected = "phased-connectivity-cutover";
     rationale.push(
-      "All cataloged dual-cloud connectivity, DNS, identity, and egress checks passed; a guarded phased connectivity cutover transition is represented for human execution.",
+      input.transition.lifecycle === "permanent"
+        ? "All cataloged dual-cloud connectivity, DNS, identity, and egress checks passed for a permanent link; a guarded phased connectivity rollout is represented for human execution, with no coexistence window to end."
+        : "All cataloged dual-cloud connectivity, DNS, identity, and egress checks passed; a guarded phased connectivity cutover transition is represented for human execution.",
     );
   }
+  const link = linkLifecycle(input);
   return {
+    lifecycle: link.lifecycle,
+    cicdDeploysAcrossLink: link.cicdDeploysAcrossLink,
     requested,
     selected,
     rationale,
@@ -1093,6 +1126,9 @@ function buildFindings(details) {
   }
   if (!values.identityEnvironmentSeparation) {
     output.push("Identity environments are not separated, isolated, or the federation environment is shared.");
+  }
+  if (findings.missingEgressConsumers.length > 0) {
+    output.push(`Egress across the link missing for: ${findings.missingEgressConsumers.join(", ")}.`);
   }
   if (findings.broadEgressDestinations.length > 0) {
     output.push(`Egress allowlist entries with a broad destination: ${findings.broadEgressDestinations.join(", ")}.`);
@@ -1241,9 +1277,23 @@ function identityBindings(input, details, strategy) {
   };
 }
 
+// The link lifecycle (D8, B5-1). A migration link ends after cutover: it needs a bounded coexistence window, and the
+// CI/CD runners deploy across it. A permanent link stays, so it has no coexistence window to end, and runner traffic
+// across it is needed only when CI/CD deploys across the link, which the founder must state.
+function linkLifecycle(input) {
+  const { lifecycle, cicdDeploysAcrossLink } = input.transition;
+  if (lifecycle === "permanent" && typeof cicdDeploysAcrossLink !== "boolean") {
+    throw new Error(
+      "transition.cicdDeploysAcrossLink is required for a permanent link: true when CI/CD runners deploy across the link, false when they do not.",
+    );
+  }
+  return { lifecycle, cicdDeploysAcrossLink: lifecycle === "migration" ? true : cicdDeploysAcrossLink };
+}
+
 function planConnectivity(input) {
   assertNonSecretMetadata(input);
   validateDocument(inputSchema, input);
+  linkLifecycle(input);
   const evaluation = evaluate(input);
   const strategy = selectStrategy(input, evaluation.checks);
   const status =

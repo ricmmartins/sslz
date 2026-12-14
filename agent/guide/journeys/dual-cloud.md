@@ -24,6 +24,12 @@ Mark its `privateAccess` entry `"location": "source-cloud"` and record `sourceCl
 range advertised over the VPN), its DNS name and the IP it resolves to (split-horizon on both sides), and the firewall
 rule admitting the SSLZ AKS subnet. Services that move to Azure keep requiring a matching private endpoint.
 
+Declare the link's lifecycle in the connectivity input's `transition`. `"lifecycle": "permanent"` is for a link that
+stays, as when the database remains in Google Cloud. Set `coexistenceWindowMinutes` to 0 and `cicdDeploysAcrossLink`
+to whether the CI/CD runners deploy across the link; runner egress is required only when they do. Use
+`"lifecycle": "migration"` for a link that ends after cutover; it needs a bounded coexistence window and runner egress
+on both sides. Ask the founder; never assume either.
+
 Run the greenfield target checks, then use the connectivity and control-plane ownership planners. The connectivity input
 needs `integrityClaims`: compute them with `startup-connectivity-digest.mjs` from the founder's source assessment and
 complete Azure target document (copied under `.sslz/generated/<name>/source/`), and say that the claims bind the plan

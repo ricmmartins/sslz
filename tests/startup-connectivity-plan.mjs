@@ -764,6 +764,112 @@ assert.doesNotMatch(
   assert.match(checkById(noEvidence, privateEndpoint).summary, /no private IP, DNS or firewall evidence/);
 }
 
+// D8 (B5-1, B5-2): the link lifecycle. Scenario 3 (AKS in Azure, Cloud SQL staying in Google Cloud over an HA VPN) is
+// a permanent link: it passes with no coexistence window and no runner egress, because CI/CD does not deploy across
+// the link. The same evidence as a migration keeps today's checks.
+{
+  const transitionBounded = "migration.connectivity.transition-bounded";
+  const boundedAllowlist = "migration.egress.bounded-allowlist";
+  const scenario = (name) =>
+    JSON.parse(readFileSync(resolve(root, `tests/harness/scenarios/scenario-3-${name}.synthetic.json`), "utf8"));
+  const scenario3 = (transition) => {
+    const input = structuredClone(base);
+    input.planId = "scenario-3-gcp-havpn";
+    input.planningAt = "2026-12-14T22:00:00Z";
+    input.sourceAssessment = scenario("gcp-connectivity-source-assessment");
+    input.target = scenario("azure-connectivity-target-evidence");
+    Object.assign(input.requirements, {
+      minimumRoutePrefixLength: 16,
+      requiredMtu: 1400,
+      acceptableAsns: [64514, 65515],
+      maxRpoMinutes: 15,
+      maxRtoMinutes: 240,
+    });
+    input.lineage = {
+      ...input.lineage,
+      lineageId: "lineage.scenario-3.connectivity",
+      observedAt: "2026-12-14T21:45:00Z",
+      expiresAt: "2026-12-21T12:00:00Z",
+    };
+    input.transition = {
+      lifecycle: "permanent",
+      cicdDeploysAcrossLink: false,
+      strategy: "auto",
+      coexistenceWindowMinutes: 0,
+      validationReference: "runbook.lumora.vpn-validate",
+      cutoverReference: "none.lumora.no-cutover",
+      trafficShiftReference: "none.lumora.no-traffic-shift",
+      blastRadiusReference: "pending.lumora.blastradius-runbook",
+      rollbackPlan: {
+        ownerReference: "owner.lumora.cto",
+        rollbackWindowMinutes: 240,
+        conditions: ["rollback.p95-rtt.over-15ms", "rollback.bgp.tunnel-down"],
+        failbackSourceOfTruth: "source-network",
+        stepReferences: ["runbook.lumora.vpn-rollback"],
+      },
+      ...transition,
+    };
+    // An undefined value in the change removes that field.
+    for (const [key, value] of Object.entries(input.transition)) if (value === undefined) delete input.transition[key];
+    return planConnectivity(withFreshDigests(input));
+  };
+
+  const permanent = scenario3({});
+  validateDocument(outputSchema, permanent);
+  assert.deepEqual(
+    permanent.checks.filter(({ classification }) => classification !== "pass").map(({ id, summary }) => `${id}: ${summary}`),
+    [],
+    "Scenario 3 as a permanent link passes every check.",
+  );
+  assert.equal(permanent.status, "ready");
+  assert.equal(permanent.transition.lifecycle, "permanent");
+  assert.equal(permanent.transition.cicdDeploysAcrossLink, false);
+  assert.match(checkById(permanent, transitionBounded).summary, /Permanent link: there is no coexistence window to end/);
+  assert.match(permanent.transition.rationale[0], /permanent link/);
+
+  // Permanent, but CI/CD deploys across the link: the runners need egress, and the check names it.
+  const cicd = scenario3({ cicdDeploysAcrossLink: true });
+  assert.equal(cicd.status, "blocked");
+  assert.equal(checkById(cicd, boundedAllowlist).classification, "fail");
+  assert.match(
+    checkById(cicd, boundedAllowlist).summary,
+    /Egress across the link is missing for: runner \(source side\), runner \(Azure side\)\. CI\/CD deploys across this permanent link/,
+  );
+  assert.doesNotMatch(checkById(cicd, boundedAllowlist).summary, /broad destination/, "B5-2: no misleading broad-destination text.");
+
+  // A permanent link with a coexistence window is a contradiction.
+  const windowed = scenario3({ coexistenceWindowMinutes: 2880 });
+  assert.match(checkById(windowed, transitionBounded).summary, /A permanent link has no coexistence window; set coexistenceWindowMinutes to 0/);
+
+  // A permanent link must say whether CI/CD deploys across it.
+  assert.throws(() => scenario3({ cicdDeploysAcrossLink: undefined }), /cicdDeploysAcrossLink is required for a permanent link/);
+
+  // The same evidence as a migration keeps today's checks: a bounded window and runner egress on both sides.
+  const migration = scenario3({ lifecycle: "migration", cicdDeploysAcrossLink: undefined });
+  assert.equal(migration.status, "blocked");
+  assert.equal(migration.transition.cicdDeploysAcrossLink, true);
+  assert.deepEqual(
+    migration.checks.filter(({ classification }) => classification !== "pass").map(({ id }) => id).sort(),
+    [transitionBounded, boundedAllowlist].sort(),
+  );
+  assert.match(checkById(migration, transitionBounded).summary, /^The coexistence window is not bounded\.$/);
+  assert.match(checkById(migration, boundedAllowlist).summary, /runner \(source side\), runner \(Azure side\)\. A migration link needs runner egress/);
+  const migrationWithWindow = scenario3({ lifecycle: "migration", cicdDeploysAcrossLink: undefined, coexistenceWindowMinutes: 2880 });
+  assert.equal(checkById(migrationWithWindow, transitionBounded).classification, "pass");
+
+  // The lifecycle is covered by the plan's integrity binding: changing it changes the transition digest and the plan digest.
+  assert.notEqual(migration.identityBindings.approval.transitionDigest, permanent.identityBindings.approval.transitionDigest);
+  assert.notEqual(migration.planDigest, permanent.planDigest);
+  assert.notEqual(cicd.identityBindings.approval.transitionDigest, permanent.identityBindings.approval.transitionDigest);
+
+  // The example input is a migration and still passes as before.
+  assert.equal(planWith().transition.lifecycle, "migration");
+  assert.equal(planWith().status, "ready");
+  // An input without a lifecycle is refused.
+  const { lifecycle, ...withoutLifecycle } = base.transition;
+  assert.throws(() => planWith(["transition", withoutLifecycle]), /lifecycle/);
+}
+
 console.log(
   `Connectivity, DNS, identity, and egress planner tests passed for ${scenarios.length} synthetic scenarios.`,
 );
