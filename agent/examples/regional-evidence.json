@@ -100,6 +100,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -151,6 +152,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -297,6 +299,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",
@@ -393,6 +396,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",
@@ -527,6 +531,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -578,6 +583,7 @@
               "required": 12,
               "available": 0,
               "unit": "vCPUs",
+              "limitedBy": "standardDDSv5Family vCPUs",
               "assumption": "3 nodes assumed; set workload.aksNodeCount to change"
             },
             "capacity": {
@@ -724,6 +730,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",
@@ -820,6 +827,7 @@
           ],
           "vcpuQuota": {
             "available": 0,
+            "limitedBy": "standardDDSv5Family vCPUs",
             "families": [
               {
                 "family": "standardDDSv5Family",

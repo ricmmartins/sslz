@@ -154,6 +154,7 @@ for (const name of ["prod", "nonprod"]) {
       required: 12,
       available: 0,
       unit: "vCPUs",
+      limitedBy: "standardDDSv5Family vCPUs",
       assumption: "3 nodes assumed; set workload.aksNodeCount to change",
     });
     assert.equal(section(live, name).details[region].vcpuQuota.requiredSource, "3 nodes (profile-default) x 4 vCPUs");
@@ -183,7 +184,7 @@ for (const region of ["eastus2", "centralus"]) {
   assert.equal(checkOf(live.regionalPlan, region, "quota.workload.headroom").classification, "fail");
   assert.equal(
     checkOf(live.regionalPlan, region, "quota.workload.headroom").summary,
-    "Quota headroom is insufficient: 0 vCPUs available, 12 required. 3 nodes assumed; set workload.aksNodeCount to change.",
+    "Quota headroom is insufficient: 0 vCPUs available (limited by standardDDSv5Family vCPUs), 12 required. 3 nodes assumed; set workload.aksNodeCount to change.",
   );
 }
 // PostgreSQL: eastus2 reports zone-redundant HA disabled at region level although the SKU lists it.
@@ -281,10 +282,10 @@ assert.equal(checkOf(live.regionalPlan, "centralus", "quota.workload.headroom").
 const overridden = regionalInput();
 overridden.regionalRequirements.requiredVcpus = 8;
 const override = run(variant("override", (responses) => grantQuota(responses, "8")), { regional: overridden });
-assert.deepEqual(regionEvidence(override, "centralus").quota, { required: 8, available: 8, unit: "vCPUs" });
+assert.deepEqual(regionEvidence(override, "centralus").quota, { required: 8, available: 8, unit: "vCPUs", limitedBy: "Total Regional vCPUs" });
 assert.equal(section(override).details.centralus.vcpuQuota.requiredSource, "override");
 const sized = run(variant("sized", (responses) => grantQuota(responses)), { regional: regionalInput({ nodeCount: 5 }) });
-assert.deepEqual(regionEvidence(sized, "centralus").quota, { required: 20, available: 100, unit: "vCPUs" }, "5 nodes x 4 vCPUs.");
+assert.deepEqual(regionEvidence(sized, "centralus").quota, { required: 20, available: 100, unit: "vCPUs", limitedBy: "Total Regional vCPUs" }, "5 nodes x 4 vCPUs.");
 assert.equal(
   checkOf(sized.regionalPlan, "centralus", "quota.workload.headroom").summary,
   "Quota headroom is sufficient: 100 vCPUs available, 20 required.",
@@ -654,6 +655,57 @@ const unknownVersion = regionalInput({
 const unknownRun = run(variant("unknown-version", (responses) => grantQuota(responses)), { regional: unknownVersion });
 assert.equal(lifecycleRegion(unknownRun, "gpt-4o-mini").classification, "fail");
 assert.match(lifecycleRegion(unknownRun, "gpt-4o-mini").summary, /gpt-4o-mini 2099-01-01 with DataZoneStandard is unavailable/);
+
+// 12. Two-tier vCPU quota: a deployment needs headroom in its VM family AND in Total Regional vCPUs ("cores"). The
+// plan blocks when either is short and names the tier that binds.
+function setQuota(responses, family, regional) {
+  for (const role of Object.keys(responses)) {
+    for (const [key, rows] of Object.entries(responses[role])) {
+      if (!key.startsWith("vm list-usage ")) continue;
+      for (const row of rows) {
+        if (row.name.value === "standardDDSv5Family") Object.assign(row, { limit: String(family), currentValue: 0 });
+        if (row.name.value === "cores") Object.assign(row, { limit: String(regional), currentValue: 4 });
+      }
+    }
+  }
+}
+// Family has 100 vCPUs free; the regional total has 10 - 4 = 6 free; 12 are required.
+const regionalShort = run(variant("regional-short", (responses) => setQuota(responses, 100, 10)));
+assert.deepEqual(section(regionalShort).details.centralus.vcpuQuota.families, [
+  { family: "standardDDSv5Family", limit: 100, currentValue: 0, available: 100 },
+]);
+assert.deepEqual(section(regionalShort).details.centralus.vcpuQuota.regional, { limit: 10, currentValue: 4, available: 6 });
+assert.equal(regionEvidence(regionalShort, "centralus").quota.available, 6);
+assert.equal(regionEvidence(regionalShort, "centralus").quota.limitedBy, "Total Regional vCPUs");
+assert.equal(regionalShort.regionalPlan.status, "blocked");
+for (const region of ["eastus2", "centralus"]) {
+  const quotaCheck = checkOf(regionalShort.regionalPlan, region, "quota.workload.headroom");
+  assert.equal(quotaCheck.classification, "fail");
+  assert.match(quotaCheck.summary, /^Quota headroom is insufficient: 6 vCPUs available \(limited by Total Regional vCPUs\), 12 required\./);
+}
+// The reverse: the family is short (8 free) while the regional total has 96 free.
+const familyShort = run(variant("family-short", (responses) => setQuota(responses, 8, 100)));
+assert.equal(familyShort.regionalPlan.status, "blocked");
+assert.match(
+  checkOf(familyShort.regionalPlan, "centralus", "quota.workload.headroom").summary,
+  /8 vCPUs available \(limited by standardDDSv5Family vCPUs\), 12 required/,
+);
+// Both have headroom: the check passes.
+const bothFine = run(variant("both-fine", (responses) => setQuota(responses, 100, 100)));
+assert.equal(checkOf(bothFine.regionalPlan, "centralus", "quota.workload.headroom").classification, "pass");
+// A missing regional row leaves headroom unknown, never assumed.
+const noRegionalRow = run(
+  variant("no-regional-row", (responses) => {
+    setQuota(responses, 100, 100);
+    for (const role of Object.keys(responses)) {
+      for (const key of Object.keys(responses[role])) {
+        if (key.startsWith("vm list-usage ")) responses[role][key] = responses[role][key].filter((row) => row.name.value !== "cores");
+      }
+    }
+  }),
+);
+assert.equal(regionEvidence(noRegionalRow, "centralus").quota.available, null);
+assert.notEqual(checkOf(noRegionalRow.regionalPlan, "centralus", "quota.workload.headroom").classification, "pass");
 
 rmSync(scratch, { recursive: true, force: true });
 console.log("Startup regional evidence collector tests passed.");

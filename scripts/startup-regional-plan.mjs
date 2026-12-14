@@ -309,13 +309,15 @@ function quotaCheck(input, evidence) {
   if (available === null) {
     return missingCheck(input, CHECK_IDS.quota, evidence, `available ${unit}`);
   }
+  // The collector's available headroom is the lower of the VM family and Total Regional vCPUs; name the one that binds.
+  const tier = evidence.quota.limitedBy ? ` (limited by ${evidence.quota.limitedBy})` : "";
   if (available < required) {
     return check(
       input,
       CHECK_IDS.quota,
       "fail",
       evidence.observedAt,
-      assumed(`Quota headroom is insufficient: ${available} ${unit} available, ${required} required.`),
+      assumed(`Quota headroom is insufficient: ${available} ${unit} available${tier}, ${required} required.`),
     );
   }
   return check(

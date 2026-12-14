@@ -233,6 +233,11 @@
               "type": "string",
               "minLength": 1
             },
+            "limitedBy": {
+              "description": "The quota tier that sets the available headroom: a VM family (for example standardDDSv5Family vCPUs) or Total Regional vCPUs. A deployment needs headroom in both.",
+              "type": "string",
+              "minLength": 1
+            },
             "assumption": {
               "description": "An assumption behind the required count, repeated in the quota check summary (for example the default AKS node count).",
               "type": "string",

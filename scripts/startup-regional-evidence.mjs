@@ -267,10 +267,17 @@ function vcpuQuota(usage, families) {
     };
   });
   const regionalAvailable = headroom(regional);
-  const values = [...rows.map((item) => item.available), regionalAvailable];
-  const available = values.some((value) => value === null) ? null : Math.min(...values);
+  const tiers = [
+    ...rows.map((item) => ({ name: `${item.family} vCPUs`, available: item.available })),
+    { name: "Total Regional vCPUs", available: regionalAvailable },
+  ];
+  const available = tiers.some((tier) => tier.available === null) ? null : Math.min(...tiers.map((tier) => tier.available));
+  // Which quota tier sets the headroom: a VM family or the regional total (the regional total on a tie).
+  const limitedBy =
+    available === null ? null : tiers.filter((tier) => tier.available === available).at(-1).name;
   return {
     available,
+    limitedBy,
     families: rows,
     regional: regional
       ? { limit: toNumber(regional.limit), currentValue: toNumber(regional.currentValue), available: regionalAvailable }
@@ -595,6 +602,7 @@ function collectEnvironment(name, subscriptionId, requirements, collectedAt, exp
     const required = requiredVcpus(requirements, sizeStates[0]);
     if (quota) {
       evidence.quota = { required: required.value, available: quota.available, unit: "vCPUs" };
+      if (quota.limitedBy) evidence.quota.limitedBy = quota.limitedBy;
       if (required.assumption) evidence.quota.assumption = required.assumption;
     }
     evidence.capacity = { status: "unknown", observedAt: collectedAt };
@@ -757,6 +765,7 @@ function redactedSummary(document, savedTo = null) {
         vcpuQuota: detail.vcpuQuota
           ? {
               available: detail.vcpuQuota.available,
+              limitedBy: detail.vcpuQuota.limitedBy,
               required: detail.vcpuQuota.required,
               requiredSource: detail.vcpuQuota.requiredSource,
               unit: "vCPUs",

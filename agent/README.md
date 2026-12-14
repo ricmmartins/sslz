@@ -171,7 +171,9 @@ Per target and region it collects:
   expanded);
 - service availability and provider registration from the resource providers;
 - VM size availability, restrictions, usable zones and vCPUs;
-- vCPU quota and usage for the VM family, bounded by the regional total. The required count is the workload plan's
+- vCPU quota and usage in two tiers: the VM family and Total Regional vCPUs. A deployment needs headroom in both, so
+  the available headroom is the lower of the two, `quota.limitedBy` names the tier that sets it, and a failing quota
+  check says which tier is short. A missing row leaves headroom unknown. The required count is the workload plan's
   AKS node count (`workload.aksNodeCount`, or the AKS profile baseline of 3, one node per zone) times the VM size's
   vCPUs; `regionalRequirements.requiredVcpus` overrides it. With the baseline, the workload plan and the regional quota
   check both say "3 nodes assumed; set workload.aksNodeCount to change";
