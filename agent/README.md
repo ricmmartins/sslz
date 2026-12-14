@@ -259,6 +259,15 @@ A listed Foundry model is not simply available. A Deprecated version, or one who
 `regionalRequirements.planningHorizonMonths` (default 12), is a review item that names the retirement date: Azure
 stops offering a Deprecating version to subscriptions that have never deployed it.
 
+**Model quota units.** Azure reports model quota with the unit "Count", and the row's own label says what is counted.
+The collector reads that label and adds `quotaUnit`, and where the conversion is documented, `tokensPerMinuteAvailable`.
+- **Standard, GlobalStandard and DataZoneStandard:** the label is "Tokens Per Minute (thousands)", so a limit of 1000
+  is 1,000,000 tokens per minute ([quota management](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/quota)).
+  The requests-per-minute limit follows from it at a ratio that varies by model, so the collector does not compute it.
+- **Provisioned:** quota is in provisioned throughput units (PTUs). How many tokens per minute a PTU delivers depends on
+  the model ([provisioned throughput](https://learn.microsoft.com/azure/ai-foundry/openai/concepts/provisioned-throughput)).
+- **Any other label:** the collector passes it through as observed and does not interpret it.
+
 A single-region plan with a selected primary and review items is `review-required`, not `ready`, so a founder with
 collected evidence and no other input gets a usable plan unless a blocking item fails. Deploy readiness is unchanged:
 its separately attested regional evidence must still pass.

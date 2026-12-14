@@ -14,6 +14,7 @@ import {
   WRITE_VERBS,
   buildAzArgs,
   collect,
+  modelQuotaUnit,
   redactedSummary,
 } from "../scripts/startup-regional-evidence.mjs";
 import {
@@ -569,8 +570,34 @@ for (const name of ["prod", "nonprod"]) {
     assert.equal(row.usageName, "OpenAI.DataZoneStandard.gpt-4o-mini", `${name} ${region}: deployment usage row`);
     assert.equal(row.limit, 1000, `${name} ${region}: gpt-4o-mini reads its deployment quota (1000), not 8`);
     assert.equal(row.available, 1000);
+    // C9: the row's label says "Tokens Per Minute (thousands)", so 1000 means 1,000,000 tokens per minute.
+    assert.equal(row.unit, "Count");
+    assert.equal(row.quotaUnit, "thousand tokens per minute");
+    assert.equal(row.tokensPerMinuteAvailable, 1000000);
   }
 }
+// C9: the redacted summary the agent reads carries the unit next to the number.
+const miniSummaryRow = redactedSummary(mini.document)
+  .environments.prod.regions.find(({ region }) => region === "centralus")
+  .foundry.find(({ model }) => model === "gpt-4o-mini");
+assert.equal(miniSummaryRow.quotaAvailable, 1000);
+assert.equal(miniSummaryRow.quotaUnit, "thousand tokens per minute");
+assert.equal(miniSummaryRow.tokensPerMinuteAvailable, 1000000);
+// Provisioned quota is in PTUs, with no fixed token conversion; any other label is passed through, not interpreted.
+assert.deepEqual(
+  modelQuotaUnit({ unit: "Count", name: { localizedValue: "Provisioned Managed Throughput Unit - gpt-4o" } }, "GlobalProvisionedManaged"),
+  {
+    unit: "provisioned throughput units (PTU); tokens per minute per PTU depend on the model",
+    tokensPerUnit: null,
+    label: "Provisioned Managed Throughput Unit - gpt-4o",
+  },
+);
+assert.deepEqual(modelQuotaUnit({ unit: "Count", name: { localizedValue: "Enqueued tokens (thousands) - x" } }, "GlobalBatch"), {
+  unit: "Count (Enqueued tokens (thousands) - x)",
+  tokensPerUnit: null,
+  label: "Enqueued tokens (thousands) - x",
+});
+assert.equal(modelQuotaUnit(undefined, "Standard").unit, null);
 // A model offered only for fine-tuning with that deployment type is not listed for deployment.
 const fineTuneOnly = run(
   variant("fine-tune-only", (responses) => {

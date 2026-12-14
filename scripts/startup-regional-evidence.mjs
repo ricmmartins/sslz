@@ -306,6 +306,23 @@ function aksVersions(result) {
 // Only the deployment SKU counts: fine-tuning SKUs, whose usage name ends in -finetune, are ignored.
 const FINE_TUNE_USAGE = /-finetune$/i;
 
+// C9 (Phase B2): usage rows report unit "Count"; the row's own label says what is counted. Standard, GlobalStandard and
+// DataZoneStandard rows read "Tokens Per Minute (thousands) - ...": quota is in units of 1,000 tokens per minute and
+// requests per minute follow from it at a model-specific ratio
+// (https://learn.microsoft.com/azure/ai-foundry/openai/how-to/quota). Provisioned quota is in provisioned throughput
+// units (https://learn.microsoft.com/azure/ai-foundry/openai/concepts/provisioned-throughput), whose tokens per minute
+// depend on the model. Any other label is passed through as observed, never interpreted.
+function modelQuotaUnit(usageRow, deploymentType) {
+  const label = String(usageRow?.name?.localizedValue ?? "");
+  if (/^Tokens Per Minute \(thousands\)/i.test(label)) {
+    return { unit: "thousand tokens per minute", tokensPerUnit: 1000, label };
+  }
+  if (/provisioned/i.test(deploymentType)) {
+    return { unit: "provisioned throughput units (PTU); tokens per minute per PTU depend on the model", tokensPerUnit: null, label };
+  }
+  return { unit: usageRow ? `${usageRow.unit ?? "unknown"} (${label || "no label"})` : null, tokensPerUnit: null, label };
+}
+
 function isFineTuneSku(sku) {
   return FINE_TUNE_USAGE.test(String(sku.usageName ?? ""));
 }
@@ -362,6 +379,7 @@ function foundryEvidence(models, usage, selections) {
     const lifecycle = unique(entries.map((item) => item.model?.lifecycleStatus).filter(Boolean));
     const versions = unique(entries.map((item) => item.model?.version).filter(Boolean).map(String));
     const retires = retirementDate(entries, skus);
+    const meaning = modelQuotaUnit(usageRow, deploymentType);
     quota.push({
       model,
       deploymentType,
@@ -373,6 +391,8 @@ function foundryEvidence(models, usage, selections) {
       currentValue: usageRow ? toNumber(usageRow.currentValue) : null,
       available,
       unit: usageRow?.unit ?? null,
+      quotaUnit: meaning.unit,
+      tokensPerMinuteAvailable: available !== null && meaning.tokensPerUnit ? available * meaning.tokensPerUnit : null,
       lifecycleStatus: lifecycle.length ? lifecycle.join(", ") : null,
     });
     return {
@@ -773,12 +793,14 @@ function redactedSummary(document, savedTo = null) {
           : "missing evidence",
         aksVersions: detail.aksVersions ?? "missing evidence",
         foundry: detail.foundryQuota.map(
-          ({ model, deploymentType, version, listed, available, lifecycleStatus, retirementDate }) => ({
+          ({ model, deploymentType, version, listed, available, quotaUnit, tokensPerMinuteAvailable, lifecycleStatus, retirementDate }) => ({
             model,
             deploymentType,
             version,
             listed,
             quotaAvailable: available,
+            quotaUnit,
+            tokensPerMinuteAvailable,
             lifecycleStatus,
             retirementDate,
           }),
@@ -893,6 +915,7 @@ export {
   WRITE_VERBS,
   buildAzArgs,
   collect,
+  modelQuotaUnit,
   postgresqlCapabilities,
   redactedSummary,
   vmSkuState,
