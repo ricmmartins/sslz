@@ -39,39 +39,114 @@ function unique(values) {
   return [...new Set(values)];
 }
 
-function architectureReviewReasons(input) {
+// Each architecture trigger, with whether a recorded review (architecture.review, C4) can clear it. Reviewable
+// triggers are design decisions a reviewer can accept for a startup workload. The others put the workload outside
+// what the startup profiles represent and need graduation, so a review never clears them.
+const ARCHITECTURE_TRIGGERS = [
+  {
+    id: "regulated-controls",
+    applies: (architecture) => architecture.regulatedControlsBeyondBaseline,
+    reason: "Regulated controls beyond the SSLZ baseline require architecture review.",
+    reviewable: true,
+  },
+  {
+    id: "active-active-writes",
+    applies: (architecture) => architecture.activeActiveMultiRegionWrites,
+    reason: "Active/active multi-region writes are outside the startup profiles.",
+    reviewable: false,
+  },
+  {
+    id: "multiple-production-workloads",
+    applies: (architecture) => (architecture.independentProductionWorkloads ?? 1) > 1,
+    reason: "More than one independent production workload exceeds the startup profile boundary.",
+    reviewable: false,
+  },
+  {
+    id: "five-or-more-subscriptions",
+    applies: (architecture) => (architecture.subscriptionCount ?? 2) >= 5,
+    reason: "Five or more subscriptions require graduation from the startup profile.",
+    reviewable: false,
+  },
+  {
+    id: "hybrid-connectivity",
+    applies: (architecture) => architecture.hybridConnectivity,
+    reason: "Hybrid connectivity requires architecture review.",
+    reviewable: true,
+  },
+  {
+    id: "centralized-egress-inspection",
+    applies: (architecture) => architecture.centralizedEgressInspection,
+    reason: "Centralized egress inspection requires architecture review.",
+    reviewable: true,
+  },
+  {
+    id: "automatic-failover-without-data-strategy",
+    applies: (architecture) => architecture.automaticFailoverWithoutDataStrategy,
+    reason: "Automatic failover without a tested data strategy is unsupported.",
+    reviewable: false,
+  },
+  {
+    id: "enterprise-shared-services",
+    applies: (architecture) => architecture.dedicatedPlatformTeamSharedServices,
+    reason: "Enterprise-wide shared services are outside the startup profiles.",
+    reviewable: false,
+  },
+];
+
+function architectureTriggers(input) {
   const architecture = input.architecture ?? {};
-  const reasons = [];
-
-  if (architecture.regulatedControlsBeyondBaseline) {
-    reasons.push("Regulated controls beyond the SSLZ baseline require architecture review.");
-  }
-  if (architecture.activeActiveMultiRegionWrites) {
-    reasons.push("Active/active multi-region writes are outside the startup profiles.");
-  }
-  if ((architecture.independentProductionWorkloads ?? 1) > 1) {
-    reasons.push("More than one independent production workload exceeds the startup profile boundary.");
-  }
-  if ((architecture.subscriptionCount ?? 2) >= 5) {
-    reasons.push("Five or more subscriptions require graduation from the startup profile.");
-  }
-  if (architecture.hybridConnectivity) {
-    reasons.push("Hybrid connectivity requires architecture review.");
-  }
-  if (architecture.centralizedEgressInspection) {
-    reasons.push("Centralized egress inspection requires architecture review.");
-  }
-  if (architecture.automaticFailoverWithoutDataStrategy) {
-    reasons.push("Automatic failover without a tested data strategy is unsupported.");
-  }
-  if (architecture.dedicatedPlatformTeamSharedServices) {
-    reasons.push("Enterprise-wide shared services are outside the startup profiles.");
-  }
+  const triggers = ARCHITECTURE_TRIGGERS.filter((trigger) => trigger.applies(architecture)).map(
+    ({ id, reason, reviewable }) => ({ id, reason, reviewable }),
+  );
   for (const requirement of [...(architecture.unsupportedRequirements ?? [])].sort()) {
-    reasons.push(`No startup profile covers this requirement: ${requirement}`);
+    triggers.push({
+      id: "unsupported-requirement",
+      requirement,
+      reason: `No startup profile covers this requirement: ${requirement}`,
+      reviewable: true,
+    });
   }
+  return triggers;
+}
 
-  return reasons;
+function reviewDecisionFor(review, trigger) {
+  return (review?.decisions ?? []).find(
+    (decision) =>
+      decision.trigger === trigger.id &&
+      (trigger.id !== "unsupported-requirement" || decision.requirement === trigger.requirement),
+  );
+}
+
+// The triggers a recorded review does not clear, with the reason a founder sees.
+function unreviewedTriggers(input, triggers) {
+  const review = input.architecture?.review;
+  return triggers
+    .filter((trigger) => !trigger.reviewable || !reviewDecisionFor(review, trigger))
+    .map((trigger) =>
+      !trigger.reviewable && reviewDecisionFor(review, trigger)
+        ? `${trigger.reason} A recorded review cannot clear it: it needs graduation beyond the startup profiles.`
+        : trigger.reason,
+    );
+}
+
+function completedReview(input, triggers) {
+  const review = input.architecture.review;
+  return {
+    status: "completed",
+    reviewedBy: review.reviewedBy,
+    reviewedAt: review.reviewedAt,
+    ...(review.scope ? { scope: review.scope } : {}),
+    decisions: triggers.map((trigger) => {
+      const { trigger: id, requirement, decision, rationale, conditions } = reviewDecisionFor(review, trigger);
+      return {
+        trigger: id,
+        ...(requirement ? { requirement } : {}),
+        decision,
+        rationale,
+        ...(conditions?.length ? { conditions } : {}),
+      };
+    }),
+  };
 }
 
 function baseAssumptions(input) {
@@ -238,10 +313,12 @@ function architectureReviewPlan(input, reasons) {
 function planWorkload(input) {
   validateDocument(startupInputSchema, input);
 
-  const reviewReasons = architectureReviewReasons(input);
-  if (reviewReasons.length > 0) {
-    return architectureReviewPlan(input, reviewReasons);
+  const triggers = architectureTriggers(input);
+  const unreviewed = unreviewedTriggers(input, triggers);
+  if (unreviewed.length > 0) {
+    return architectureReviewPlan(input, unreviewed);
   }
+  const review = triggers.length > 0 ? completedReview(input, triggers) : null;
 
   const workload = input.workload;
   const managedModelFit = workload.managedModelFit ?? "unknown";
@@ -407,16 +484,27 @@ function nodeCountAssumption(nodeCount) {
     profileExtensions: extensions,
     aksIngress,
     rationale,
-    assumptions: baseAssumptions(input),
+    assumptions: [
+      ...baseAssumptions(input),
+      ...(review
+        ? [
+            `Architecture review completed by ${review.reviewedBy} on ${review.reviewedAt.slice(0, 10)} for: ${review.decisions
+              .map(({ trigger, requirement }) => requirement ?? trigger)
+              .join(", ")}. The reviewed items are designed and operated outside the SSLZ startup profiles.`,
+          ]
+        : []),
+    ],
     requiredChecks,
     unresolvedDecisions,
     costAssumptions: costAssumptions(input, selectedProfiles),
     defenderDecision: defender.decision,
     ...(computeProfile === "aks" ? { computeSizing: aksSizing(workload) } : {}),
-    architectureReview: {
-      required: architectureUnresolved ? "unresolved" : false,
-      reasons: [],
-    },
+    architectureReview: review
+      ? { required: true, reasons: triggers.map(({ reason }) => reason), review }
+      : {
+          required: architectureUnresolved ? "unresolved" : false,
+          reasons: [],
+        },
     iacGenerated: false,
     azureOperations: "none",
   };

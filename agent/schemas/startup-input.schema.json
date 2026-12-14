@@ -261,6 +261,76 @@
             "minLength": 1,
             "maxLength": 200
           }
+        },
+        "review": {
+          "description": "C4: a completed architecture review. It clears only the triggers it has a decision for, and only reviewable ones (hybrid connectivity, centralized egress inspection, regulated controls, listed unsupported requirements). Active/active writes, automatic failover without a data strategy, five or more subscriptions, several production workloads and enterprise shared services need graduation, not a review.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reviewedBy", "reviewedAt", "decisions"],
+          "properties": {
+            "reviewedBy": {
+              "description": "Who reviewed: a role or name, never an email address.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[^@]+$"
+            },
+            "reviewedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "scope": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "decisions": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["trigger", "decision", "rationale"],
+                "properties": {
+                  "trigger": {
+                    "enum": [
+                      "hybrid-connectivity",
+                      "centralized-egress-inspection",
+                      "regulated-controls",
+                      "unsupported-requirement",
+                      "active-active-writes",
+                      "multiple-production-workloads",
+                      "five-or-more-subscriptions",
+                      "automatic-failover-without-data-strategy",
+                      "enterprise-shared-services"
+                    ]
+                  },
+                  "requirement": {
+                    "description": "For trigger unsupported-requirement: the exact text from unsupportedRequirements.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "decision": {
+                    "enum": ["accepted", "accepted-with-conditions"]
+                  },
+                  "rationale": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "conditions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }
