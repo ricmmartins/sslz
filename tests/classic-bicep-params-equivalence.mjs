@@ -120,7 +120,9 @@ try {
     assert.notEqual(current.parameters.parameters.appSubnetDelegation?.value, "none", `${file} must keep a delegation.`);
     assert.deepEqual(
       normalize(current.template, { substituteDefaults: true }),
-      normalize(base.template, { substituteDefaults: false }),
+      // Both sides: once the base has the new parameters too (after this change merged), its templates carry the
+      // same parameters and guards, and substituting the defaults on one side only would make them differ.
+      normalize(base.template, { substituteDefaults: true }),
       `${file}: the compiled template differs from ${ref} beyond the allowed, value-preserving changes.`,
     );
   }
