@@ -369,4 +369,27 @@ assert.doesNotMatch(
 );
 assert.doesNotMatch(JSON.stringify(fallback), /token|secret|password|credential/i);
 
+// C3: an observation made after planningAt is current; only one older than maxEvidenceAgeHours, or expired, is stale.
+function shiftedSources(hoursFromPlanning, validityHours = 24) {
+  const input = structuredClone(base);
+  const planning = Date.parse(input.planningAt);
+  for (const evidence of input.evidence) {
+    const observed = planning + hoursFromPlanning * 60 * 60 * 1000;
+    evidence.source.observedAt = new Date(observed).toISOString();
+    evidence.source.expiresAt = new Date(observed + validityHours * 60 * 60 * 1000).toISOString();
+  }
+  return input;
+}
+const staleCodes = (plan) =>
+  plan.candidates.flatMap(({ reasons }) => reasons.map(({ code }) => code)).filter((code) => /stale|fresh/.test(code));
+const collectedAfter = planPostgresql(shiftedSources(0.1));
+assert.deepEqual(staleCodes(collectedAfter), [], "Observed 6 minutes after planningAt: current.");
+assert.equal(collectedAfter.status, fallback.status);
+assert.equal(collectedAfter.selectedRegion, fallback.selectedRegion);
+assert.deepEqual(staleCodes(planPostgresql(shiftedSources(-base.maxEvidenceAgeHours, 48))), []);
+const olderThanWindow = planPostgresql(shiftedSources(-base.maxEvidenceAgeHours - 1, 48));
+assert(staleCodes(olderThanWindow).length > 0, "Older than the window: stale.");
+assert.notEqual(olderThanWindow.status, fallback.status);
+assert(staleCodes(planPostgresql(shiftedSources(-2, 1))).length > 0, "Expired before planningAt: stale.");
+
 console.log("PostgreSQL regional fallback fixture tests passed.");

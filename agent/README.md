@@ -201,6 +201,13 @@ node scripts/startup-postgresql-plan.mjs plan --input <postgresql-input.json> \
   --evidence .sslz/generated/<name>/regional-evidence.json
 ```
 
+**Freshness window.** Each planner input sets `planningAt` and `maxEvidenceAgeHours` (the regional and PostgreSQL
+examples use 24). Evidence is current when it was observed no more than `maxEvidenceAgeHours` before `planningAt`.
+Evidence observed after `planningAt` is also current: the collector normally runs after the input is written, so set
+`planningAt` to when you write the input and collect afterwards. Evidence older than the window is stale and blocks
+its check. A PostgreSQL observation is also stale once its `expiresAt` is on or before `planningAt`. Rerun the
+collector, with approval, when the saved evidence is older than the window.
+
 ## Plan a workload profile
 
 ```bash

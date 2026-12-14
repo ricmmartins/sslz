@@ -45,6 +45,8 @@ function digest(value) {
   return `sha256:${createHash("sha256").update(canonicalJson(value)).digest("hex")}`;
 }
 
+// C3 (Phase B2): an observation is current unless it is older than maxEvidenceAgeHours at planningAt, or has
+// expired by then. One observed after planningAt is current (the collector runs after the input is written).
 function freshness(source, input) {
   const planningAt = Date.parse(input.planningAt);
   const observedAt = Date.parse(source.observedAt);
@@ -53,8 +55,8 @@ function freshness(source, input) {
     !Number.isFinite(planningAt) ||
     !Number.isFinite(observedAt) ||
     !Number.isFinite(expiresAt) ||
-    observedAt > planningAt ||
-    expiresAt <= planningAt
+    expiresAt <= planningAt ||
+    expiresAt <= observedAt
   ) {
     return "stale";
   }
@@ -128,7 +130,7 @@ function runtimeCheck(id, classification, evidence, summary) {
     evidenceTimestamp,
     summary:
       evidenceState === "stale"
-        ? `${summary} The supporting evidence is stale, future-dated, or expired.`
+        ? `${summary} The supporting evidence is stale or expired.`
         : summary,
   };
 }
@@ -283,7 +285,7 @@ function evaluateCandidate(input, evidence) {
       reasons,
       "postgresql.evidence.stale",
       "unresolved",
-      "The PostgreSQL observation is stale, future-dated, or expired.",
+      "The PostgreSQL observation is stale or expired.",
     );
   }
   if (!input.allowedLocations.includes(evidence.region)) {

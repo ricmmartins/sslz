@@ -53,17 +53,15 @@ function unique(values) {
   return [...new Set(values)];
 }
 
+// C3 (Phase B2): evidence is current unless it was observed more than maxEvidenceAgeHours before planningAt.
+// Evidence observed after planningAt is current: the collector runs after the input is written, so its timestamp
+// is normally later than planningAt.
 function evidenceFreshness(observedAt, input) {
-  if (!observedAt) {
+  const observed = Date.parse(observedAt ?? "");
+  if (!Number.isFinite(observed)) {
     return "unresolved";
   }
-
-  const ageMilliseconds =
-    Date.parse(input.planningAt) - Date.parse(observedAt);
-  if (ageMilliseconds < 0) {
-    return "unresolved";
-  }
-
+  const ageMilliseconds = Date.parse(input.planningAt) - observed;
   return ageMilliseconds > input.maxEvidenceAgeHours * 60 * 60 * 1000
     ? "stale"
     : "current";

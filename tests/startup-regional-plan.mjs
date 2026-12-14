@@ -399,6 +399,27 @@ assert.throws(
   /oneOf/,
 );
 
+// C3: evidence observed after planningAt is current; only evidence older than maxEvidenceAgeHours is stale.
+function withObservedAt(input, observedAt) {
+  const copy = structuredClone(input);
+  for (const evidence of copy.evidence.regions) {
+    evidence.observedAt = observedAt;
+    if (evidence.capacity) evidence.capacity.observedAt = observedAt;
+  }
+  return copy;
+}
+const planningTime = Date.parse(baseInput.planningAt);
+const hours = (count) => new Date(planningTime + count * 60 * 60 * 1000).toISOString();
+const freshnessOf = (plan) => [...new Set(plan.rankedCandidates.flatMap(({ checks }) => checks.map(({ freshness }) => freshness)))]
+  .filter((value) => value !== "not-applicable");
+const afterPlanning = planRegions(withObservedAt(baseInput, hours(0.25)));
+assert.deepEqual(freshnessOf(afterPlanning), ["current"], "Collected 15 minutes after planningAt: current.");
+assert.equal(afterPlanning.status, basePlan.status);
+assert.deepEqual(freshnessOf(planRegions(withObservedAt(baseInput, hours(-baseInput.maxEvidenceAgeHours)))), ["current"]);
+const tooOld = planRegions(withObservedAt(baseInput, hours(-baseInput.maxEvidenceAgeHours - 1)));
+assert.deepEqual(freshnessOf(tooOld), ["stale"], "Older than the window: stale.");
+assert.notEqual(tooOld.status, "ready");
+
 const source = readFileSync(script, "utf8");
 assert.doesNotMatch(source, /node:(?:child_process|http|https)/);
 assert.doesNotMatch(
