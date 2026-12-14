@@ -31,7 +31,8 @@ param defenderWorkspaceSharedSubscription = false
 
 // Other optional parameters (uncomment to override the default):
 // param vnetAddressPrefix = '10.1.0.0/16'                       // must be a /16
-// param appSubnetDelegation = 'Microsoft.Web/serverFarms'       // service that hosts apps in snet-app: 'Microsoft.Web/serverFarms' (App Service) or 'Microsoft.App/environments' (Container Apps)
+// param appSubnetDelegation = 'Microsoft.Web/serverFarms'       // service that hosts apps in snet-app: 'Microsoft.Web/serverFarms' (App Service), 'Microsoft.App/environments' (Container Apps) or 'none' (AKS)
+// param defenderForServersPlan = 'P2'                           // 'P1' or 'P2', when enableDefenderForServers is true
 // param logRetentionInDays = 90                                 // 30-730
 // param logDailyQuotaGb = 5                                     // -1 = unlimited
 // param existingLogAnalyticsWorkspaceId = ''                    // reuse a central workspace

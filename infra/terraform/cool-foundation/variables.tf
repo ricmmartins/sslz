@@ -77,7 +77,7 @@ variable "secondary_vnet_address_prefix" {
 }
 
 variable "app_subnet_delegation" {
-  description = "Service delegation retained for later profile-specific modules"
+  description = "Service delegation retained for later profile-specific modules, or none for no delegation"
   type        = string
   default     = "Microsoft.Web/serverFarms"
 }

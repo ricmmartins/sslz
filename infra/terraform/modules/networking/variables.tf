@@ -15,7 +15,7 @@ variable "vnet_address_prefix" {
   type        = string
 }
 variable "app_subnet_delegation" {
-  description = "Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps)"
+  description = "Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps), or none for no delegation (AKS)"
   type        = string
   default     = "Microsoft.Web/serverFarms"
 }

@@ -12,7 +12,7 @@ param vnetName string
 @description('VNet address prefix (e.g., 10.0.0.0/16 for prod, 10.1.0.0/16 for nonprod)')
 param vnetAddressPrefix string
 
-@description('Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps)')
+@description('Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps), or none for no delegation (AKS)')
 param appSubnetDelegation string = 'Microsoft.Web/serverFarms'
 
 @description('Include the dedicated nonproduction Container Apps cool-profile subnet')
@@ -413,7 +413,7 @@ resource vnet 'Microsoft.Network/virtualNetworks@2024-01-01' = {
         properties: {
           addressPrefix: subnets.app.addressPrefix
           networkSecurityGroup: { id: nsgApp.id }
-          delegations: [
+          delegations: appSubnetDelegation == 'none' ? [] : [
             {
               name: 'delegation-web'
               properties: {

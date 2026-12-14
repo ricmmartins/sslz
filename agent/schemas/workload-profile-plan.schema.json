@@ -149,6 +149,11 @@
         "source": { "enum": ["founder-decision", "none"] },
         "workspaceRequired": { "type": ["boolean", "null"] },
         "paidPlans": { "type": ["object", "null"] },
+        "serversPlan": {
+          "description": "B3-11: the Defender for Servers plan, when Defender for Servers is on.",
+          "enum": ["P1", "P2"]
+        },
+        "serversPlanSource": { "enum": ["founder-decision", "template-default"] },
         "workspacePlacement": { "type": ["object", "null"] }
       }
     },

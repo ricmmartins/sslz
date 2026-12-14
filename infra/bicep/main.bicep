@@ -63,7 +63,7 @@ param deployNetworking bool = true
 @description('VNet address space — must be a /16 CIDR block. Subnet layout assumes /16.')
 param vnetAddressPrefix string = environment == 'prod' ? '10.0.0.0/16' : '10.1.0.0/16'
 
-@description('Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps)')
+@description('Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps), or none for no delegation (AKS)')
 param appSubnetDelegation string = 'Microsoft.Web/serverFarms'
 
 @description('Explicit AKS ingress mode. not-applicable preserves the legacy subnet behavior when AKS is absent.')
@@ -87,6 +87,10 @@ param aksIngressReservedNsgPriorities int[] = []
 
 @description('Enable Defender for Servers P2 (recommended for prod)')
 param enableDefenderForServers bool = environment == 'prod'
+
+@description('Defender for Servers plan when enabled: P1 or P2')
+@allowed(['P1', 'P2'])
+param defenderForServersPlan string = 'P2'
 
 @description('Enable Defender for Containers (recommended if running AKS)')
 param enableDefenderForContainers bool = false
@@ -261,6 +265,7 @@ module defender 'modules/defender.bicep' = {
   name: 'deploy-defender-${uniqueString(subscription().id, companyName, environment, location, regionalAttemptSuffix)}'
   params: {
     enableDefenderForServers: enableDefenderForServers
+    defenderForServersPlan: defenderForServersPlan
     enableDefenderForContainers: enableDefenderForContainers
     enableDefenderForDatabases: enableDefenderForDatabases
     enableDefenderForKeyVault: enableDefenderForKeyVault

@@ -201,6 +201,10 @@
                 "defenderForStorage": { "type": "boolean" }
               }
             },
+            "serversPlan": {
+              "description": "B3-11: the Defender for Servers plan when Defender for Servers is on: P1 or P2. Absent means P2, the template default.",
+              "enum": ["P1", "P2"]
+            },
             "workspacePlacement": {
               "type": "object",
               "additionalProperties": false,

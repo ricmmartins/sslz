@@ -22,3 +22,13 @@ output "security_contact_properties" {
   description = "Settings sent for the security contact: emails, Owner notification and minimum alert severity."
   value       = azapi_resource.security_contact.body.properties
 }
+
+output "defender_for_servers_tier" {
+  description = "Configured Defender for Servers pricing tier"
+  value       = azurerm_security_center_subscription_pricing.servers.tier
+}
+
+output "defender_for_servers_subplan" {
+  description = "Configured Defender for Servers plan (P1 or P2), or null when disabled"
+  value       = azurerm_security_center_subscription_pricing.servers.subplan
+}

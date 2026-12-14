@@ -50,6 +50,11 @@ try {
     usesFoundryModels: true,
     managedModelFit: "yes",
   });
+  // B3-11: the founder chose Defender for Servers Plan 1 and an HTTP probe on /healthz.
+  workload.aksIngress.healthProbe.requestPath = "/healthz";
+  regional.startupInput.security = structuredClone(readJson("agent/examples/startup-input.json").security);
+  regional.startupInput.security.defender.paidPlans.defenderForServers = true;
+  regional.startupInput.security.defender.serversPlan = "P1";
   regional.startupInput.reliability.rtoMinutes = 60;
   regional.startupInput.reliability.rpoMinutes = 15;
   regional.planningAt = planningAt;
@@ -169,7 +174,23 @@ try {
   const noPostgresql = node("startup-iac-input-build.mjs", buildArgs);
   assert.equal(noPostgresql.status, 2);
   assert.match(noPostgresql.stderr, /selects PostgreSQL: pass the saved PostgreSQL plan/);
+  // B3-11: settings that contradict the recorded Defender plan are refused.
+  const conflicting = structuredClone(settings);
+  conflicting.planId = "lumora-conflict";
+  conflicting.deployment.defenderForServersPlan = "P2";
+  ok(
+    node("startup-input-write.mjs", ["--kind", "iac-settings", "--output", `${out}/iac-settings-p2.json`, "--answers", JSON.stringify(conflicting)]),
+    "write conflicting settings",
+  );
+  const conflict = node("startup-iac-input-build.mjs", [
+    "build", "--workload-plan", `${out}/workload-plan.json`, "--regional-plan", `${out}/regional-plan-prod.json`,
+    "--postgresql-plan", `${out}/postgresql-plan.json`, "--settings", `${out}/iac-settings-p2.json`,
+    "--output", `${out}/iac-input-conflict.json`, "--preflight", `${out}/preflight.json`,
+  ]);
+  assert.equal(conflict.status, 2);
+  assert.match(conflict.stderr, /settings say Defender for Servers P2, but the startup input records P1/);
   const built = ok(node("startup-iac-input-build.mjs", [...buildArgs, "--postgresql-plan", `${out}/postgresql-plan.json`]), "build");
+  assert.equal(built.carries.defenderForServersPlan, "P1");
   assert.equal(built.schemaVersion, "3.0.0");
   assert.equal(built.carries.terraformBackend, "not set (Bicep only)");
   assert.deepEqual(built.filledFromSession, ["sslz:nonprod-subscription", "sslz:prod-subscription", "sslz:tenant"]);
@@ -193,6 +214,18 @@ try {
   assert.equal(generated.artifacts.length, 2);
   assert.ok(generated.artifacts.every(({ provider, path }) => provider === "bicep" && existsSync(resolve(root, path))));
   assert.ok(existsSync(resolve(root, generated.scope.workloadHandover)));
+  // D6: the founder's choices reach the generated parameters (B3-11, B3-15), AKS gets an undelegated app subnet
+  // (B3-16), and production and non-production get distinct address spaces (B3-18).
+  const parameters = (name) => readFileSync(resolve(root, generated.artifacts.find(({ path }) => path.endsWith(`/${name}`)).path), "utf8");
+  for (const name of ["prod-primary.local.bicepparam", "nonprod-primary.local.bicepparam"]) {
+    assert.match(parameters(name), /^param defenderForServersPlan = 'P1'$/m, name);
+    assert.match(parameters(name), /^param appSubnetDelegation = 'none'$/m, name);
+  }
+  const prefix = (name) => /^param vnetAddressPrefix = '([^']+)'$/m.exec(parameters(name))[1];
+  assert.notEqual(prefix("prod-primary.local.bicepparam"), prefix("nonprod-primary.local.bicepparam"));
+  const handover = readJson(generated.scope.workloadHandover);
+  assert.equal(handover.workload.aksHealthProbeRequestPath, "/healthz");
+  assert.equal(handover.workload.defenderForServersPlan, "P1");
   const terraform = node("startup-iac-plan.mjs", ["generate", "--input", `${out}/iac-input.json`, "--provider", "terraform", "--output-dir", `${out}-tf`]);
   assert.equal(terraform.status, 2);
   assert.match(terraform.stderr, /Terraform needs its remote state names/);

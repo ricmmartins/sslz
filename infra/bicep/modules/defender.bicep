@@ -8,6 +8,10 @@ targetScope = 'subscription'
 @description('Enable Defender for Servers P2')
 param enableDefenderForServers bool
 
+@description('Defender for Servers plan when enabled: P1 or P2')
+@allowed(['P1', 'P2'])
+param defenderForServersPlan string = 'P2'
+
 @description('Enable Defender for Containers')
 param enableDefenderForContainers bool
 
@@ -55,7 +59,7 @@ resource defenderServersStandard 'Microsoft.Security/pricings@2024-01-01' = if (
   name: 'VirtualMachines'
   properties: {
     pricingTier: 'Standard'
-    subPlan: 'P2'
+    subPlan: defenderForServersPlan
   }
 }
 

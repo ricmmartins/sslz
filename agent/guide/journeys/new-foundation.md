@@ -10,7 +10,9 @@ Use the greenfield baseline:
    Kubernetes-specific requirements are absent; do not treat missing answers as confirmation that those requirements
    are absent. Select PostgreSQL, Foundry, GPU, and AKS only when explicit workload requirements justify them.
 3. Explain the AKS ingress choice when AKS is selected: private `ClusterIP` or an explicit public Azure Load Balancer
-   contract with health probe, exact frontend/backend ports, source prefixes, and reserved NSG priorities.
+   contract with health probe, exact frontend/backend ports, source prefixes, and reserved NSG priorities. If the probe
+   is HTTP, record its path in `healthProbe.requestPath` (for example `/healthz`); it goes to the workload handover for
+   the Service annotation, while the NSG allows the probe's TCP port. AKS gets an undelegated app subnet.
 4. With permission, inspect tenant alignment, enabled subscriptions, one-subscription versus explicit pair topology,
    effective roles, policy visibility, provider registration, and billing/credit visibility.
 5. Keep domain verification and a second administrator as human evidence when Microsoft Graph evidence is unavailable.
@@ -24,7 +26,8 @@ Use the greenfield baseline:
    quota and SKU listings do not guarantee capacity at deploy time.
 8. If Defender for Servers is selected, require an explicit current workspace placement decision. Never accept Azure's
    default workspace placement as evidence. Record the paid plans and placement in the startup input's
-   `security.defender`.
+   `security.defender`, and ask which Defender for Servers plan they want (`serversPlan`: `P1` or `P2`; without an
+   answer the template's `P2` applies, so say so).
 9. Generate a reviewable SSLZ/IaC plan only after approval to write ignored local artifacts:
    - ask for the settings the generator needs and only the founder can decide (budget split and start month, log
      retention and daily cap; Terraform state names only if they want Terraform);

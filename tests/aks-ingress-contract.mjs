@@ -236,4 +236,25 @@ assert.doesNotMatch(
 );
 assert.doesNotMatch(source, /\baz\s+(?:account|provider|deployment|aks)\b/i);
 
+// B3-11: an optional HTTP request path for the load balancer probe. Public ingress only; recorded, not an NSG input;
+// leaving it out keeps the decision digest unchanged.
+{
+  const withPath = structuredClone(publicInput);
+  withPath.healthProbe.requestPath = "/healthz";
+  const decision = validateAksIngressDecision(withPath);
+  assert.equal(decision.healthProbe.requestPath, "/healthz");
+  assert.deepEqual(decision.nsgRules, publicDecision.nsgRules, "The probe path does not change the NSG rules.");
+  assert.notEqual(decision.decisionDigest, publicDecision.decisionDigest);
+  assert.equal(validateAksIngressDecision(structuredClone(publicInput)).decisionDigest, publicDecision.decisionDigest);
+  assert.ok(!("requestPath" in publicDecision.healthProbe));
+  for (const bad of ["healthz", "/health z", `/${"a".repeat(300)}`, 42]) {
+    const input = structuredClone(publicInput);
+    input.healthProbe.requestPath = bad;
+    expectReview(input, /absolute HTTP path/);
+  }
+  const privateWithPath = structuredClone(fixture("aks-ingress-private"));
+  privateWithPath.healthProbe.requestPath = "/healthz";
+  expectReview(privateWithPath, /applies only to public Azure Load Balancer ingress/);
+}
+
 console.log("AKS ingress decision and postcheck contracts passed.");

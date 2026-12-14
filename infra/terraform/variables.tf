@@ -140,7 +140,7 @@ variable "vnet_address_prefix" {
 }
 
 variable "app_subnet_delegation" {
-  description = "Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps)"
+  description = "Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps), or none for no delegation (AKS)"
   type        = string
   default     = "Microsoft.Web/serverFarms"
 }
@@ -225,6 +225,16 @@ variable "enable_defender_for_servers" {
   description = "Enable Defender for Servers P2 (recommended for prod)"
   type        = bool
   default     = null
+}
+
+variable "defender_for_servers_plan" {
+  description = "Defender for Servers plan when enabled: P1 or P2"
+  type        = string
+  default     = "P2"
+  validation {
+    condition     = contains(["P1", "P2"], var.defender_for_servers_plan)
+    error_message = "defender_for_servers_plan must be P1 or P2."
+  }
 }
 
 variable "enable_defender_for_containers" {

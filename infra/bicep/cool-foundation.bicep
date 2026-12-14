@@ -18,7 +18,7 @@ param primaryVnetAddressPrefix string
 @description('Non-overlapping secondary VNet CIDR')
 param secondaryVnetAddressPrefix string
 
-@description('Service delegation retained for later profile-specific modules')
+@description('Service delegation retained for later profile-specific modules, or none for no delegation')
 param appSubnetDelegation string = 'Microsoft.Web/serverFarms'
 
 @description('Log Analytics workspace retention in days')

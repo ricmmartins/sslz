@@ -510,7 +510,7 @@ function terraformVariables(environment = "prod") {
     environment: { value: environment },
     monthly_budget_amount: { value: environment === "prod" ? 500 : 200 },
     deploy_networking: { value: true },
-    vnet_address_prefix: { value: "10.20.0.0/16" },
+    vnet_address_prefix: { value: environment === "prod" ? "10.20.0.0/16" : "10.21.0.0/16" },
     app_subnet_delegation: { value: "Microsoft.App/environments" },
     aks_ingress_mode: { value: "not-applicable" },
     aks_ingress_frontend_port: { value: 0 },
@@ -1065,10 +1065,9 @@ function bicepCompiledParameters(
         monthlyBudgetAmount: environment === "prod" ? 500 : 200,
         budgetAlertEmails: ["budget-alerts@example.invalid"],
         deployNetworking: true,
-        vnetAddressPrefix: "10.20.0.0/16",
-        appSubnetDelegation: aksIngress
-          ? "Microsoft.Web/serverFarms"
-          : "Microsoft.App/environments",
+        // D6 (B3-18, B3-16): distinct per-environment VNets; AKS leaves the app subnet undelegated.
+        vnetAddressPrefix: environment === "prod" ? "10.20.0.0/16" : "10.21.0.0/16",
+        appSubnetDelegation: aksIngress ? "none" : "Microsoft.App/environments",
         aksIngressMode: ingress.mode,
         aksIngressFrontendPort: ingress.frontendPort,
         aksIngressBackendNodePort: ingress.backendNodePort,

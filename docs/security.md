@@ -16,7 +16,7 @@ Most recommendations here are free or cost far less than recovering from a compr
 | Plan | Enable? | Cost | Why |
 |---|---|---|---|
 | CSPM (Free) | Both subs | Free | Secure Score, recommendations, asset inventory. No reason to skip. |
-| Defender for Servers P2 | Prod only | ~$15/server/month | EDR via Defender for Endpoint, vulnerability assessment, JIT VM access, adaptive application controls. |
+| Defender for Servers P2 | Prod only | ~$15/server/month | EDR via Defender for Endpoint, vulnerability assessment, JIT VM access, adaptive application controls. Set `defenderForServersPlan` (Terraform: `defender_for_servers_plan`) to `P1` for the lower-cost plan. |
 | Defender for Containers | If running AKS | ~$7/vCPU/month | Runtime threat detection, image vulnerability scanning, Kubernetes audit log monitoring. |
 | Defender for Databases | Prod only | Varies | SQL/Postgres threat detection — alerts on SQL injection, anomalous access, brute force. |
 | Defender for Key Vault | Both subs | ~$0.02/10k transactions | Alerts on unusual access patterns to secrets. Cheap. Enabled by default in this landing zone. |
