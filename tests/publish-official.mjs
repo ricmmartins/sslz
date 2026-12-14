@@ -211,6 +211,36 @@ try {
     assert.equal(git(target, "rev-parse", "--abbrev-ref", "HEAD"), "main");
   });
 
+  test("--dry-run lists the selection and needs no target", () => {
+    const source = repo("s-dry", sourceFiles());
+    writeFileSync(join(source, "docs/classic.md"), "uncommitted edit\n");
+    const r = spawnSync("bash", [publisher, "--dry-run", "--source", source], { encoding: "utf8", env });
+    assert.equal(r.status, 0, out(r));
+    const [copy, kept] = r.stdout.split("Agent-aware files kept in this repository");
+    for (const path of ["README.md", "docs/classic.md", "infra/main.bicep", "infra/new.bicep", "_config.yml", "scripts/teardown.sh"]) {
+      assert.match(copy, new RegExp(`^  ${path.replace(".", "\\.")}$`, "m"), path);
+    }
+    for (const path of ["agent/AGENT.md", "docs/agent-flow.md"]) {
+      assert.doesNotMatch(copy, new RegExp(`^  ${path}$`, "m"), path);
+      assert.match(kept, new RegExp(`^  ${path}$`, "m"), path);
+    }
+    assert.doesNotMatch(copy, /infra\/cool-thing\.bicep/);
+    assert.equal(readFileSync(join(source, "docs/classic.md"), "utf8"), "uncommitted edit\n", "source untouched");
+  });
+
+  test("the real manifest keeps the agent profile and its guide files together, unpublished", () => {
+    const r = spawnSync("bash", [publisher, "--dry-run"], { encoding: "utf8", env });
+    assert.equal(r.status, 0, out(r));
+    const [copy, kept] = r.stdout.split("Agent-aware files kept in this repository");
+    for (const path of [".github/agents/sslz-agent.agent.md", ".claude/agents/sslz-agent.md", "agent/adapters/codex-sslz-agent.md"]) {
+      assert.match(kept, new RegExp(`^  ${path.replace(/\./g, "\\.")}$`, "m"), path);
+    }
+    // The core profile routes to agent/guide/; the guide must travel with it, never without it.
+    assert.doesNotMatch(copy, /^  agent\//m, "No agent/ file is published.");
+    const guide = git(repoRoot, "ls-files", "agent/guide").split("\n").filter(Boolean);
+    for (const path of guide) assert.match(kept, new RegExp(`^  ${path.replace(/\./g, "\\.")}$`, "m"), path);
+  });
+
   test("refuses a dirty source", () => {
     const source = repo("s3", sourceFiles());
     const target = repo("t3", officialFiles(), OFFICIAL);

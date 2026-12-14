@@ -19,6 +19,10 @@ const MARK = {
 
 function usage(code) {
   console.log(`Usage: scripts/publish-official.sh <official-clone-dir> [--source <dir>] [--date YYYY-MM-DD] [--skip-validate]
+       scripts/publish-official.sh --dry-run [--source <dir>]
+
+--dry-run lists the tracked files that would be copied and the agent-aware files that stay in this repository. It
+needs no target, reads nothing but this repository's tracked file list and writes nothing.
 
 Copies the classic SSLZ into the official repository clone as described by .github/official-publish.json,
 strips agent-only blocks, keeps official blocks, rewrites personal URLs, updates
@@ -41,17 +45,19 @@ let target = "";
 let source = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 let date = new Date().toISOString().slice(0, 10);
 let skipValidate = false;
+let dryRun = false;
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === "-h" || a === "--help") usage(0);
   else if (a === "--source") source = resolve(args[++i] ?? fail("--source needs a directory"));
   else if (a === "--date") date = args[++i] ?? fail("--date needs YYYY-MM-DD");
   else if (a === "--skip-validate") skipValidate = true;
+  else if (a === "--dry-run") dryRun = true;
   else if (a.startsWith("-")) fail(`Unknown option: ${a}`);
   else if (!target) target = resolve(a);
   else fail(`Unexpected argument: ${a}`);
 }
-if (!target) usage(1);
+if (!target && !dryRun) usage(1);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`--date must be YYYY-MM-DD, got '${date}'`);
 
 const manifestPath = join(source, ".github", "official-publish.json");
@@ -76,6 +82,19 @@ const excluded = compile(manifest.exclude);
 const preserved = compile(manifest.preserve);
 const matches = (res, path) => res.some((re) => re.test(path));
 const inScope = (path) => matches(included, path) && !matches(excluded, path) && !matches(preserved, path);
+
+// --- dry run: show the selection, touch nothing ---------------------------------------------------------------
+if (dryRun) {
+  const tracked = git(source, ["ls-files", "-z"]).split("\0").filter(Boolean).sort();
+  const deferred = compile(manifest.deferred?.agentAwarePaths);
+  const copy = tracked.filter(inScope);
+  const kept = tracked.filter((path) => !inScope(path) && matches(deferred, path));
+  console.log(`Dry run: no target read or written.\n\nWould copy ${copy.length} files:`);
+  for (const path of copy) console.log(`  ${path}`);
+  console.log(`\nAgent-aware files kept in this repository (deferred, not published): ${kept.length}`);
+  for (const path of kept) console.log(`  ${path}`);
+  process.exit(0);
+}
 
 // --- preconditions -----------------------------------------------------------------------------------------
 const normalizeRemote = (url) => url.trim().replace(/^git@github\.com:/i, "https://github.com/").replace(/\.git$/i, "").replace(/\/$/, "").toLowerCase();
