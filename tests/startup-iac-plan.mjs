@@ -94,6 +94,7 @@ function createInput({
   workspaceRegion = null,
   oneSubscription = false,
   aksIngress = null,
+  quotaShort = false,
 } = {}) {
   const planningInput = structuredClone(regionalInput);
   if (aksIngress) {
@@ -112,6 +113,12 @@ function createInput({
   planningInput.regionalRequirements.secondaryBaseline.minimum = 30;
   planningInput.regionalRequirements.secondaryBaseline.maximum = 60;
   planningInput.workloadPlan = planWorkload(planningInput.startupInput);
+  if (quotaShort) {
+    planningInput.evidence.regions = planningInput.evidence.regions.map((region) => ({
+      ...region,
+      quota: { required: 12, available: 0, unit: "vCPUs", limitedBy: "standardDDSv5Family vCPUs" },
+    }));
+  }
   const regionalPlan = planRegions(planningInput);
 
   const input = {
@@ -1603,6 +1610,64 @@ try {
   );
   assert.equal(writeCapableCommand.status, 2);
   assert.match(writeCapableCommand.stderr, /only supported command is generate/);
+
+  // B3-1, B3-14, B3-17, B3-19: a local review plan is the current version (3.0.0) without readiness evidence.
+  {
+    const review = createInput({ regionalMode: "single-region-ready", quotaShort: true });
+    delete review.readinessEvidence;
+    delete review.deployment.defenderWorkspacePlacement;
+    // B3-1: the regional plan is review-required with a quota shortfall, and generation still runs.
+    assert.equal(review.regionalPlan.status, "review-required");
+    assert.equal(review.regionalPlan.deploymentBlockers.length, 1);
+    // B3-17: the PostgreSQL extension is selected, so the plan must be carried.
+    assert.ok(review.workloadPlan.profileExtensions.includes("postgresql"));
+    const withoutPostgresql = structuredClone(review);
+    delete withoutPostgresql.postgresqlPlan;
+    assert.throws(
+      () => generateIacPlan(withoutPostgresql, { providers: ["bicep"], outputPath: `${outputRelative}-review-nopg` }),
+      /must carry the PostgreSQL plan/,
+    );
+    // B3-19: Terraform state names are needed only for Terraform.
+    delete review.deployment.terraformBackend;
+    assert.throws(
+      () => generateIacPlan(review, { providers: ["terraform"], outputPath: `${outputRelative}-review-tf` }),
+      /Terraform needs its remote state names/,
+    );
+    const reviewPlan = generateIacPlan(review, { providers: ["bicep"], outputPath: `${outputRelative}-review` });
+    validateDocument(summarySchema, reviewPlan);
+    assert.equal(reviewPlan.inputContractVersion, "3.0.0");
+    assert.equal(reviewPlan.decisionModel.terraformBackend, null);
+    assert.equal(reviewPlan.approval.status, "pending");
+    assert.ok(reviewPlan.decisionModel.postgresql, "The PostgreSQL plan is carried into the decision model.");
+    assert.deepEqual(
+      reviewPlan.quotaBlockers.map(({ source, limitedBy }) => [source, limitedBy]),
+      [["regional-plan", "standardDDSv5Family vCPUs"]],
+    );
+    assert.deepEqual(reviewPlan.decisionModel.regional.deploymentBlockers, review.regionalPlan.deploymentBlockers);
+    // B3-14: the plan says it is the landing zone and hands the workload over as a spec.
+    assert.equal(reviewPlan.scope.generated, "landing-zone-foundation");
+    assert.match(reviewPlan.scope.statement, /do not create the workload/);
+    const handover = JSON.parse(readFileSync(resolve(root, reviewPlan.scope.workloadHandover), "utf8"));
+    assert.equal(handover.kind, "sslz-workload-handover");
+    assert.equal(handover.planDigest, reviewPlan.planDigest);
+    assert.equal(handover.workload.computeProfile, review.workloadPlan.computeProfile);
+    assert.equal(handover.workload.postgresql.region, review.postgresqlPlan.selectedRegion);
+    assert.equal(handover.deploymentBlockers.length, 1);
+    assert.ok(reviewPlan.artifacts.every(({ provider }) => provider === "bicep"));
+    // Readiness evidence without a workspace placement is refused.
+    const readinessWithoutPlacement = createInput({ regionalMode: "single-region-ready" });
+    delete readinessWithoutPlacement.deployment.defenderWorkspacePlacement;
+    if (readinessWithoutPlacement.readinessEvidence) {
+      assert.throws(
+        () =>
+          generateIacPlan(readinessWithoutPlacement, {
+            providers: ["bicep"],
+            outputPath: `${outputRelative}-review-noplace`,
+          }),
+        /requires deployment.defenderWorkspacePlacement|readiness/i,
+      );
+    }
+  }
 
   const source = readFileSync(script, "utf8");
   assert.doesNotMatch(source, /\bterraform\s+apply\b/i);

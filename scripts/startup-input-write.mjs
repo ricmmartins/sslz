@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
-// Writes one planner input from structured answers (JSON on stdin) to an ignored file under .sslz/generated/, so no
-// agent client needs a generic file-write tool, heredoc or ad hoc script. It validates the answers against the
-// planner's input schema first and writes nothing on any error.
+// Writes one planner input from structured answers to an ignored file under .sslz/generated/, so no agent client
+// needs a generic file-write tool, heredoc or ad hoc script. It validates the answers against the planner's input
+// schema first and writes nothing on any error. The answers come from --answers '<one JSON object>' (B3-6: no pipe
+// or redirection), from --answers-file <path> (a file the founder provided, inside the repository), or on stdin.
 //
 // Answers never need to contain IDs. These exact string values are filled in from the session instead:
 //   "sslz:prod-subscription", "sslz:nonprod-subscription"  from SSLZ_PROD/NONPROD_SUBSCRIPTION_ID, or
@@ -28,6 +29,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
 import { targetFromEnvironment } from "./startup-preflight.mjs";
+import { defenderBaselineError } from "./startup-workload-plan.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const generatedRoot = resolve(root, ".sslz/generated");
@@ -42,6 +44,7 @@ const KINDS = {
   "control-plane-ownership": "control-plane-ownership-plan-input.schema.json",
   "program-lineage": "program-lineage-input.schema.json",
   "container-apps-cool": "container-apps-cool-profile-input.schema.json",
+  "iac-settings": "iac-settings.schema.json",
   iac: {
     "1.0.0": "iac-plan-input.schema.json",
     "2.0.0": "iac-plan-input-v2.schema.json",
@@ -69,7 +72,10 @@ class WriteError extends Error {}
 function usage() {
   return [
     "Usage: startup-input-write.mjs --kind <kind> --output .sslz/generated/<name>/<file>.json",
-    "         [--preflight .sslz/generated/<name>/preflight.json] [--replace]   (answers: JSON on stdin)",
+    "         (--answers '<one JSON object>' | --answers-file <path> | answers on stdin)",
+    "         [--preflight .sslz/generated/<name>/preflight.json] [--replace]",
+    "--answers-file reads a file inside the repository, such as one the founder provided.",
+    "For the generator input, write --kind iac-settings and run startup-iac-input-build.mjs; do not pass plans here.",
     `Kinds: ${Object.keys(KINDS).join(", ")}.`,
     'Use "sslz:prod-subscription", "sslz:nonprod-subscription" and "sslz:tenant" instead of IDs.',
     "Writes one ignored local file after schema validation. No Azure call; prints no IDs.",
@@ -82,8 +88,11 @@ function parseArguments(argv) {
     const argument = argv[index];
     const value = argv[index + 1];
     if (argument === "--help" || argument === "-h") return { help: true };
-    if (["--kind", "--output", "--preflight"].includes(argument) && value) {
+    if (["--kind", "--output", "--preflight", "--answers-file"].includes(argument) && value) {
       options[argument.slice(2)] = value;
+      index += 1;
+    } else if (argument === "--answers" && value !== undefined) {
+      options.answers = value;
       index += 1;
     } else if (argument === "--replace") {
       options.replace = true;
@@ -95,6 +104,9 @@ function parseArguments(argv) {
     throw new WriteError(`--kind must be one of: ${Object.keys(KINDS).join(", ")}.`);
   }
   if (!options.output) throw new WriteError("--output is required.");
+  if (options.answers !== undefined && options["answers-file"]) {
+    throw new WriteError("Use either --answers or --answers-file, not both.");
+  }
   return options;
 }
 
@@ -186,7 +198,8 @@ function schemaFor(kind, answers) {
   return { name, schema: JSON.parse(readFileSync(resolve(root, "agent/schemas", name), "utf8")) };
 }
 
-function writeInput(options, stdinText) {
+// check, when given, runs on the filled and schema-valid document before anything is written.
+function writeInput(options, stdinText, check = null) {
   const absolute = insideGeneratedRoot(options.output, "--output");
   if (!absolute.endsWith(".json")) throw new WriteError("--output must be a .json file.");
   assertNoLinks(absolute);
@@ -197,11 +210,19 @@ function writeInput(options, stdinText) {
   try {
     answers = JSON.parse(stdinText);
   } catch {
-    throw new WriteError("The answers on stdin are not valid JSON.");
+    throw new WriteError("The answers are not valid JSON.");
   }
   if (!answers || typeof answers !== "object" || Array.isArray(answers)) {
-    throw new WriteError("The answers on stdin must be one JSON object.");
+    throw new WriteError("The answers must be one JSON object.");
   }
+  // B3-2: refuse Defender for Resource Manager "off" with the reason, before the schema's generic message.
+  const defenderError =
+    options.kind === "startup"
+      ? defenderBaselineError(answers)
+      : options.kind === "iac-settings" && answers.deployment?.paidPlans?.defenderForResourceManager === false
+        ? defenderBaselineError({ security: { defender: { paidPlans: answers.deployment.paidPlans } } })
+        : null;
+  if (defenderError) throw new WriteError(defenderError);
   let preflight = null;
   if (options.preflight) {
     const preflightPath = insideGeneratedRoot(options.preflight, "--preflight");
@@ -215,6 +236,13 @@ function writeInput(options, stdinText) {
     validateDocument(schema, document);
   } catch (error) {
     throw new WriteError(`The answers do not match ${name}: ${error.message.replace(uuidPattern, "<id>")}`);
+  }
+  if (check) {
+    try {
+      check(document);
+    } catch (error) {
+      throw new WriteError(error.message.replace(uuidPattern, "<id>"));
+    }
   }
 
   mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
@@ -247,6 +275,25 @@ function writeInput(options, stdinText) {
   };
 }
 
+// The answers as text: --answers, then --answers-file (inside the repository, no links), then stdin.
+function readAnswers(options) {
+  if (options.answers !== undefined) return options.answers;
+  if (options["answers-file"]) {
+    const absolute = resolve(root, options["answers-file"]);
+    const fromRoot = relative(root, absolute);
+    if (!fromRoot || fromRoot.startsWith("..") || fromRoot.startsWith(sep) || /^[A-Za-z]:/.test(fromRoot)) {
+      throw new WriteError("--answers-file must be inside the repository.");
+    }
+    assertNoLinks(absolute);
+    if (!existsSync(absolute) || !lstatSync(absolute).isFile()) throw new WriteError("The --answers-file does not exist.");
+    return readFileSync(absolute, "utf8");
+  }
+  if (process.stdin.isTTY) {
+    throw new WriteError("Give the answers with --answers '<one JSON object>' or --answers-file <path>.");
+  }
+  return readFileSync(0, "utf8");
+}
+
 function main() {
   try {
     const options = parseArguments(process.argv.slice(2));
@@ -254,8 +301,7 @@ function main() {
       console.log(usage());
       return;
     }
-    if (process.stdin.isTTY) throw new WriteError("Pipe the answers as one JSON object on stdin.");
-    console.log(JSON.stringify(writeInput(options, readFileSync(0, "utf8")), null, 2));
+    console.log(JSON.stringify(writeInput(options, readAnswers(options)), null, 2));
   } catch (error) {
     if (!(error instanceof WriteError)) throw error;
     console.error(`Input not written: ${error.message}`);
@@ -263,7 +309,7 @@ function main() {
   }
 }
 
-export { KINDS, TOKENS, writeInput };
+export { KINDS, TOKENS, WriteError, writeInput };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main();

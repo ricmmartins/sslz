@@ -44,9 +44,11 @@ The versioned contracts are:
 Generate an approved Phase 4 plan with a real command preview. Terraform requires an explicit raw-artifact directory so
 the reviewed saved plan is available:
 
-Use the `3.0.0` IaC input contract for plans intended for Phase 6. It requires the exact remote-backend subscription and
-the current readiness-evidence artifact. Versions `1.0.0` and `2.0.0` remain accepted by the standalone Phase 4 planner
-for compatibility but are not eligible for approved execution.
+Use the `3.0.0` IaC input contract for plans intended for Phase 6, with the current readiness-evidence artifact (and,
+for Terraform, the exact remote-backend subscription). Without readiness evidence a `3.0.0` input is a local review
+plan and is refused here. Versions `1.0.0` and `2.0.0` remain accepted by the standalone Phase 4 planner for
+compatibility but are not eligible for approved execution. A plan whose decision model lists a quota shortfall
+(`regional.deploymentBlockers` or `postgresql.deploymentBlockers`) is refused with `deployment.quota.insufficient`.
 
 ```bash
 SSLZ_TERRAFORM_PROVENANCE_PRIVATE_KEY_FILE=/protected/sslz-terraform-builder.key \

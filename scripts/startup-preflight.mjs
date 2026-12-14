@@ -46,20 +46,22 @@ const sensitivePattern =
   /(access|refresh)[_-]?token|client[_-]?secret|connection[_-]?string|authorization:\s*bearer|-----BEGIN [A-Z ]+PRIVATE KEY-----/gi;
 const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 
-function usage(message) {
+function usage(message, exitCode = 2) {
   if (message) {
     console.error(message);
   }
-  console.error(
+  // B3-10: --help prints the usage to stdout and exits 0; a usage error prints it to stderr and exits 2.
+  const print = exitCode === 0 ? console.log : console.error;
+  print(
     "Usage: startup-preflight.sh inspect [--startup-subscription <id> | --prod-subscription <id> --nonprod-subscription <id>] [--profile <id>]... [--output json|text|summary] [--save .sslz/generated/<name>/preflight.json]",
   );
-  console.error(
+  print(
     "       startup-preflight.sh summarize --input .sslz/generated/<name>/preflight.json   (redacted summary, no Azure calls)",
   );
-  console.error(
+  print(
     "With no subscription arguments, the target comes from SSLZ_PROD_SUBSCRIPTION_ID and SSLZ_NONPROD_SUBSCRIPTION_ID, or SSLZ_STARTUP_SUBSCRIPTION_ID for one subscription.",
   );
-  process.exit(2);
+  process.exit(exitCode);
 }
 
 const TARGET_VARIABLES = {
@@ -95,6 +97,9 @@ function targetFromEnvironment(environment = process.env) {
 }
 
 function parseArguments(argv) {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    usage(null, 0);
+  }
   if (argv[0] === "summarize") {
     if (argv.length !== 3 || argv[1] !== "--input" || !argv[2]) {
       usage("summarize needs exactly --input <saved preflight.json>.");

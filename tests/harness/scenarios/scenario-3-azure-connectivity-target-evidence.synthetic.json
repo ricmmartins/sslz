@@ -1,16 +1,16 @@
 {
   "regionPolicy": {
     "allowedRegions": [
-      "eastus2"
+      "centralus"
     ],
     "residency": "UnitedStates"
   },
   "connectivityTargetEvidence": {
     "schemaVersion": "1.0.0",
-    "observedAt": "2026-12-14T09:00:00Z",
-    "expiresAt": "2026-12-15T09:00:00Z",
+    "observedAt": "2026-12-14T12:00:00Z",
+    "expiresAt": "2026-12-21T12:00:00Z",
     "reference": "synthetic.evidence.azure.connectivity",
-    "region": "eastus2",
+    "region": "centralus",
     "residency": "UnitedStates",
     "gatewayKind": "vpn-gateway",
     "routingDomainReference": "synthetic.routingdomain.lumora",
@@ -27,13 +27,13 @@
       "defaultRouteAccepted": false,
       "routeOwners": [
         {
-          "prefix": "10.40.0.0/16",
+          "prefix": "10.10.0.0/16",
           "ownerReference": "synthetic.owner.route.azure.lumora"
         }
       ]
     },
     "firewallPolicy": {
-      "enforcementPoint": "nva",
+      "enforcementPoint": "nsg",
       "intentReference": "synthetic.intent.firewall.azure.lumora",
       "explicitDenyByDefault": true
     },
@@ -52,8 +52,8 @@
   },
   "dnsTargetEvidence": {
     "schemaVersion": "1.0.0",
-    "observedAt": "2026-12-14T09:00:00Z",
-    "expiresAt": "2026-12-15T09:00:00Z",
+    "observedAt": "2026-12-14T12:00:00Z",
+    "expiresAt": "2026-12-21T12:00:00Z",
     "reference": "synthetic.evidence.azure.dns",
     "zones": [
       {
@@ -82,8 +82,8 @@
   },
   "identityTargetEvidence": {
     "schemaVersion": "1.0.0",
-    "observedAt": "2026-12-14T09:00:00Z",
-    "expiresAt": "2026-12-15T09:00:00Z",
+    "observedAt": "2026-12-14T12:00:00Z",
+    "expiresAt": "2026-12-21T12:00:00Z",
     "reference": "synthetic.evidence.azure.identity",
     "federation": {
       "issuer": "https://token.actions.githubusercontent.com",
@@ -108,20 +108,19 @@
   },
   "egressTargetEvidence": {
     "schemaVersion": "1.0.0",
-    "observedAt": "2026-12-14T09:00:00Z",
-    "expiresAt": "2026-12-15T09:00:00Z",
+    "observedAt": "2026-12-14T12:00:00Z",
+    "expiresAt": "2026-12-21T12:00:00Z",
     "reference": "synthetic.evidence.azure.egress",
     "consumers": [
-      "runner",
       "workload"
     ],
     "defaultDeny": true,
     "allowlist": [
       {
-        "destination": "20.190.128.0/18",
-        "port": 443,
+        "destination": "10.50.8.3/32",
+        "port": 5432,
         "protocol": "tcp",
-        "reference": "synthetic.egress.azure.aad.lumora"
+        "reference": "synthetic.egress.azure.aks-to-cloudsql"
       }
     ],
     "natOrProxyReference": "synthetic.natgw.azure.aks"

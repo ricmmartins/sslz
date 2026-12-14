@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { fileURLToPath } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
 import { validateAksIngressDecision } from "./aks-ingress-contract.mjs";
+import { planSummary, savePlan } from "./startup-plan-output.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROFILE_VERSION = "1.0.0";
@@ -310,7 +311,24 @@ function architectureReviewPlan(input, reasons) {
   };
 }
 
+// B3-2: Defender for Resource Manager is part of the SSLZ baseline. The IaC input requires it and the landing-zone
+// template always enables it, so a plan that turns it off is refused here, with the reason, instead of at generation.
+const DEFENDER_RESOURCE_MANAGER_REASON =
+  "Defender for Resource Manager is part of the SSLZ security baseline: the landing-zone template always turns it " +
+  "on and IaC generation requires it. Record it as on. If the founder does not want it, the SSLZ baseline does not " +
+  "fit as is; raise it for architecture review instead of turning it off.";
+
+function defenderBaselineError(startupInput) {
+  return startupInput?.security?.defender?.paidPlans?.defenderForResourceManager === false
+    ? `security.defender.paidPlans.defenderForResourceManager is false. ${DEFENDER_RESOURCE_MANAGER_REASON}`
+    : null;
+}
+
 function planWorkload(input) {
+  const defenderError = defenderBaselineError(input);
+  if (defenderError) {
+    throw new Error(defenderError);
+  }
   validateDocument(startupInputSchema, input);
 
   const triggers = architectureTriggers(input);
@@ -513,9 +531,10 @@ function nodeCountAssumption(nodeCount) {
 function usage() {
   return [
     "Usage:",
-    "  startup-workload-plan.mjs plan --input <path|-> [--output json]",
+    "  startup-workload-plan.mjs plan --input <path|-> [--save .sslz/generated/<name>/workload-plan.json] [--output json]",
     "",
     "The planner reads local JSON only. It makes no Azure calls and generates no IaC.",
+    "--save writes the full plan to that file and prints a short summary instead of the whole plan.",
   ].join("\n");
 }
 
@@ -528,11 +547,15 @@ function parseArguments(args) {
   }
 
   let inputPath;
+  let savePath;
   let output = "json";
   for (let index = 1; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--input") {
       inputPath = args[index + 1];
+      index += 1;
+    } else if (argument === "--save" && args[index + 1]) {
+      savePath = args[index + 1];
       index += 1;
     } else if (argument === "--output") {
       output = args[index + 1];
@@ -549,7 +572,7 @@ function parseArguments(args) {
     throw new Error("The only supported output is json.");
   }
 
-  return { help: false, inputPath };
+  return { help: false, inputPath, savePath };
 }
 
 function main() {
@@ -565,7 +588,8 @@ function main() {
         ? readFileSync(0, "utf8")
         : readFileSync(resolve(process.cwd(), options.inputPath), "utf8");
     const plan = planWorkload(JSON.parse(source));
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    const output = options.savePath ? planSummary("workload", plan, savePlan(options.savePath, plan)) : plan;
+    process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;
   } catch (error) {
     process.stderr.write(`Workload planning failed: ${error.message}\n`);
@@ -573,7 +597,7 @@ function main() {
   }
 }
 
-export { planWorkload };
+export { DEFENDER_RESOURCE_MANAGER_REASON, defenderBaselineError, planWorkload };
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   main();

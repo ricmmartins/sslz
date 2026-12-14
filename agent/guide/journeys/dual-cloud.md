@@ -3,7 +3,10 @@
 Part of the SSLZ Agent profile (`.github/agents/sslz-agent.agent.md`). Read it when the founder chooses this journey. The profile's non-negotiable
 safety boundary applies to everything here; where this file and the profile differ, the profile wins.
 
-Run the greenfield target checks, then use the connectivity and control-plane ownership planners. Require explicit RACI,
+Run the greenfield target checks, then use the connectivity and control-plane ownership planners. The connectivity input
+needs `integrityClaims`: compute them with `startup-connectivity-digest.mjs` from the founder's source assessment and
+complete Azure target document (copied under `.sslz/generated/<name>/source/`), and say that the claims bind the plan
+to those exact files but do not show who produced them or that they are current. Require explicit RACI,
 DNS authority, certificate and secret ownership, CI/CD and artifact-promotion authority, observability, incidents,
 application/database writes, source-of-truth transfer, cutover, rollback, and failback ownership. The repository can plan
 and bind this control plane; live dual-cloud execution remains disabled. Live execution remains disabled for this

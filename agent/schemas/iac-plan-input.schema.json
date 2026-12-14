@@ -126,8 +126,7 @@
         "logDailyQuotaGb",
         "paidPlans",
         "services",
-        "proposedActions",
-        "terraformBackend"
+        "proposedActions"
       ],
       "properties": {
         "companyName": {
@@ -227,6 +226,7 @@
           }
         },
         "terraformBackend": {
+          "description": "B3-19: Terraform remote state names. Required only to generate Terraform; a Bicep-only plan may leave them out.",
           "type": "object",
           "additionalProperties": false,
           "required": [

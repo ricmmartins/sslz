@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0.0",
   "assessmentId": "synthetic.assessment.rds.lumora.phase-b3",
-  "observedAt": "2026-12-14T09:00:00Z",
-  "expiresAt": "2026-12-15T09:00:00Z",
+  "observedAt": "2026-12-14T12:00:00Z",
+  "expiresAt": "2026-12-21T12:00:00Z",
   "provider": "aws-rds",
   "sourceType": "managed",
   "engine": {

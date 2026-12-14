@@ -934,12 +934,29 @@ function assertSupportedVersion(version, label, supportedMajors = [1]) {
   }
 }
 
+// B3-17: 3.0.0 is the one current input version. Without readiness evidence it is a local review plan (approval
+// stays pending); with readiness evidence it is readiness-backed and can reach deployment. 1.0.0 and 2.0.0 are still
+// read for older saved inputs.
+const CURRENT_INPUT_VERSION = "3.0.0";
+
+function isReadinessBacked(input) {
+  return input.schemaVersion === CURRENT_INPUT_VERSION && Boolean(input.readinessEvidence);
+}
+
 function assertSemanticInput(input, evaluatedAt) {
   assertSupportedVersion(input.schemaVersion, "IaC plan input schema", [1, 2, 3]);
   assertSupportedVersion(input.workloadPlan.schemaVersion, "workload plan schema");
   assertSupportedVersion(input.regionalPlan.schemaVersion, "regional plan schema");
-  if (input.schemaVersion === "3.0.0") {
+  const readinessBacked = isReadinessBacked(input);
+  if (readinessBacked && !input.deployment.defenderWorkspacePlacement) {
+    throw new Error(
+      "A readiness-backed input (readinessEvidence present) requires deployment.defenderWorkspacePlacement.",
+    );
+  }
+  if (readinessBacked) {
     assertReadinessEvidence(input, evaluatedAt);
+  }
+  if (input.schemaVersion === CURRENT_INPUT_VERSION && input.deployment.defenderWorkspacePlacement) {
     const workspaceDecision = input.deployment.defenderWorkspacePlacement;
     const expectedPaidPlanDigest = defenderWorkspaceDigest(
       Object.fromEntries(
@@ -1070,9 +1087,9 @@ function assertSemanticInput(input, evaluatedAt) {
     (distinctSubscriptionCount === 1 &&
       topologyState !== "one-subscription-startup") ||
     (distinctSubscriptionCount === 2 &&
-      input.schemaVersion === "3.0.0" &&
+      readinessBacked &&
       topologyState !== "separate-prod-nonprod-subscriptions") ||
-    (input.schemaVersion !== "3.0.0" && distinctSubscriptionCount !== 2)
+    (!readinessBacked && distinctSubscriptionCount !== 2)
   ) {
     throw new Error(
       "Production and nonproduction subscriptions must match the bound topology decision.",
@@ -1080,7 +1097,7 @@ function assertSemanticInput(input, evaluatedAt) {
   }
   if (
     distinctSubscriptionCount === 1 &&
-    input.schemaVersion === "3.0.0" &&
+    readinessBacked &&
     input.deployment.defenderWorkspacePlacement.defenderWorkspaceRequired &&
     input.deployment.defenderWorkspacePlacement.placement.mode !== "existing"
   ) {
@@ -1088,6 +1105,24 @@ function assertSemanticInput(input, evaluatedAt) {
       "readiness.defender-workspace.scope-mismatch",
       "A shared prod/nonprod subscription requires one approved existing Defender workspace so only one artifact owns the subscription workspace setting.",
     );
+  }
+  // B3-17: the current version carries the PostgreSQL plan whenever the PostgreSQL extension is selected.
+  const postgresqlSelected = input.workloadPlan.profileExtensions.includes("postgresql");
+  if (input.schemaVersion === CURRENT_INPUT_VERSION && !readinessBacked) {
+    if (postgresqlSelected && !input.postgresqlPlan) {
+      throw new Error(
+        "The PostgreSQL extension is selected: the input must carry the PostgreSQL plan (postgresqlPlan). Build the input with startup-iac-input-build.mjs --postgresql-plan.",
+      );
+    }
+    if (!postgresqlSelected && input.postgresqlPlan) {
+      throw new Error("The input carries a PostgreSQL plan, but the workload does not select the PostgreSQL extension.");
+    }
+    if (
+      input.postgresqlPlan &&
+      (!["ready", "fallback-required"].includes(input.postgresqlPlan.status) || !input.postgresqlPlan.selectedRegion)
+    ) {
+      throw new Error("The PostgreSQL plan has no selected region; resolve it before generating IaC.");
+    }
   }
   if (
     input.deployment.logDailyQuotaGb !== -1 &&
@@ -1146,6 +1181,12 @@ function normalizeAction(action) {
   return normalized;
 }
 
+// B3-19: Terraform state names are needed only for Terraform. A Bicep-only plan has no backend, and its attempt
+// identities use the plan id in place of the state key prefix.
+function backendKeyPrefix(input) {
+  return input.deployment.terraformBackend?.keyPrefix ?? input.planId;
+}
+
 function regionalAttemptModel(input, primary) {
   const attempt = input.regionalAttempt ?? {
     chainId: input.planId,
@@ -1185,10 +1226,9 @@ function regionalAttemptModel(input, primary) {
         previous.attemptNumber !== attempt.attemptNumber - 1 ||
         previous.originalRegion !== attempt.originalRegion ||
         previous.environment !== environment ||
-        previous.backendKeyPrefix !==
-          input.deployment.terraformBackend.keyPrefix ||
+        previous.backendKeyPrefix !== backendKeyPrefix(input) ||
         previous.identities.stateKey !==
-          `${input.deployment.terraformBackend.keyPrefix}-${environment}-primary.tfstate`
+          `${backendKeyPrefix(input)}-${environment}-primary.tfstate`
       ) {
         throw new Error(
           `The ${environment} regional retry predecessor chain does not match.`,
@@ -1289,7 +1329,7 @@ function regionalAttemptIdentity(decisionModel, provider, environment) {
     attemptNumber: attempt.attemptNumber,
     provider,
     environment,
-    backendKeyPrefix: decisionModel.terraformBackend.keyPrefix,
+    backendKeyPrefix: decisionModel.terraformBackend?.keyPrefix ?? decisionModel.planId,
     planDigest: planDigest(decisionModel),
   });
 }
@@ -1418,6 +1458,10 @@ function buildDecisionModel(input) {
             vnetCidr: secondary.proposedVnetCidr,
           }
         : null,
+      // B3-1: quota shortfalls of the selected regions, bound into the plan digest so deployment can refuse them.
+      ...(input.regionalPlan.deploymentBlockers?.length
+        ? { deploymentBlockers: structuredClone(input.regionalPlan.deploymentBlockers) }
+        : {}),
     },
     regionalAttempt: regionalAttemptModel(input, primary),
     postgresql: input.postgresqlPlan
@@ -1499,19 +1543,21 @@ function buildDecisionModel(input) {
       regional: input.regionalPlan.costAssumptions,
     },
     proposedActions,
-    terraformBackend: {
-      type: input.deployment.terraformBackend.type,
-      ...(input.deployment.terraformBackend.subscriptionId
-        ? {
-            subscriptionId:
-              input.deployment.terraformBackend.subscriptionId.toLowerCase(),
-          }
-        : {}),
-      resourceGroupName: input.deployment.terraformBackend.resourceGroupName,
-      storageAccountName: input.deployment.terraformBackend.storageAccountName,
-      containerName: input.deployment.terraformBackend.containerName,
-      keyPrefix: input.deployment.terraformBackend.keyPrefix,
-    },
+    terraformBackend: input.deployment.terraformBackend
+      ? {
+          type: input.deployment.terraformBackend.type,
+          ...(input.deployment.terraformBackend.subscriptionId
+            ? {
+                subscriptionId:
+                  input.deployment.terraformBackend.subscriptionId.toLowerCase(),
+              }
+            : {}),
+          resourceGroupName: input.deployment.terraformBackend.resourceGroupName,
+          storageAccountName: input.deployment.terraformBackend.storageAccountName,
+          containerName: input.deployment.terraformBackend.containerName,
+          keyPrefix: input.deployment.terraformBackend.keyPrefix,
+        }
+      : null,
   };
 }
 
@@ -2808,6 +2854,84 @@ function previewDefinitions(
   });
 }
 
+const SCOPE_STATEMENT =
+  "These files are the SSLZ landing-zone IaC: networking, monitoring, budgets, Defender and region policy for the " +
+  "selected regions. They do not create the workload (no AKS cluster, PostgreSQL server or Foundry deployment). " +
+  "The workload plan is handed over as a specification in workload-handover.json; its templates are not generated " +
+  "or validated by SSLZ.";
+
+// B3-1: quota shortfalls from the regional and PostgreSQL plans. They never stop generation; deployment refuses a
+// plan that lists any.
+function planQuotaBlockers(decisionModel) {
+  return [
+    ...(decisionModel.regional.deploymentBlockers ?? []).map(({ region, role, id, summary, limitedBy }) => ({
+      source: "regional-plan",
+      region,
+      role,
+      id,
+      summary,
+      limitedBy,
+    })),
+    ...(decisionModel.postgresql?.deploymentBlockers ?? []).map(({ region, code, summary }) => ({
+      source: "postgresql-plan",
+      region,
+      role: "primary",
+      id: code,
+      summary,
+      limitedBy: null,
+    })),
+  ];
+}
+
+// B3-14: the workload specification handed over with the landing-zone IaC. Planning output only; nothing in it is
+// generated IaC or verified by SSLZ.
+function workloadHandover(input, decisionModel, digest, quotaBlockers) {
+  const primary = input.regionalPlan.selectedPrimary;
+  const postgresql = decisionModel.postgresql;
+  return {
+    kind: "sslz-workload-handover",
+    schemaVersion: "1.0.0",
+    generatedBy: "startup-iac-plan.mjs",
+    planId: decisionModel.planId,
+    planDigest: digest,
+    statement: SCOPE_STATEMENT,
+    landingZone: {
+      primaryRegion: decisionModel.regional.primary.region,
+      primaryVnetCidr: decisionModel.regional.primary.vnetCidr,
+      secondaryRegion: decisionModel.regional.secondary?.region ?? null,
+    },
+    workload: {
+      computeProfile: decisionModel.profile.computeProfile,
+      profileExtensions: decisionModel.profile.profileExtensions,
+      aksIngress: decisionModel.profile.aksIngress,
+      computeSizing: input.workloadPlan.computeSizing ?? null,
+      services: decisionModel.services,
+      foundryModels: (primary.foundryModelChecks ?? []).map(({ model, deploymentType, version }) => ({
+        model,
+        deploymentType,
+        version: version ?? null,
+      })),
+      postgresql: postgresql?.providerParameters?.bicep
+        ? {
+            region: postgresql.selectedRegion,
+            tier: postgresql.providerParameters.bicep.tier,
+            sku: postgresql.providerParameters.bicep.sku,
+            engineMajorVersion: postgresql.providerParameters.bicep.engineMajorVersion,
+            engineMinorVersion: postgresql.providerParameters.bicep.engineMinorVersion,
+            extensions: postgresql.providerParameters.bicep.extensions,
+            zoneRedundant: postgresql.providerParameters.bicep.zoneRedundant,
+          }
+        : null,
+      paidPlans: decisionModel.paidPlans,
+    },
+    deploymentBlockers: quotaBlockers,
+    notGeneratedBySslz: [
+      "Workload templates (AKS cluster, PostgreSQL server, Foundry account and deployments)",
+      "Validation of any workload template",
+    ],
+  };
+}
+
 function normalizeProviders(providers) {
   const normalized = [...new Set(providers)].sort();
   if (
@@ -2857,6 +2981,16 @@ function deploymentBlockersFromPreflight(preflight, input) {
   };
 }
 
+// The generator's input checks without writing anything, for startup-iac-input-build.mjs (B3-13).
+function assertGeneratorInput(input, evaluatedAt = Date.now()) {
+  validateDocument(
+    input?.schemaVersion === "3.0.0" ? inputSchemaV3 : input?.schemaVersion === "2.0.0" ? inputSchemaV2 : inputSchema,
+    input,
+  );
+  assertSafeInput(input);
+  assertSemanticInput(input, evaluatedAt);
+}
+
 function generateIacPlan(
   input,
   {
@@ -2885,6 +3019,11 @@ function generateIacPlan(
     : null;
 
   const selectedProviders = normalizeProviders(providers);
+  if (selectedProviders.includes("terraform") && !input.deployment.terraformBackend) {
+    throw new Error(
+      "Terraform needs its remote state names (deployment.terraformBackend). Add them, or generate Bicep only.",
+    );
+  }
   const outputDirectory = ensureGeneratedPath(outputPath, "Output directory");
   const rawArtifactBaseDirectory = rawArtifactPath
     ? ensureGeneratedPath(rawArtifactPath, "Raw artifact directory")
@@ -2931,6 +3070,8 @@ function generateIacPlan(
     fixtures: previewFixtures,
     rawArtifactDirectory,
   });
+  const quotaBlockers = planQuotaBlockers(decisionModel);
+  const handoverPath = resolve(planAttemptDirectory, "workload-handover.json");
   const result = {
     schemaVersion: SCHEMA_VERSION,
     plannerVersion: PLANNER_VERSION,
@@ -2938,9 +3079,16 @@ function generateIacPlan(
     generatedBy: "startup-iac-plan.mjs",
     planId: input.planId,
     planDigest: digest,
+    // B3-14: say plainly what was generated. The IaC is the SSLZ landing zone; the workload is handed over as a spec.
+    scope: {
+      generated: "landing-zone-foundation",
+      statement: SCOPE_STATEMENT,
+      workloadHandover: relativePath(handoverPath),
+    },
     decisionModel,
     readinessEvidence: input.readinessEvidence ?? null,
     deploymentBlockers,
+    quotaBlockers,
     approval: approvalFor(
       input.approval,
       input.planId,
@@ -2980,6 +3128,10 @@ function generateIacPlan(
   };
   const summaryPath = resolve(planAttemptDirectory, "plan-summary.json");
   writeGeneratedFile(summaryPath, `${JSON.stringify(result, null, 2)}\n`);
+  writeGeneratedFile(
+    handoverPath,
+    `${JSON.stringify(workloadHandover(input, decisionModel, digest, quotaBlockers), null, 2)}\n`,
+  );
   return result;
 }
 
@@ -3094,6 +3246,7 @@ function main() {
 
 export {
   ReadinessEvidenceError,
+  assertGeneratorInput,
   deploymentBlockersFromPreflight,
   assertArtifactDestinationsAvailable,
   assertReadinessEvidence,

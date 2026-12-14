@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aka.ms/sslz/schemas/iac-settings.schema.json",
+  "title": "SSLZ IaC generation settings (founder decisions)",
+  "description": "B3-13: the founder's deployment settings for IaC generation, written with startup-input-write.mjs --kind iac-settings. startup-iac-input-build.mjs combines them with the saved workload, regional and PostgreSQL plans into the generator input, so no client has to pass the plans as one large JSON document. terraformBackend is needed only to generate Terraform (B3-19). Never put IDs here; use \"sslz:prod-subscription\" for a backend subscription.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "planId",
+    "deployment"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "planId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "deployment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "companyName",
+        "budgetStartDate",
+        "monthlyBudgetAmounts",
+        "deployNetworking",
+        "logRetentionInDays",
+        "logDailyQuotaGb",
+        "paidPlans",
+        "services"
+      ],
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]{1,9}$"
+        },
+        "budgetStartDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-01T00:00:00Z$"
+        },
+        "monthlyBudgetAmounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "prod",
+            "nonprod"
+          ],
+          "properties": {
+            "prod": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "nonprod": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "deployNetworking": {
+          "type": "boolean"
+        },
+        "logRetentionInDays": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 730
+        },
+        "logDailyQuotaGb": {
+          "type": "integer"
+        },
+        "paidPlans": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "defenderForServers",
+            "defenderForContainers",
+            "defenderForDatabases",
+            "defenderForKeyVault",
+            "defenderForResourceManager",
+            "defenderForStorage"
+          ],
+          "properties": {
+            "defenderForServers": {
+              "type": "boolean"
+            },
+            "defenderForContainers": {
+              "type": "boolean"
+            },
+            "defenderForDatabases": {
+              "type": "boolean"
+            },
+            "defenderForKeyVault": {
+              "type": "boolean"
+            },
+            "defenderForResourceManager": {
+              "description": "B3-2: always true; part of the SSLZ security baseline.",
+              "const": true
+            },
+            "defenderForStorage": {
+              "type": "boolean"
+            }
+          }
+        },
+        "services": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "purpose"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "purpose": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "proposedActions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "terraformBackend": {
+          "description": "B3-19: Terraform remote state names. Required only to generate Terraform; a Bicep-only plan may leave them out.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "resourceGroupName",
+            "storageAccountName",
+            "containerName",
+            "keyPrefix"
+          ],
+          "properties": {
+            "type": {
+              "const": "azurerm"
+            },
+            "subscriptionId": {
+              "$ref": "#/$defs/uuid"
+            },
+            "resourceGroupName": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._()-]+$"
+            },
+            "storageAccountName": {
+              "type": "string",
+              "pattern": "^[a-z0-9]{3,24}$"
+            },
+            "containerName": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$"
+            },
+            "keyPrefix": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "region",
+            "scope",
+            "summary"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+([.-][a-z0-9]+)+$"
+            },
+            "type": {
+              "enum": [
+                "manual",
+                "support",
+                "information"
+              ]
+            },
+            "region": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scope": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "operation",
+            "namespace",
+            "subscriptionId",
+            "region",
+            "scope",
+            "summary"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^provider\\.register\\.(prod|nonprod)\\.[a-z0-9]+(?:-[a-z0-9]+)*$"
+            },
+            "type": {
+              "const": "azureWrite"
+            },
+            "operation": {
+              "const": "provider.register"
+            },
+            "namespace": {
+              "enum": [
+                "Microsoft.App",
+                "Microsoft.CognitiveServices",
+                "Microsoft.Compute",
+                "Microsoft.ContainerService",
+                "Microsoft.DBforPostgreSQL"
+              ]
+            },
+            "subscriptionId": {
+              "$ref": "#/$defs/uuid"
+            },
+            "region": {
+              "const": null
+            },
+            "scope": {
+              "type": "string",
+              "pattern": "^/subscriptions/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -9,9 +9,12 @@ combination, never from an entry point run alone.
 
 - **One command per call.** Run each entry point exactly as `agent/guide/entry-points.md` shows it. Do not chain
   commands with `;`, `&&` or `||`, and do not append `&& echo`, `; echo` or `2>&1`.
-- **No pipes and no substitution.** Do not pipe output into `head`, `tail`, `grep`, `jq` or another command, and do not
-  use `$(...)`, backticks or redirection into files. Entry points already print a redacted summary sized for the
-  founder; read a saved file with the read tool.
+- **No pipes and no substitution.** Do not pipe anything into or out of a command, and do not use `$(...)`, backticks,
+  heredocs, `<<<` or redirection. Entry points already print a redacted summary sized for the founder; read a saved file
+  with the read tool.
+- **Save plans, then read them.** Run the workload, regional and PostgreSQL planners with `--save
+  .sslz/generated/<name>/<plan>.json`. They print a short summary; the full plan stays in the file for the read tool and
+  for the next step. Run the regional planner once per environment (`--evidence-environment prod`, then `nonprod`).
 - **Read files with the read tool.** Read schemas under `agent/schemas/`, examples under `agent/examples/` and saved
   outputs under `.sslz/generated/` with the read and search tools. Never use `cat`, `node -e`, `python -c` or `jq` to
   read or summarize them.
@@ -19,7 +22,13 @@ combination, never from an entry point run alone.
   read tool. Do not pipe `--help` into another command.
 - **Times.** Do not run `date` or `$(date)` to stamp `planningAt`. Use the current time as you know it from the
   conversation. Evidence collected after `planningAt` is current, so the value need not be exact.
-- **Writing inputs.** Write planner inputs only with `startup-input-write.mjs`, passing the answers on stdin as that
-  entry point shows. Never use heredocs, editors or ad hoc scripts.
+- **Writing inputs.** Write planner inputs only with `startup-input-write.mjs`. Pass the answers as one single-quoted
+  argument, `--answers '<one JSON object>'`, with no `'` inside the JSON; or, for a file the founder provided (copied
+  under `.sslz/generated/<name>/source/`), `--answers-file <path>`. Never pipe the answers in, and never use heredocs,
+  editors or ad hoc scripts.
+- **Generator input.** Never pass plans as JSON. Write the founder's settings with `--kind iac-settings`, then build the
+  input from the saved plans with `startup-iac-input-build.mjs`; it writes input version 3.0.0.
+- **Connectivity digests.** Compute `integrityClaims` with `startup-connectivity-digest.mjs` from the founder's files;
+  never hash a document yourself.
 - **When a command fails,** report it in the next message as the safety boundary requires. Do not retry it combined
   with other commands to work around a prompt.

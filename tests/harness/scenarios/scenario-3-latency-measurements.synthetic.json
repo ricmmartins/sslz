@@ -1,11 +1,11 @@
 {
   "synthetic": true,
-  "description": "SYNTHETIC. Fictitious round-trip latency from an AKS node subnet in East US 2 to the Cloud SQL private IP in us-east4 over the HA VPN, for Phase B3. Not a real measurement.",
-  "observedAt": "2026-12-14T09:00:00Z",
-  "expiresAt": "2026-12-15T09:00:00Z",
+  "description": "SYNTHETIC. Fictitious round-trip latency from an AKS node subnet in Central US to the Cloud SQL private IP in us-east4 over the HA VPN, for Phase B3. Not a real measurement.",
+  "observedAt": "2026-12-14T12:00:00Z",
+  "expiresAt": "2026-12-21T12:00:00Z",
   "from": {
     "cloud": "azure",
-    "region": "eastus2",
+    "region": "centralus",
     "subnet": "10.10.1.0/24"
   },
   "to": {

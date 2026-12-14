@@ -789,6 +789,20 @@ function redactedSummary(document, savedTo = null) {
               required: detail.vcpuQuota.required,
               requiredSource: detail.vcpuQuota.requiredSource,
               unit: "vCPUs",
+              // B3-20: both quota tiers, so the founder sees the regional total as well as each VM family.
+              families: detail.vcpuQuota.families.map(({ family, limit, currentValue, available }) => ({
+                family,
+                limit,
+                used: currentValue,
+                available,
+              })),
+              totalRegional: detail.vcpuQuota.regional
+                ? {
+                    limit: detail.vcpuQuota.regional.limit,
+                    used: detail.vcpuQuota.regional.currentValue,
+                    available: detail.vcpuQuota.regional.available,
+                  }
+                : "missing evidence",
             }
           : "missing evidence",
         aksVersions: detail.aksVersions ?? "missing evidence",

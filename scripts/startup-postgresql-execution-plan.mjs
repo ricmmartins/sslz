@@ -198,6 +198,9 @@ const ONLINE_EVIDENCE_CAPABILITIES = Object.freeze({
   ],
 });
 
+
+const USAGE =
+  "Usage: startup-postgresql-execution-plan.mjs plan --source-assessment <path> --migration-plan-input <path> --migration-plan <path> --rehearsal-evidence <path> --rehearsal-plan <path> --execution-request <path> --live-evidence <path> --approvals <path> --current-lineage <path> --trust-manifest <path> --trusted-trust-manifest-digest <sha256> --as-of <date-time> --trusted-evaluation-time-digest <sha256> [--output json]";
 function load(relativePath) {
   return JSON.parse(readFileSync(resolve(root, relativePath), "utf8"));
 }
@@ -1517,7 +1520,7 @@ function planPostgresqlExecution(
 function parseArguments(args) {
   if (args[0] !== "plan") {
     throw new Error(
-      "Usage: startup-postgresql-execution-plan.mjs plan --source-assessment <path> --migration-plan-input <path> --migration-plan <path> --rehearsal-evidence <path> --rehearsal-plan <path> --execution-request <path> --live-evidence <path> --approvals <path> --current-lineage <path> --trust-manifest <path> --trusted-trust-manifest-digest <sha256> --as-of <date-time> --trusted-evaluation-time-digest <sha256> [--output json]",
+      USAGE,
     );
   }
   const parsed = {
@@ -1618,6 +1621,11 @@ function readJson(path) {
 }
 
 function main() {
+  // B3-10: --help prints the usage and exits 0.
+  if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
   try {
     const args = parseArguments(process.argv.slice(2));
     const documents = Object.fromEntries(

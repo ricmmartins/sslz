@@ -88,4 +88,27 @@ assert(results.p95Milliseconds < latency.budgetMilliseconds, "The scenario's mea
 assert.equal(latency.to.port, 5432);
 assert(Date.parse(latency.expiresAt) - Date.parse(latency.observedAt) <= 168 * 3600 * 1000);
 
+// B3-12: the files match the scenario, not the repository example. Central US is the Azure region; the Azure side
+// carries no example leftovers (route owner, egress range, NVA); the GCP rule admits only the AKS node subnet the
+// recorded review names; and the evidence is not stamped in the future of when it was written.
+const azureTarget = scenario("scenario-3-azure-connectivity-target-evidence.synthetic.json");
+const gcpSource = scenario("scenario-3-gcp-connectivity-source-assessment.synthetic.json");
+assert.deepEqual(azureTarget.regionPolicy.allowedRegions, ["centralus"]);
+assert.equal(azureTarget.connectivityTargetEvidence.region, "centralus");
+assert.equal(latency.from.region, "centralus");
+assert.deepEqual(azureTarget.connectivityTargetEvidence.routing.routeOwners.map(({ prefix }) => prefix), azureTarget.connectivityTargetEvidence.azureCidrs);
+assert.notEqual(azureTarget.connectivityTargetEvidence.firewallPolicy.enforcementPoint, "nva");
+assert.deepEqual(azureTarget.egressTargetEvidence.allowlist.map(({ destination, port }) => `${destination}:${port}`), [`${latency.to.address}/32:5432`]);
+assert.deepEqual(gcpSource.egress.allowlist.map(({ destination, port }) => `${destination}:${port}`), [`${latency.from.subnet}:5432`]);
+const authoredBy = Date.parse("2026-12-14T15:00:00Z");
+for (const name of files) {
+  (function walk(node) {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === "object") {
+      if (typeof node.observedAt === "string") assert(Date.parse(node.observedAt) <= authoredBy, `${name}: observedAt in the future`);
+      Object.values(node).forEach(walk);
+    }
+  })(scenario(name));
+}
+
 console.log("Synthetic scenario inputs are valid.");

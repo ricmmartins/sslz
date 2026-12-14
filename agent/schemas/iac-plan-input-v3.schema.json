@@ -7,18 +7,14 @@
       "$ref": "iac-plan-input-v2.schema.json"
     },
     {
+      "description": "B3-17: the one current input version. Without readinessEvidence it is a local review plan (approval stays pending, deployment refuses it); with readinessEvidence it is readiness-backed and also needs deployment.defenderWorkspacePlacement, which the generator enforces. A selected PostgreSQL extension requires postgresqlPlan.",
       "type": "object",
-      "required": ["readinessEvidence"],
       "properties": {
         "schemaVersion": {
           "const": "3.0.0"
         },
         "readinessEvidence": {
           "$ref": "readiness-evidence.schema.json"
-        },
-        "deployment": {
-          "type": "object",
-          "required": ["defenderWorkspacePlacement"]
         }
       }
     }

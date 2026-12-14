@@ -3,9 +3,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -671,6 +673,51 @@ assert.doesNotMatch(
   assert.equal(assessment(old).freshness, "stale");
   const expiredBeforeObserved = planWith(["sourceAssessment.observedAt", at(0.25)], ["sourceAssessment.expiresAt", at(0.1)]);
   assert.equal(assessment(expiredBeforeObserved).freshness, "stale");
+}
+
+// B3-4: the digest entry point computes the integrity claims from founder-provided files, and a plan built with
+// them verifies both claims. A changed file no longer matches.
+{
+  const digestDirectory = resolve(".sslz/generated", `tests-connectivity-digest-${process.pid}`);
+  mkdirSync(digestDirectory, { recursive: true });
+  try {
+    const sourcePath = join(digestDirectory, "source-assessment.json");
+    const targetPath = join(digestDirectory, "target.json");
+    writeFileSync(sourcePath, JSON.stringify(base.sourceAssessment, null, 2));
+    writeFileSync(targetPath, JSON.stringify(base.target));
+    const digestRun = spawnSync(
+      process.execPath,
+      ["scripts/startup-connectivity-digest.mjs", "digest", "--source-assessment", sourcePath, "--target", targetPath],
+      { encoding: "utf8" },
+    );
+    assert.equal(digestRun.status, 0, digestRun.stderr);
+    const { integrityClaims } = JSON.parse(digestRun.stdout);
+    assert.deepEqual(integrityClaims, {
+      sourceAssessmentDigestClaim: connectivityPlanDigest(base.sourceAssessment),
+      targetEvidenceDigestClaim: connectivityPlanDigest(base.target),
+    });
+    const claimed = structuredClone(base);
+    claimed.integrityClaims = integrityClaims;
+    const claimedPlan = planConnectivity(claimed);
+    assert.equal(JSON.stringify(claimedPlan), JSON.stringify(planConnectivity(withFreshDigests(structuredClone(base)))));
+    const changed = structuredClone(base.target);
+    changed.regionPolicy.allowedRegions = [...changed.regionPolicy.allowedRegions, "westus3"];
+    writeFileSync(targetPath, JSON.stringify(changed));
+    const changedRun = spawnSync(
+      process.execPath,
+      ["scripts/startup-connectivity-digest.mjs", "digest", "--source-assessment", sourcePath, "--target", targetPath],
+      { encoding: "utf8" },
+    );
+    assert.notEqual(JSON.parse(changedRun.stdout).integrityClaims.targetEvidenceDigestClaim, integrityClaims.targetEvidenceDigestClaim);
+    const outside = spawnSync(
+      process.execPath,
+      ["scripts/startup-connectivity-digest.mjs", "digest", "--source-assessment", "/etc/hostname", "--target", targetPath],
+      { encoding: "utf8" },
+    );
+    assert.equal(outside.status, 2, "Files outside the repository are refused.");
+  } finally {
+    rmSync(digestDirectory, { recursive: true, force: true });
+  }
 }
 
 console.log(

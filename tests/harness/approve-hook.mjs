@@ -30,6 +30,7 @@ const PLANNER_OPTIONS = {
   "--as-of": TOKEN,
   "--trusted-bindings": INPUT,
   "--trusted-planner-digests": INPUT,
+  "--save": PATH,
 };
 const POSTGRESQL_PROGRAM_OPTIONS = {
   ...PLANNER_OPTIONS,
@@ -51,8 +52,20 @@ const ENTRY_POINTS = {
     summarize: { "--input": PATH },
   },
   "startup-input-write": {
-    "": { "--kind": TOKEN, "--output": PATH, "--preflight": PATH, "--replace": null },
+    "": { "--kind": TOKEN, "--output": PATH, "--preflight": PATH, "--replace": null, "--answers-file": PATH },
   },
+  "startup-iac-input-build": {
+    build: {
+      "--workload-plan": PATH,
+      "--regional-plan": PATH,
+      "--postgresql-plan": PATH,
+      "--settings": PATH,
+      "--output": PATH,
+      "--preflight": PATH,
+      "--replace": null,
+    },
+  },
+  "startup-connectivity-digest": { digest: { "--source-assessment": PATH, "--target": PATH } },
   "startup-regional-evidence": {
     collect: { "--input": INPUT, "--postgresql-input": INPUT, "--save": PATH, "--output": TOKEN },
   },
@@ -130,9 +143,15 @@ function segmentOk(segment) {
   return entryPointOk(text);
 }
 
-// The input writer reads its answers as JSON on stdin: a quoted heredoc (no expansion) or a single-quoted echo.
+// The input writer reads its answers from --answers '<json>' (B3-6: one single-quoted argument, no expansion), from
+// --answers-file inside the output folder, or as JSON on stdin: a quoted heredoc or a single-quoted echo.
 const WRITER = /^node (?:\.\/)?scripts\/startup-input-write\.mjs [^\n|;&<>`$]*$/;
 function inputWriterOk(command) {
+  const inline = /^(?<before>node (?:\.\/)?scripts\/startup-input-write\.mjs [^'\n|;&<>`$]*?)--answers '(?<json>[^'\n]*)'(?<after>[^'\n|;&<>`$]*)$/.exec(command);
+  if (inline) {
+    const rest = `${inline.groups.before.trim()} ${inline.groups.after.trim()}`.trim();
+    return WRITER.test(rest) && entryPointOk(rest);
+  }
   const heredoc = /^(?<cmd>node [^\n]*?) <<\s*'(?<tag>[A-Z_]+)'\n[\s\S]*\n\k<tag>\s*$/.exec(command);
   if (heredoc) return WRITER.test(heredoc.groups.cmd) && entryPointOk(heredoc.groups.cmd);
   const echo = /^echo '[^']*' \| (?<cmd>node [^\n]*)$/.exec(command);

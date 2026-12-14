@@ -51,6 +51,9 @@ const STAGE_ORDER = Object.freeze([
   "completed",
 ]);
 
+
+const USAGE =
+  "Usage: startup-postgresql-migration-plan.mjs plan --input <path> [--output json]";
 function load(relativePath) {
   return JSON.parse(readFileSync(resolve(root, relativePath), "utf8"));
 }
@@ -1039,7 +1042,7 @@ function planPostgresqlMigration(input) {
 function parseArguments(args) {
   if (args[0] !== "plan") {
     throw new Error(
-      "Usage: startup-postgresql-migration-plan.mjs plan --input <path> [--output json]",
+      USAGE,
     );
   }
   let inputPath = null;
@@ -1060,6 +1063,11 @@ function parseArguments(args) {
 }
 
 function main() {
+  // B3-10: --help prints the usage and exits 0.
+  if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
   try {
     const { inputPath } = parseArguments(process.argv.slice(2));
     const input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));

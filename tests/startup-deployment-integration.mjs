@@ -2805,6 +2805,53 @@ try {
   );
   assert.equal(mustFixRuntime.calls.length, 0);
 
+  // B3-1: a quota shortfall never stops IaC generation, but a plan that lists one never reaches Azure. The blocker is
+  // part of the digest-bound decision model.
+  for (const [label, mutate] of [
+    [
+      "regional",
+      (model) => {
+        model.regional.deploymentBlockers = [
+          {
+            region: model.regional.primary.region,
+            role: "primary",
+            id: "quota.workload.headroom",
+            summary: "Quota headroom is insufficient: 0 vCPUs available (limited by standardDDSv5Family vCPUs), 12 required.",
+            limitedBy: "standardDDSv5Family vCPUs",
+          },
+        ];
+      },
+    ],
+    [
+      "postgresql",
+      (model) => {
+        model.postgresql = {
+          ...(model.postgresql ?? {}),
+          deploymentBlockers: [
+            {
+              region: model.regional.primary.region,
+              code: "postgresql.quota.shortage",
+              summary: "Eligible quota is below the exact selected SKU requirement.",
+            },
+          ],
+        };
+      },
+    ],
+  ]) {
+    const quotaPlan = structuredClone(plan);
+    mutate(quotaPlan.decisionModel);
+    quotaPlan.planDigest = planDigest(quotaPlan.decisionModel);
+    const quotaPath = resolve(root, outputRelative, `quota-${label}-plan.json`);
+    writeFileSync(quotaPath, `${JSON.stringify(quotaPlan, null, 2)}\n`);
+    const quotaRuntime = mockRuntime();
+    assert.equal(
+      apply(quotaPlan, quotaPath, bicepManifest, approval, quotaRuntime, `quota-${label}`).code,
+      "deployment.quota.insufficient",
+      `A ${label} quota shortfall blocks deployment.`,
+    );
+    assert.equal(quotaRuntime.calls.length, 0);
+  }
+
   const currentRegionalBindings = {
     regionalEvidenceDigest: bicepManifest.readinessEvidence.digest,
     planDigest: bicepManifest.plan.digest,
