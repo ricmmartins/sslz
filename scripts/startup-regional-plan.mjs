@@ -367,26 +367,82 @@ function selectedFoundryModels(input) {
   return Array.isArray(selection) ? selection : [selection];
 }
 
-function foundryModelCheck(evidence, selection) {
-  const label = `${selection.model} with ${selection.deploymentType}`;
+// C2 (Phase B2): a listed model is not "available" when its version is being retired. Deprecated, or a retirement
+// date on or before planningAt, fails. Deprecating, or a retirement date before planningAt plus the planning horizon
+// (regionalRequirements.planningHorizonMonths, default 12), is a review item that names the date: Azure stops
+// offering a Deprecating version to subscriptions that have not deployed it.
+const DEFAULT_PLANNING_HORIZON_MONTHS = 12;
+
+function horizonEnd(input) {
+  const end = new Date(Date.parse(input.planningAt));
+  end.setUTCMonth(
+    end.getUTCMonth() + (input.regionalRequirements.planningHorizonMonths ?? DEFAULT_PLANNING_HORIZON_MONTHS),
+  );
+  return end.getTime();
+}
+
+function lifecycleOf(deployment) {
+  return String(deployment.lifecycleStatus ?? "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function foundryModelCheck(input, evidence, selection) {
+  const label = `${selection.model}${selection.version ? ` ${selection.version}` : ""} with ${selection.deploymentType}`;
   const deployment = evidence.foundryDeployments.find(
     (item) =>
       item.model === selection.model &&
-      item.deploymentType === selection.deploymentType,
+      item.deploymentType === selection.deploymentType &&
+      (!selection.version || !item.version || item.version.split(", ").includes(selection.version)),
   );
   if (!deployment) {
     return { ...selection, classification: "fail", summary: `${label} has no availability evidence in this region.` };
   }
+  const lifecycle = {
+    ...(deployment.version && !selection.version ? { version: deployment.version } : {}),
+    ...(deployment.lifecycleStatus ? { lifecycleStatus: deployment.lifecycleStatus } : {}),
+    ...(deployment.retirementDate ? { retirementDate: deployment.retirementDate } : {}),
+  };
+  const shown = `${selection.model}${deployment.version || selection.version ? ` ${selection.version ?? deployment.version}` : ""} with ${selection.deploymentType}`;
   const classification = classificationFromBoolean(deployment.available);
+  if (classification !== "pass") {
+    return {
+      ...selection,
+      ...lifecycle,
+      classification,
+      summary: classification === "fail" ? `${label} is unavailable.` : `${label} availability is unresolved.`,
+    };
+  }
+  const statuses = lifecycleOf(deployment);
+  const retires = deployment.retirementDate ? Date.parse(deployment.retirementDate) : null;
+  const retiresText = deployment.retirementDate ? deployment.retirementDate.slice(0, 10) : null;
+  if (statuses.includes("deprecated") || (retires !== null && retires <= Date.parse(input.planningAt))) {
+    return {
+      ...selection,
+      ...lifecycle,
+      classification: "fail",
+      summary: `${shown} is listed but retired${retiresText ? ` (retirement ${retiresText})` : ""}${
+        statuses.includes("deprecated") ? "; its lifecycle status is Deprecated" : ""
+      }. Choose a supported version.`,
+    };
+  }
+  const horizon = input.regionalRequirements.planningHorizonMonths ?? DEFAULT_PLANNING_HORIZON_MONTHS;
+  if (statuses.includes("deprecating") || (retires !== null && retires < horizonEnd(input))) {
+    return {
+      ...selection,
+      ...lifecycle,
+      classification: "review",
+      summary: `Needs review before deploy: ${shown} is listed${
+        statuses.includes("deprecating") ? " but Deprecating, so subscriptions that have never deployed it may be refused" : ""
+      }${retiresText ? `; it retires on ${retiresText}${retires < horizonEnd(input) ? `, within the ${horizon}-month planning horizon` : ""}` : ""}. Plan a successor model.`,
+    };
+  }
   return {
     ...selection,
+    ...lifecycle,
     classification,
-    summary:
-      classification === "pass"
-        ? `${label} is available.`
-        : classification === "fail"
-          ? `${label} is unavailable.`
-          : `${label} availability is unresolved.`,
+    summary: `${shown} is available${retiresText ? ` (retires ${retiresText})` : ""}.`,
   };
 }
 
@@ -428,12 +484,14 @@ function foundryCheck(input, evidence, requirements) {
     };
   }
 
-  const models = selections.map((selection) => foundryModelCheck(evidence, selection));
+  const models = selections.map((selection) => foundryModelCheck(input, evidence, selection));
   const classification = models.some((item) => item.classification === "fail")
     ? "fail"
     : models.some((item) => item.classification === "unresolved")
       ? "unresolved"
-      : "pass";
+      : models.some((item) => item.classification === "review")
+        ? "review"
+        : "pass";
   return {
     check: check(
       input,

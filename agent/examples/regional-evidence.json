@@ -115,12 +115,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -160,12 +166,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -314,6 +326,8 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
@@ -325,6 +339,8 @@
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,
@@ -406,6 +422,8 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
@@ -417,6 +435,8 @@
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,
@@ -522,12 +542,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -567,12 +593,18 @@
               {
                 "model": "gpt-4.1",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "2025-04-14",
+                "lifecycleStatus": "Legacy",
+                "retirementDate": "2027-04-14T00:00:00.000Z"
               },
               {
                 "model": "text-embedding-3-small",
                 "deploymentType": "GlobalStandard",
-                "available": true
+                "available": true,
+                "version": "1",
+                "lifecycleStatus": "GenerallyAvailable",
+                "retirementDate": "2028-02-09T00:00:00.000Z"
               }
             ],
             "alternates": []
@@ -721,6 +753,8 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
@@ -732,6 +766,8 @@
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,
@@ -813,6 +849,8 @@
             {
               "model": "gpt-4.1",
               "deploymentType": "GlobalStandard",
+              "version": "2025-04-14",
+              "retirementDate": "2027-04-14T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.gpt4.1",
               "limit": 1000,
@@ -824,6 +862,8 @@
             {
               "model": "text-embedding-3-small",
               "deploymentType": "GlobalStandard",
+              "version": "1",
+              "retirementDate": "2028-02-09T00:00:00.000Z",
               "listed": true,
               "usageName": "OpenAI.GlobalStandard.text-embedding-3-small",
               "limit": 1000,

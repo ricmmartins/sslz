@@ -370,8 +370,11 @@
             "properties": {
               "model": { "type": "string", "minLength": 1 },
               "deploymentType": { "type": "string", "minLength": 1 },
-              "classification": { "enum": ["pass", "fail", "unresolved"] },
-              "summary": { "type": "string", "minLength": 1 }
+              "version": { "type": "string", "minLength": 1 },
+              "classification": { "enum": ["pass", "fail", "unresolved", "review"] },
+              "summary": { "type": "string", "minLength": 1 },
+              "lifecycleStatus": { "type": "string", "minLength": 1 },
+              "retirementDate": { "type": "string", "format": "date-time" }
             }
           }
         },

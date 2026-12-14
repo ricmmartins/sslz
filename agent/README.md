@@ -176,8 +176,10 @@ Per target and region it collects:
   vCPUs; `regionalRequirements.requiredVcpus` overrides it. With the baseline, the workload plan and the regional quota
   check both say "3 nodes assumed; set workload.aksNodeCount to change";
 - AKS versions;
-- Foundry model and deployment-type availability, model lifecycle, and model quota, one result per model, joined on
-  each SKU's `usageName`;
+- Foundry model and deployment-type availability, version, lifecycle, retirement date and deployment quota, one result
+  per model, joined on each SKU's `usageName`. Fine-tuning SKUs (usage name ending in `-finetune`) are ignored: their
+  quota is not deployment quota. A selection may name a `version`; otherwise the version Azure marks as default is
+  used;
 - PostgreSQL Flexible Server editions, SKUs, major versions, zones and zone-redundant HA (a region-level "Disabled"
   wins over a SKU that lists it);
 - the proposed VNet range, set to the SSLZ default for the environment (production `10.0.0.0/16`, non-production
@@ -237,6 +239,11 @@ into two kinds; neither ever makes the planner fail, and neither is treated as a
   `evidence.collect.<region>` action.
 - **Review before deploy**: unknown capacity, quota with no required count, latency rank and cost. These checks are
   `review` ("Needs review before deploy: …") and are listed in the plan's `reviewItems`. They never block selection.
+
+A listed Foundry model is not simply available. A Deprecated version, or one whose retirement date is on or before
+`planningAt`, fails. A Deprecating version, or one that retires before `planningAt` plus
+`regionalRequirements.planningHorizonMonths` (default 12), is a review item that names the retirement date: Azure
+stops offering a Deprecating version to subscriptions that have never deployed it.
 
 A single-region plan with a selected primary and review items is `review-required`, not `ready`, so a founder with
 collected evidence and no other input gets a usable plan unless a blocking item fails. Deploy readiness is unchanged:

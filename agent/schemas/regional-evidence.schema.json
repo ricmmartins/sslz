@@ -138,6 +138,10 @@
               "deploymentType": {
                 "type": "string",
                 "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
               }
             }
           }

@@ -219,16 +219,24 @@ for (const id of [
   "region.availability-zones.supported",
   "region.skus.eligible",
   "quota.workload.headroom",
-  "region.foundry-model.available",
   "region.data-residency.compatible",
 ]) {
   assert.equal(checkOf(full.regionalPlan, "centralus", id).classification, "pass", id);
 }
+// C2: gpt-4.1 2025-04-14 is Legacy and retires on 2027-04-14, within 12 months of planningAt: review, not pass.
+assert.equal(checkOf(full.regionalPlan, "centralus", "region.foundry-model.available").classification, "review");
 assert.deepEqual(
-  full.regionalPlan.reviewItems.map(({ id }) => id),
-  ["capacity.workload.available", "review.latency-rank", "review.monthly-cost"],
+  full.regionalPlan.reviewItems.map(({ id }) => id).sort(),
+  ["capacity.workload.available", "region.foundry-model.available", "review.latency-rank", "review.monthly-cost"],
 );
-assert.match(full.regionalPlan.reviewItems[0].summary, /do not guarantee capacity at deploy time/);
+assert.match(
+  full.regionalPlan.reviewItems.find(({ id }) => id === "capacity.workload.available").summary,
+  /do not guarantee capacity at deploy time/,
+);
+assert.match(
+  full.regionalPlan.reviewItems.find(({ id }) => id === "region.foundry-model.available").summary,
+  /gpt-4\.1 2025-04-14 with GlobalStandard is listed; it retires on 2027-04-14, within the 12-month planning horizon/,
+);
 const zonesOpen = run(
   variant("zones-open", (responses) => {
     grantQuota(responses);
@@ -301,7 +309,7 @@ const modelMissing = run(
     });
   }),
 );
-assert.equal(checkOf(modelMissing.regionalPlan, "eastus2", "region.foundry-model.available").classification, "pass");
+assert.equal(checkOf(modelMissing.regionalPlan, "eastus2", "region.foundry-model.available").classification, "review");
 assert.equal(checkOf(modelMissing.regionalPlan, "centralus", "region.foundry-model.available").classification, "fail");
 assert.deepEqual(
   candidate(modelMissing.regionalPlan, "centralus").foundryModelChecks.map(({ model, classification }) => [
@@ -309,7 +317,7 @@ assert.deepEqual(
     classification,
   ]),
   [
-    ["gpt-4.1", "pass"],
+    ["gpt-4.1", "review"],
     ["text-embedding-3-small", "fail"],
   ],
 );
@@ -579,6 +587,73 @@ const fineTuneOnly = run(
 const fineTuneRow = section(fineTuneOnly).details.eastus2.foundryQuota.find(({ model }) => model === "gpt-4o-mini");
 assert.equal(fineTuneRow.listed, false, "Only a fine-tuning SKU: not deployable.");
 assert.notEqual(fineTuneRow.usageName, "OpenAI.DataZoneStandard.gpt-4o-mini-finetune");
+
+// 10. C2: lifecycle and retirement. gpt-4o-mini 2024-07-18 is Deprecating and retires on 2027-04-14 in the capture.
+const lifecycleRegion = (result, model) =>
+  candidate(result.regionalPlan, "centralus").foundryModelChecks.find((item) => item.model === model);
+const miniGranted = run(variant("mini-granted", (responses) => grantQuota(responses)), { regional: miniInput });
+const miniCheck = lifecycleRegion(miniGranted, "gpt-4o-mini");
+assert.equal(miniCheck.classification, "review", "Deprecating: not available, review before deploy.");
+assert.equal(miniCheck.lifecycleStatus, "Deprecating");
+assert.equal(miniCheck.retirementDate, "2027-04-14T00:00:00.000Z");
+assert.match(miniCheck.summary, /gpt-4o-mini 2024-07-18 with DataZoneStandard is listed but Deprecating.*retires on 2027-04-14/);
+assert.equal(lifecycleRegion(miniGranted, "text-embedding-3-small").classification, "pass");
+assert.match(lifecycleRegion(miniGranted, "text-embedding-3-small").summary, /is available \(retires 2028-02-09\)/);
+assert.equal(miniGranted.regionalPlan.status, "review-required", "Review does not block the plan.");
+const regionSummary = redactedSummary(miniGranted.document).environments.prod.regions.find(({ region }) => region === "centralus").foundry;
+assert.deepEqual(
+  regionSummary.map(({ model, version, lifecycleStatus, retirementDate }) => [model, version, lifecycleStatus, retirementDate]),
+  [
+    ["gpt-4o-mini", "2024-07-18", "Deprecating", "2027-04-14T00:00:00.000Z"],
+    ["text-embedding-3-small", "1", "GenerallyAvailable", "2028-02-09T00:00:00.000Z"],
+  ],
+);
+
+// A shorter horizon: gpt-4.1 (Legacy, retiring 2027-04-14) passes with a 3-month horizon, and its date is shown.
+const shortHorizon = regionalInput();
+shortHorizon.regionalRequirements.planningHorizonMonths = 3;
+const shortRun = run(variant("short-horizon", (responses) => grantQuota(responses)), { regional: shortHorizon });
+assert.equal(lifecycleRegion(shortRun, "gpt-4.1").classification, "pass");
+assert.match(lifecycleRegion(shortRun, "gpt-4.1").summary, /gpt-4\.1 2025-04-14 with GlobalStandard is available \(retires 2027-04-14\)/);
+
+// Deprecated fails; so does a retirement date on or before planningAt.
+function lifecycleVariant(name, change) {
+  return variant(name, (responses) => {
+    grantQuota(responses);
+    for (const role of Object.keys(responses)) {
+      for (const region of ["eastus2", "centralus"]) {
+        for (const entry of responses[role][`cognitiveservices model list ${region}`]) {
+          if (entry.model.name === "gpt-4o-mini") change(entry.model);
+        }
+      }
+    }
+  });
+}
+const deprecated = run(lifecycleVariant("deprecated", (model) => (model.lifecycleStatus = "Deprecated")), { regional: miniInput });
+assert.equal(lifecycleRegion(deprecated, "gpt-4o-mini").classification, "fail");
+assert.match(lifecycleRegion(deprecated, "gpt-4o-mini").summary, /is listed but retired \(retirement 2027-04-14\); its lifecycle status is Deprecated/);
+assert.equal(checkOf(deprecated.regionalPlan, "centralus", "region.foundry-model.available").classification, "fail");
+const retired = run(
+  lifecycleVariant("retired", (model) => {
+    model.lifecycleStatus = "GenerallyAvailable";
+    for (const sku of model.skus) sku.deprecationDate = "2026-12-01T00:00:00+00:00";
+  }),
+  { regional: miniInput },
+);
+assert.equal(lifecycleRegion(retired, "gpt-4o-mini").classification, "fail");
+assert.match(lifecycleRegion(retired, "gpt-4o-mini").summary, /retired \(retirement 2026-12-01\)/);
+
+// A version that is not listed fails; the listed version matches.
+const pinned = regionalInput({
+  models: [{ model: "gpt-4o-mini", deploymentType: "DataZoneStandard", version: "2024-07-18" }],
+});
+assert.equal(lifecycleRegion(run(variant("pinned", (responses) => grantQuota(responses)), { regional: pinned }), "gpt-4o-mini").classification, "review");
+const unknownVersion = regionalInput({
+  models: [{ model: "gpt-4o-mini", deploymentType: "DataZoneStandard", version: "2099-01-01" }],
+});
+const unknownRun = run(variant("unknown-version", (responses) => grantQuota(responses)), { regional: unknownVersion });
+assert.equal(lifecycleRegion(unknownRun, "gpt-4o-mini").classification, "fail");
+assert.match(lifecycleRegion(unknownRun, "gpt-4o-mini").summary, /gpt-4o-mini 2099-01-01 with DataZoneStandard is unavailable/);
 
 rmSync(scratch, { recursive: true, force: true });
 console.log("Startup regional evidence collector tests passed.");

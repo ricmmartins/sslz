@@ -303,11 +303,38 @@ function isFineTuneSku(sku) {
   return FINE_TUNE_USAGE.test(String(sku.usageName ?? ""));
 }
 
+// C2 (Phase B2): the model version decides lifecycle and retirement. A selection names a version, or the
+// collector takes the version Azure marks as default (isDefaultVersion), else every listed version. The retirement
+// date is the earliest deprecationDate of the deployment SKUs, else the model's inference deprecation date.
+function versionEntries(entries, version) {
+  if (version) return entries.filter((item) => String(item.model?.version) === String(version));
+  const defaults = entries.filter((item) => item.model?.isDefaultVersion === true);
+  return defaults.length ? defaults : entries;
+}
+
+function isoDate(value) {
+  const time = Date.parse(value ?? "");
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
+function retirementDate(entries, skus) {
+  const dates = [
+    ...skus.map((sku) => isoDate(sku.deprecationDate)),
+    ...(skus.some((sku) => isoDate(sku.deprecationDate))
+      ? []
+      : entries.map((item) => isoDate(item.model?.deprecation?.inference))),
+  ].filter(Boolean);
+  return dates.length ? dates.sort()[0] : null;
+}
+
 function foundryEvidence(models, usage, selections) {
   if (models === undefined) return { deployments: undefined, quota: [] };
   const quota = [];
-  const deployments = selections.map(({ model, deploymentType }) => {
-    const entries = (models ?? []).filter((item) => item.model?.name === model);
+  const deployments = selections.map(({ model, deploymentType, version }) => {
+    const entries = versionEntries(
+      (models ?? []).filter((item) => item.model?.name === model),
+      version,
+    );
     const skus = entries.flatMap((item) =>
       (item.model?.skus ?? [])
         .filter((sku) => sku.name === deploymentType && !isFineTuneSku(sku))
@@ -326,9 +353,13 @@ function foundryEvidence(models, usage, selections) {
         ? null
         : Math.max(0, (toNumber(usageRow.limit) ?? 0) - (toNumber(usageRow.currentValue) ?? 0));
     const lifecycle = unique(entries.map((item) => item.model?.lifecycleStatus).filter(Boolean));
+    const versions = unique(entries.map((item) => item.model?.version).filter(Boolean).map(String));
+    const retires = retirementDate(entries, skus);
     quota.push({
       model,
       deploymentType,
+      version: versions.length ? versions.join(", ") : null,
+      retirementDate: retires,
       listed,
       usageName: usageRow ? String(usageRow.name.value) : usageNames[0] ?? null,
       limit: usageRow ? toNumber(usageRow.limit) : null,
@@ -341,6 +372,9 @@ function foundryEvidence(models, usage, selections) {
       model,
       deploymentType,
       available: !listed ? false : available === null ? null : available > 0,
+      ...(versions.length ? { version: versions.join(", ") } : {}),
+      ...(lifecycle.length ? { lifecycleStatus: lifecycle.join(", ") } : {}),
+      ...(retires ? { retirementDate: retires } : {}),
     };
   });
   return { deployments, quota };
@@ -729,13 +763,17 @@ function redactedSummary(document, savedTo = null) {
             }
           : "missing evidence",
         aksVersions: detail.aksVersions ?? "missing evidence",
-        foundry: detail.foundryQuota.map(({ model, deploymentType, listed, available, lifecycleStatus }) => ({
-          model,
-          deploymentType,
-          listed,
-          quotaAvailable: available,
-          lifecycleStatus,
-        })),
+        foundry: detail.foundryQuota.map(
+          ({ model, deploymentType, version, listed, available, lifecycleStatus, retirementDate }) => ({
+            model,
+            deploymentType,
+            version,
+            listed,
+            quotaAvailable: available,
+            lifecycleStatus,
+            retirementDate,
+          }),
+        ),
         postgresql: detail.postgresql
           ? {
               majorVersions: detail.postgresql.supportedMajorVersions,
