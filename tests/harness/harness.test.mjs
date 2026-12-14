@@ -190,5 +190,63 @@ const prompted = [
 for (const command of prompted) assert.equal(decide(command), "prompt", command);
 assert.equal(decide("node scripts/startup-status.mjs", "/tmp/anywhere"), "prompt", "An unsafe output folder approves nothing.");
 
+// 5. The snapshot script: only the named roles, ids and emails hashed, compare catches a change. Fake Azure CLI.
+const snapshot = resolve(here, "snapshot.mjs");
+const snapCalls = join(work, "snap-calls.log");
+const snapAz = join(work, "snap-az.mjs");
+writeFileSync(
+  snapAz,
+  `#!/usr/bin/env node
+import { appendFileSync } from "node:fs";
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(snapCalls)}, args.join(" ") + "\\n");
+if (args[0] === "account") process.stdout.write(JSON.stringify(${JSON.stringify(PROD)}));
+else if (args[0] === "group") process.stdout.write(JSON.stringify([{ name: process.env.SNAP_RG ?? "rg-a" }]));
+else process.stdout.write(JSON.stringify([{ id: "/subscriptions/${PROD}/x", contact: "founder@contoso.example" }]));
+`,
+);
+chmodSync(snapAz, 0o755);
+const snapEnv = {
+  PATH: process.env.PATH,
+  SSLZ_HARNESS_AZ: snapAz,
+  SSLZ_HARNESS_SUBSCRIPTIONS: JSON.stringify({ prod: "Sub-Prod", nonprod: "Sub-Nonprod" }),
+};
+const snap = (argv, extra = {}) =>
+  spawnSync(process.execPath, [snapshot, ...argv], { env: { ...snapEnv, ...extra }, encoding: "utf8" });
+for (const [argv, extra] of [
+  [["take", "management", join(work, "s.json")], {}],
+  [["take", "prod", join(work, "s.json")], { SSLZ_HARNESS_SUBSCRIPTIONS: "" }],
+]) {
+  assert.equal(snap(argv, extra).status, 2, `refused: ${argv.join(" ")}`);
+}
+assert.equal(existsSync(snapCalls), false, "A refused snapshot calls no Azure CLI.");
+const before = join(work, "before.json");
+const after = join(work, "after.json");
+assert.equal(snap(["take", "prod", before]).status, 0);
+assert.match(readFileSync(snapCalls, "utf8"), /^account show --subscription Sub-Prod /);
+for (const line of readFileSync(snapCalls, "utf8").trim().split("\n").slice(1)) {
+  assert.match(line, /^(\S+ )*(list|show)( |$)|^rest --method get /, `read-only call: ${line}`);
+  assert.match(line, new RegExp(`--subscription ${PROD}`), "Every call names the subscription explicitly.");
+}
+const snapText = readFileSync(before, "utf8");
+assert.doesNotMatch(snapText, new RegExp(PROD), "No subscription id in a snapshot.");
+assert.doesNotMatch(snapText, /founder@contoso\.example/, "No email in a snapshot.");
+assert.match(snapText, /guid:[0-9a-f]{12}/);
+assert.equal(snap(["take", "prod", after]).status, 0);
+assert.equal(snap(["compare", before, after]).status, 0, "Identical state compares unchanged.");
+assert.equal(snap(["take", "prod", after], { SNAP_RG: "rg-b" }).status, 0);
+const changed = snap(["compare", before, after]);
+assert.equal(changed.status, 1);
+assert.match(changed.stdout, /CHANGED in resourceGroups/);
+
+// 6. The turn runner refuses a bad case name before doing anything.
+for (const argv of [["turn", "../escape", "hi"], ["turn", "harness", "hi"], ["calls"], ["deploy", "phase-b3-1"]]) {
+  const result = spawnSync(process.execPath, [resolve(here, "turn.mjs"), ...argv], { encoding: "utf8" });
+  assert.equal(result.status, 2, `turn.mjs ${argv.join(" ")} refused`);
+}
+
 rmSync(work, { recursive: true, force: true });
-console.log("Validation harness tests passed: az guard (refusals, 5 MB pass-through, exit codes) and permission hook.");
+console.log(
+  "Validation harness tests passed: az guard (refusals, 5 MB pass-through, exit codes), permission hook, " +
+    "snapshot (read-only, redacted, compare) and turn runner argument checks.",
+);
