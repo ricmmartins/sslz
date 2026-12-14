@@ -9,6 +9,7 @@ import {
   postgresqlDecisionDigest,
 } from "./startup-postgresql-plan.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -1063,6 +1064,7 @@ function parseArguments(args) {
 }
 
 function main() {
+  guardAgentOutput();
   // B3-10: --help prints the usage and exits 0.
   if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
     process.stdout.write(`${USAGE}\n`);
@@ -1070,7 +1072,7 @@ function main() {
   }
   try {
     const { inputPath } = parseArguments(process.argv.slice(2));
-    const input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
+    const input = rehydrate(JSON.parse(readFileSync(resolve(inputPath), "utf8")));
     const plan = planPostgresqlMigration(input);
     process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     process.exitCode = plan.status === "ready" ? 0 : 1;

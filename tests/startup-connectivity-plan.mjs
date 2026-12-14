@@ -720,6 +720,50 @@ assert.doesNotMatch(
   }
 }
 
+// B5: a database that stays in the source cloud needs reachability evidence, not an Azure private endpoint; one that
+// moves to Azure still needs the endpoint.
+{
+  const privateEndpoint = "migration.connectivity.private-endpoint-ready";
+  const staying = {
+    service: "cloud-sql",
+    kind: "private-endpoint",
+    reference: "privateaccess.gcp.cloudsql",
+    location: "source-cloud",
+    sourceCloudAccess: {
+      privateIp: "10.20.8.3",
+      dnsName: "db.contoso.internal",
+      dnsResolvesTo: "10.20.8.3",
+      firewallRule: { reference: "firewall.gcp.cloudsql-from-aks", allowsFrom: ["10.40.0.0/20"], port: 5432, protocol: "tcp" },
+    },
+  };
+  const access = (entry) => ["sourceAssessment.network.privateAccess", [entry]];
+  const passed = planWith(access(staying));
+  validateDocument(outputSchema, passed);
+  assert.equal(checkById(passed, privateEndpoint).classification, "pass", "No Azure endpoint needed for a database staying in the source cloud.");
+  const moving = planWith(access({ service: "cloud-sql", kind: "private-endpoint", reference: "privateaccess.gcp.cloudsql" }));
+  assert.equal(checkById(moving, privateEndpoint).classification, "fail", "A database moving to Azure still needs its endpoint.");
+  assert.match(checkById(moving, privateEndpoint).summary, /missing an exact target match: private-endpoint:cloud-sql/);
+  const gaps = [
+    [{ privateIp: "10.99.8.3", dnsResolvesTo: "10.99.8.3" }, /private IP 10\.99\.8\.3 is outside the ranges advertised over the link \(10\.20\.0\.0\/16\)/],
+    [{ dnsResolvesTo: "10.20.8.4" }, /db\.contoso\.internal must be in a source-authoritative zone and resolve to 10\.20\.8\.3/],
+    [{ dnsName: "db.elsewhere.example" }, /must be in a source-authoritative zone/],
+    [
+      { firewallRule: { ...staying.sourceCloudAccess.firewallRule, allowsFrom: ["10.40.1.0/24"] } },
+      /must admit the SSLZ AKS subnet 10\.40\.0\.0\/20; it admits 10\.40\.1\.0\/24/,
+    ],
+  ];
+  for (const [change, message] of gaps) {
+    const plan = planWith(access({ ...staying, sourceCloudAccess: { ...staying.sourceCloudAccess, ...change } }));
+    assert.equal(checkById(plan, privateEndpoint).classification, "fail");
+    assert.match(checkById(plan, privateEndpoint).summary, message);
+  }
+  const noSplitHorizon = planWith(access(staying), ["sourceAssessment.dns.forwarding.splitHorizon", false]);
+  assert.match(checkById(noSplitHorizon, privateEndpoint).summary, /split-horizon DNS must be on in both clouds/);
+  const { sourceCloudAccess, ...withoutEvidence } = staying;
+  const noEvidence = planWith(access(withoutEvidence));
+  assert.match(checkById(noEvidence, privateEndpoint).summary, /no private IP, DNS or firewall evidence/);
+}
+
 console.log(
   `Connectivity, DNS, identity, and egress planner tests passed for ${scenarios.length} synthetic scenarios.`,
 );

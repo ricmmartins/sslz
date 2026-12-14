@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { planWorkload } from "../scripts/startup-workload-plan.mjs";
+import { GUID, rehydrate } from "../scripts/target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const script = resolve(root, "scripts/startup-input-write.mjs");
@@ -15,7 +16,10 @@ const prod = "22222222-2222-2222-2222-222222222222";
 const nonprod = "33333333-3333-3333-3333-333333333333";
 const tenant = "11111111-1111-1111-1111-111111111111";
 const cleanEnvironment = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith("SSLZ_")),
+  Object.entries(process.env)
+    .filter(([name]) => !name.startsWith("SSLZ_"))
+    // B4-2: nor a developer's saved session target (.sslz/private/target.json).
+    .concat([["SSLZ_TARGET_FILE", ".sslz/generated/tests-no-session-target.json"]]),
 );
 const pair = { SSLZ_PROD_SUBSCRIPTION_ID: prod, SSLZ_NONPROD_SUBSCRIPTION_ID: nonprod };
 
@@ -50,19 +54,44 @@ try {
   assert.deepEqual(written.json.filledFromSession, ["sslz:nonprod-subscription", "sslz:prod-subscription"]);
   assert.equal(written.json.azureCalls, "none");
   const file = resolve(root, written.json.written);
+  // B4-2: the file holds role tokens, not the IDs; scripts resolve them from the session target.
+  assert.doesNotMatch(readFileSync(file, "utf8"), GUID, "The written input holds no GUID.");
   const saved = JSON.parse(readFileSync(file, "utf8"));
-  assert.deepEqual(saved.subscriptions, { prodSubscriptionId: prod, nonprodSubscriptionId: nonprod });
+  assert.deepEqual(saved.subscriptions, { prodSubscriptionId: "sslz:prod-subscription", nonprodSubscriptionId: "sslz:nonprod-subscription" });
+  assert.deepEqual(rehydrate(saved, { prodSubscriptionId: prod, nonprodSubscriptionId: nonprod }).subscriptions, {
+    prodSubscriptionId: prod,
+    nonprodSubscriptionId: nonprod,
+  });
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(planWorkload(saved).status, planWorkload(example).status);
+  assert.equal(planWorkload(rehydrate(saved, { prodSubscriptionId: prod, nonprodSubscriptionId: nonprod })).status, planWorkload(example).status);
+  const planned = spawnSync(
+    process.execPath,
+    [resolve(root, "scripts/startup-workload-plan.mjs"), "plan", "--input", written.json.written, "--save", `${directory}/workload-plan.json`],
+    { cwd: root, encoding: "utf8", env: { ...cleanEnvironment, ...pair } },
+  );
+  assert.ok([0, 1].includes(planned.status), `The workload planner reads the token form: ${planned.stderr}`);
   const ignored = spawnSync("git", ["check-ignore", "-q", written.json.written], { cwd: root });
   assert.equal(ignored.status, 0, "Written inputs are git-ignored.");
+
+  // B5: an apostrophe written as \u0027 inside --answers is stored as the founder wrote it.
+  const quoted = structuredClone(answers);
+  quoted.workload.description = "PLACEHOLDER";
+  const quotedArgument = JSON.stringify(quoted).replace('"PLACEHOLDER"', '"The founder\\u0027s web app and the databases\\u0027 owner"');
+  assert.ok(!quotedArgument.includes("'"), "The argument holds no single quote.");
+  const apostrophes = write(null, ["--kind", "startup", "--output", `${directory}/apostrophes.json`, "--answers", quotedArgument]);
+  assert.equal(apostrophes.status, 0, apostrophes.stderr);
+  assert.equal(
+    JSON.parse(readFileSync(resolve(root, directory, "apostrophes.json"), "utf8")).workload.description,
+    "The founder's web app and the databases' owner",
+  );
 
   // One-subscription mode fills both environments from SSLZ_STARTUP_SUBSCRIPTION_ID.
   const one = write(answers, ["--kind", "startup", "--output", `${directory}/one.json`], {
     SSLZ_STARTUP_SUBSCRIPTION_ID: prod,
   });
   assert.equal(one.status, 0, one.stderr);
-  assert.equal(JSON.parse(readFileSync(resolve(root, `${directory}/one.json`), "utf8")).subscriptions.nonprodSubscriptionId, prod);
+  // B4-2: one subscription for both environments is saved as sslz:startup-subscription.
+  assert.equal(JSON.parse(readFileSync(resolve(root, `${directory}/one.json`), "utf8")).subscriptions.nonprodSubscriptionId, "sslz:startup-subscription");
 
   // The tenant and subscriptions can come from a saved preflight; a preflight for other subscriptions is refused.
   mkdirSync(resolve(root, directory), { recursive: true });
@@ -94,7 +123,7 @@ try {
     [answers, ["--kind", "startup", "--output", ".sslz/generated/../../escape.json"], pair, /inside \.sslz\/generated/],
     [answers, ["--kind", "startup", "--output", `${directory}/not-json.txt`], pair, /\.json file/],
     [answers, ["--kind", "startup", "--output", `${directory}/unset.json`], {}, /no target is set/],
-    [{ ...answers, schemaVersion: "1.0.0", tenant: "sslz:tenant" }, ["--kind", "startup", "--output", `${directory}/tenant.json`], pair, /needs --preflight/],
+    [{ ...answers, schemaVersion: "1.0.0", tenant: "sslz:tenant" }, ["--kind", "startup", "--output", `${directory}/tenant.json`], pair, /needs the preflight to have run/],
     [{ ...answers, company: { ...answers.company, name: "sslz:company" } }, ["--kind", "startup", "--output", `${directory}/token.json`], pair, /unknown token/],
     [{ ...answers, workload: { ...answers.workload, description: "Contact founder@example.com" } }, ["--kind", "startup", "--output", `${directory}/email.json`], pair, /email address/],
     [{ ...answers, workload: { ...answers.workload, description: "Password=hunter2" } }, ["--kind", "startup", "--output", `${directory}/secret.json`], pair, /a secret/],

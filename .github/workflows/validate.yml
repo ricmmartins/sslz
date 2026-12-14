@@ -195,6 +195,8 @@ jobs:
 
       - name: Test the IaC input builder at scenario 1 size (saved plans to generated IaC)
         run: node tests/startup-iac-input-build.mjs
+      - name: Agent output holds no IDs (B4-2)
+        run: node tests/agent-output-no-ids.mjs
 
       - name: Test readiness evidence binding
         run: node tests/startup-readiness-evidence.mjs

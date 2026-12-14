@@ -30,6 +30,7 @@ import {
   planControlPlaneOwnership,
 } from "./startup-control-plane-ownership-plan.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -1107,6 +1108,7 @@ function parseArguments(args) {
 }
 
 function main() {
+  guardAgentOutput();
   // B3-10: --help prints the usage and exits 0.
   if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
     process.stdout.write(`${USAGE}\n`);
@@ -1118,12 +1120,12 @@ function main() {
       trustedPlannerDigestsPath,
       trustedPreviousEnvelopePath,
     } = parseArguments(process.argv.slice(2));
-    const input = JSON.parse(readFileSync(resolve(inputPath), "utf8"));
+    const input = rehydrate(JSON.parse(readFileSync(resolve(inputPath), "utf8")));
     const trustedPlannerDigests = JSON.parse(
       readFileSync(resolve(trustedPlannerDigestsPath), "utf8"),
     );
     const trustedPreviousEnvelope = trustedPreviousEnvelopePath
-      ? JSON.parse(readFileSync(resolve(trustedPreviousEnvelopePath), "utf8"))
+      ? rehydrate(JSON.parse(readFileSync(resolve(trustedPreviousEnvelopePath), "utf8")))
       : null;
     const envelope = buildProgramLineageEnvelope(input, {
       trustedPlannerDigests,

@@ -130,7 +130,7 @@ for (const text of [
 assert(!/answers on stdin/i.test(combined), "No guide may tell the agent to pass answers on stdin.");
 // B3-14 and B3-17: the core states the input version and that the IaC is the landing zone, with the workload handed
 // over as a specification.
-for (const text of ["it writes input version 3.0.0, and you state that version", "The generated IaC is the SSLZ landing zone, not the workload", "`workload-handover.json`", "A quota shortfall blocks deployment, never generation"]) {
+for (const text of ["Every reply that reports generated IaC names the input version the builder printed", "Never read that file or print a variable; outputs show roles", "The generated IaC is the SSLZ landing zone, not the workload", "`workload-handover.json`", "A quota shortfall blocks deployment, never generation"]) {
   assert(agent.body.replace(/\s+/g, " ").includes(text), `The core profile is missing: ${text}`);
 }
 // B3-3: the migration journey warns up front about target evidence that may not exist yet.
@@ -140,6 +140,29 @@ assert(
       guides["agent/guide/journeys/migration.md"].indexOf("First distinguish a new Azure workload"),
   "The migration journey must warn about target evidence before anything else.",
 );
+// B4-5: the dual-cloud journey warns up front about Azure target evidence, before the planner instructions.
+{
+  const dualCloud = guides["agent/guide/journeys/dual-cloud.md"];
+  assert(
+    dualCloud.includes("**Say this up front") &&
+      dualCloud.indexOf("**Say this up front") < dualCloud.indexOf("Run the greenfield target checks") &&
+      /observed\* evidence about\s+the Azure side/.test(dualCloud),
+    "The dual-cloud journey must warn about Azure target evidence before anything else.",
+  );
+  assert.match(dualCloud, /connectivity-plan\.json/, "B4-4: the dual-cloud journey saves the connectivity plan.");
+}
+// B4-6, B5: apostrophes as \u0027 inside --answers, never edited to fit a command; --answers-file for existing files.
+assert.match(guides["agent/guide/command-shapes.md"], /\*\*Apostrophes as `\\u0027`\.\*\*/);
+assert.match(guides["agent/guide/command-shapes.md"], /Never shorten, reword or drop a character/);
+assert.match(guides["agent/guide/command-shapes.md"], /`--answers-file <path>` only for answers the founder already has in a file/);
+// B4-9: the new-foundation journey explains the per-subscription Defender workspace.
+assert.match(
+  guides["agent/guide/journeys/new-foundation.md"].replace(/\s+/g, " "),
+  /one SSLZ workspace in production and one in non-production, each linked to its own subscription/,
+);
+// B4-3 and B4-2: the regional input names the saved files; IDs appear as role tokens only.
+assert.match(guides["agent/guide/command-shapes.md"], /"startupInputFile"/);
+assert.match(guides["agent/guide/command-shapes.md"], /never read `\.sslz\/private\/`/);
 // B3-10: every documented entry point prints its usage and exits 0 with --help.
 for (const script of new Set(guides["agent/guide/entry-points.md"].match(/node scripts\/startup-[a-z0-9-]+\.mjs/g))) {
   const result = spawnSync(process.execPath, [resolve(root, script.slice("node ".length)), "--help"], {

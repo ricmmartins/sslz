@@ -18,7 +18,10 @@ const azCalls = join(bin, "az-calls");
 writeFileSync(join(bin, "az"), `#!/bin/sh\necho "$@" >> "${azCalls}"\nexit 0\n`);
 chmodSync(join(bin, "az"), 0o755);
 const cleanEnvironment = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith("SSLZ_")),
+  Object.entries(process.env)
+    .filter(([name]) => !name.startsWith("SSLZ_"))
+    // B4-2: nor a developer's saved session target (.sslz/private/target.json).
+    .concat([["SSLZ_TARGET_FILE", ".sslz/generated/tests-no-session-target.json"]]),
 );
 
 function status(environment, output = "json") {

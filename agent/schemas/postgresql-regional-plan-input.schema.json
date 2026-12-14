@@ -45,9 +45,10 @@
         "tier": { "enum": ["Burstable", "GeneralPurpose", "MemoryOptimized"] },
         "sku": { "$ref": "#/$defs/value" },
         "engineVersion": {
+          "description": "B4-8: minor is optional. Leave it out unless the founder chose one; the plan then reviews the major version only and the handover marks the minor version unknown.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["major", "minor"],
+          "required": ["major"],
           "properties": {
             "major": { "type": "integer", "minimum": 11, "maximum": 99 },
             "minor": { "type": "integer", "minimum": 0, "maximum": 99 }

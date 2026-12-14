@@ -8,12 +8,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateDocument } from "../scripts/validate-agent-contracts.mjs";
 import { topologyDecisionDigest } from "../scripts/subscription-topology.mjs";
+import { GUID, rehydrate, withPlaceholderIds } from "../scripts/target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const script = resolve(root, "scripts/startup-preflight.mjs");
 const mockAz = resolve(root, "tests/mock-az.mjs");
 const prod = "22222222-2222-2222-2222-222222222222";
 const nonprod = "33333333-3333-3333-3333-333333333333";
+const TENANT = "11111111-1111-1111-1111-111111111111";
 const preflightSchema = JSON.parse(
   readFileSync(resolve(root, "agent/schemas/preflight-result.schema.json"), "utf8"),
 );
@@ -26,7 +28,10 @@ const topologySchema = JSON.parse(
 
 // The suite must not inherit a developer's launcher session.
 const cleanEnvironment = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith("SSLZ_")),
+  Object.entries(process.env)
+    .filter(([name]) => !name.startsWith("SSLZ_"))
+    // B4-2: nor a developer's saved session target (.sslz/private/target.json).
+    .concat([["SSLZ_TARGET_FILE", ".sslz/generated/tests-no-session-target.json"]]),
 );
 
 function run(
@@ -65,9 +70,23 @@ function run(
       },
     },
   );
+  // B4-2: the output shows role tokens for the target and sslz:other-id for any other ID; resolve the target's
+  // tokens to check the result's logic, and prove the raw output holds no GUID.
+  assert.doesNotMatch(result.stdout + result.stderr, GUID, "The preflight output holds no GUID.");
+  const argument = (name) => subscriptionArguments[subscriptionArguments.indexOf(name) + 1];
+  const startup = subscriptionArguments.includes("--startup-subscription")
+    ? argument("--startup-subscription")
+    : subscriptionArguments.length
+      ? null
+      : environment.SSLZ_STARTUP_SUBSCRIPTION_ID;
+  const binding = {
+    tenantId: TENANT,
+    prodSubscriptionId: startup ?? (subscriptionArguments.length ? argument("--prod-subscription") : environment.SSLZ_PROD_SUBSCRIPTION_ID) ?? null,
+    nonprodSubscriptionId: startup ?? (subscriptionArguments.length ? argument("--nonprod-subscription") : environment.SSLZ_NONPROD_SUBSCRIPTION_ID) ?? null,
+  };
   return {
     ...result,
-    json: result.stdout ? JSON.parse(result.stdout) : null,
+    json: result.stdout ? rehydrate(JSON.parse(result.stdout), binding) : null,
     trace: existsSync(trace) ? readFileSync(trace, "utf8") : "",
   };
 }
@@ -305,7 +324,11 @@ try {
   assert.equal(saved.status, 1);
   assert.deepEqual(saved.json, missingProvider.json, "--save does not change the JSON result.");
   const savedFile = resolve(root, saveDirectory, "preflight.json");
-  assert.deepEqual(JSON.parse(readFileSync(savedFile, "utf8")), missingProvider.json);
+  assert.doesNotMatch(readFileSync(savedFile, "utf8"), GUID, "B4-2: the saved result holds no GUID.");
+  assert.deepEqual(
+    rehydrate(JSON.parse(readFileSync(savedFile, "utf8")), { tenantId: TENANT, prodSubscriptionId: prod, nonprodSubscriptionId: nonprod }),
+    missingProvider.json,
+  );
   assert.equal(statSync(savedFile).mode & 0o777, 0o600);
   assert.equal(spawnSync("git", ["check-ignore", "-q", `${saveDirectory}/preflight.json`], { cwd: root }).status, 0);
 
@@ -438,12 +461,15 @@ for (const result of [
   ambiguous,
   benefitsElsewhere,
 ]) {
-  validateDocument(preflightSchema, result.json);
-  validateDocument(topologySchema, result.json.topologyDecision);
-  assert.equal(
-    topologyDecisionDigest(result.json.topologyDecision),
-    result.json.topologyDecision.decisionDigest,
-  );
+  validateDocument(preflightSchema, withPlaceholderIds(result.json));
+  validateDocument(topologySchema, withPlaceholderIds(result.json.topologyDecision));
+  // B4-2: an ID outside the target is shown as sslz:other-id, so the digest is checked where none appears.
+  if (!JSON.stringify(result.json.topologyDecision).includes("sslz:other-id")) {
+    assert.equal(
+      topologyDecisionDigest(result.json.topologyDecision),
+      result.json.topologyDecision.decisionDigest,
+    );
+  }
   assert.doesNotMatch(
     result.trace,
     /\b(create|delete|register|unregister|update|set|assign|remove|apply|deploy)\b/i,

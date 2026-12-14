@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateDocument } from "./validate-agent-contracts.mjs";
 import { planSummary, savePlan } from "./startup-plan-output.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.1.0";
@@ -1137,6 +1138,7 @@ function withCollectedEvidence(input, collected, environment) {
 }
 
 function main() {
+  guardAgentOutput();
   try {
     const options = parseArguments(process.argv.slice(2));
     if (options.help) {
@@ -1147,11 +1149,11 @@ function main() {
       options.inputPath === "-"
         ? readFileSync(0, "utf8")
         : readFileSync(resolve(process.cwd(), options.inputPath), "utf8");
-    let input = JSON.parse(source);
+    let input = rehydrate(JSON.parse(source));
     if (options.evidencePath) {
       input = withCollectedEvidence(
         input,
-        JSON.parse(readFileSync(resolve(process.cwd(), options.evidencePath), "utf8")),
+        rehydrate(JSON.parse(readFileSync(resolve(process.cwd(), options.evidencePath), "utf8"))),
         options.evidenceEnvironment,
       );
     }

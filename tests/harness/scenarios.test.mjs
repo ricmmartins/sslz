@@ -67,6 +67,9 @@ assert.equal(azure.connectivityTargetEvidence.bgpAsn, 65515);
 assert.equal(azure.connectivityTargetEvidence.mtu, 1400);
 assert.deepEqual(gcp.egress.allowlist.map(({ port, protocol }) => `${protocol}/${port}`), ["tcp/5432"]);
 assert.equal(gcp.dns.zones[0].name, "db.lumora.internal");
+// B4-10: split-horizon DNS on both sides, or the connectivity planner's DNS forwarding check can never pass.
+assert.equal(gcp.dns.forwarding.splitHorizon, true);
+assert.equal(gcp.dns.forwarding.conditionalForwardingConfigured, true);
 const connectivityInput = {
   ...load("agent/examples/connectivity-plan-input.json"),
   sourceAssessment: gcp,

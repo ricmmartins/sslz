@@ -10,6 +10,7 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { connectivityPlanDigest } from "./startup-connectivity-plan.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -39,7 +40,7 @@ function readDocument(path, label) {
   if (!existsSync(absolute) || !lstatSync(absolute).isFile()) throw new DigestError(`${label} does not exist: ${path}.`);
   let document;
   try {
-    document = JSON.parse(readFileSync(absolute, "utf8"));
+    document = rehydrate(JSON.parse(readFileSync(absolute, "utf8")));
   } catch {
     throw new DigestError(`${label} is not valid JSON.`);
   }
@@ -78,6 +79,7 @@ function parseArguments(argv) {
 }
 
 function main() {
+  guardAgentOutput();
   try {
     const options = parseArguments(process.argv.slice(2));
     if (options.help) {

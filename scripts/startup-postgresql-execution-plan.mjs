@@ -21,6 +21,7 @@ import {
 } from "./startup-postgresql-rehearsal-plan.mjs";
 import { postgresqlMigrationDigest } from "./startup-postgresql-migration-plan.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -1614,13 +1615,14 @@ function readJson(path) {
     ) {
       throw new Error("Input artifact changed during validation.");
     }
-    return JSON.parse(readFileSync(descriptor, "utf8"));
+    return rehydrate(JSON.parse(readFileSync(descriptor, "utf8")));
   } finally {
     closeSync(descriptor);
   }
 }
 
 function main() {
+  guardAgentOutput();
   // B3-10: --help prints the usage and exits 0.
   if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
     process.stdout.write(`${USAGE}\n`);

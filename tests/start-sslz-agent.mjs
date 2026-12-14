@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +58,8 @@ const copilotOnly = binDirectory(["copilot"]);
 
 function launch(args, { input = "", environment = {}, subscriptions = [], signedIn = true, bin = allClients } = {}) {
   const log = join(work, `client-${Math.random().toString(16).slice(2)}.log`);
+  // B4-2: each launch saves its target to its own private file (the default is .sslz/private/target.json).
+  const targetFile = join(work, `target-${Math.random().toString(16).slice(2)}.json`);
   const result = spawnSync("bash", [launcher, ...args], {
     encoding: "utf8",
     input,
@@ -67,6 +69,7 @@ function launch(args, { input = "", environment = {}, subscriptions = [], signed
       FAKE_AZ_SIGNED_IN: signedIn ? "1" : "0",
       FAKE_AZ_SUBSCRIPTIONS: subscriptions.map(([name, id]) => `${name}|${id}`).join("\n"),
       FAKE_CLIENT_LOG: log,
+      SSLZ_TARGET_FILE: targetFile,
       ...environment,
     },
   });
@@ -76,14 +79,21 @@ function launch(args, { input = "", environment = {}, subscriptions = [], signed
   // L2: the launcher never prints the tenant ID, a subscription ID or the signed-in account.
   assert.doesNotMatch(output, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, output);
   assert(!output.includes(email), "The launcher must not print the signed-in account.");
+  // B4-2: the client's environment holds no ID; the target is in the private file, mode 0600.
+  if (lines.length) {
+    for (const key of ["prod", "nonprod", "startup"]) assert.equal(field(key)[0], "", `${key} ID left in the agent's environment`);
+  }
+  const saved = existsSync(targetFile) ? JSON.parse(readFileSync(targetFile, "utf8")) : null;
+  if (saved) assert.equal(statSync(targetFile).mode & 0o777, 0o600);
+  const oneSubscription = saved?.mode === "one-subscription";
   return {
     status: result.status,
     output,
     client: field("client")[0] ?? null,
     args: field("arg"),
-    prod: field("prod")[0] ?? null,
-    nonprod: field("nonprod")[0] ?? null,
-    startup: field("startup")[0] ?? null,
+    prod: saved && !oneSubscription ? saved.prodSubscriptionId : null,
+    nonprod: saved && !oneSubscription ? saved.nonprodSubscriptionId : null,
+    startup: oneSubscription ? saved.prodSubscriptionId : null,
     discovery: field("discovery")[0] ?? null,
   };
 }
@@ -147,7 +157,7 @@ try {
   });
   assert.equal(presetOne.status, 0, presetOne.output);
   assert.equal(presetOne.startup, prod);
-  assert.equal(presetOne.prod, "");
+  assert.equal(presetOne.prod, null);
   assert.match(presetOne.args.at(-1), /Launcher note: one subscription is set for both environments/);
   const offeredYes = launch([], { input: "y\n", subscriptions: [["Startup", prod]] });
   assert.equal(offeredYes.status, 0, offeredYes.output);
@@ -155,7 +165,7 @@ try {
   assert.equal(offeredYes.startup, prod);
   assert.equal(offeredYes.discovery, "");
   const offeredNo = launch([], { input: "n\n", subscriptions: [["Startup", prod]] });
-  assert.equal(offeredNo.startup, "");
+  assert.equal(offeredNo.startup, null, "Planning-only mode saves no target.");
   assert.equal(offeredNo.discovery, "1");
   const noInput = launch([], { subscriptions: [["Startup", prod]] });
   assert.equal(noInput.discovery, "1", "Without an answer the launcher stays planning-only.");

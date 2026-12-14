@@ -68,6 +68,7 @@ import {
   releaseRegionalAttemptReservation,
   reserveRegionalAttempt,
 } from "./regional-attempt.mjs";
+import { rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const GENERATED_ROOT = resolve(root, ".sslz/generated");
@@ -520,7 +521,7 @@ function assertPlanArtifact(plan, planPath) {
   const path = generatedFile(planPath, "The Phase 4 plan artifact");
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync(path, "utf8"));
+    parsed = rehydrate(JSON.parse(readFileSync(path, "utf8")));
   } catch {
     fail(
       "deployment.plan.artifact-invalid",
@@ -5541,8 +5542,10 @@ function parseArguments(args) {
   return { help: false, ...options };
 }
 
+// B4-2: plans and inputs written for the agent hold role tokens; resolve them from the session target, so the plan
+// digest is checked against the real tenant and subscriptions.
 function readJson(path) {
-  return JSON.parse(readFileSync(resolve(process.cwd(), path), "utf8"));
+  return rehydrate(JSON.parse(readFileSync(resolve(process.cwd(), path), "utf8")));
 }
 
 function readTrustedPublicKey(

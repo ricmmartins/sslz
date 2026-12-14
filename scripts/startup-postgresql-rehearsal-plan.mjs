@@ -9,6 +9,7 @@ import {
   postgresqlMigrationDigest,
 } from "./startup-postgresql-migration-plan.mjs";
 import { validateDocument } from "./validate-agent-contracts.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCHEMA_VERSION = "1.0.0";
@@ -1256,10 +1257,11 @@ function parseArguments(args) {
 }
 
 function readJson(path) {
-  return JSON.parse(readFileSync(resolve(path), "utf8"));
+  return rehydrate(JSON.parse(readFileSync(resolve(path), "utf8")));
 }
 
 function main() {
+  guardAgentOutput();
   // B3-10: --help prints the usage and exits 0.
   if (process.argv.slice(2).some((argument) => argument === "--help" || argument === "-h")) {
     process.stdout.write(`${USAGE}\n`);

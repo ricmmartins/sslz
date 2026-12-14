@@ -60,6 +60,7 @@ import {
   postgresqlDecisionDigest,
 } from "./startup-postgresql-plan.mjs";
 import { planningGate } from "./startup-preflight.mjs";
+import { guardAgentOutput, redact, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const GENERATED_ROOT = resolve(root, ".sslz/generated");
@@ -1128,11 +1129,9 @@ function assertSemanticInput(input, evaluatedAt) {
   if (input.deployment.defenderForServersPlan && input.deployment.paidPlans.defenderForServers !== true) {
     throw new Error("defenderForServersPlan is set, but Defender for Servers is off (paidPlans.defenderForServers).");
   }
-  // B3-18: production and non-production get distinct address spaces; fails here when none is free.
-  environmentVnetCidrs(
-    input.regionalPlan.selectedPrimary.proposedVnetCidr,
-    input.regionalPlan.requestedRegionalMode === "single-region-ready" ? null : (secondary?.proposedVnetCidr ?? null),
-  );
+  // B3-18, B4-1: distinct production and non-production address spaces (the founder's, or derived), fitting the
+  // reviewed network design when one is recorded; fails here otherwise.
+  environmentVnetCidrsFor(input);
   if (
     input.deployment.logDailyQuotaGb !== -1 &&
     input.deployment.logDailyQuotaGb < 1
@@ -1365,6 +1364,98 @@ function environmentVnetCidrs(primaryCidr, secondaryCidr) {
   throw new Error(`No free /16 for non-production next to ${primaryCidr}.`);
 }
 
+// B4-1: IPv4 ranges for the founder's address spaces and the reviewed network design.
+function cidrRange(cidr) {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(cidr ?? "");
+  if (!match) return null;
+  const octets = match.slice(1, 5).map(Number);
+  const bits = Number(match[5]);
+  if (octets.some((octet) => octet > 255) || bits > 32) return null;
+  const start = octets.reduce((value, octet) => value * 256 + octet, 0);
+  const size = 2 ** (32 - bits);
+  return start % size === 0 ? { start, end: start + size - 1 } : null;
+}
+const rangeWithin = (inner, outer) => inner.start >= outer.start && inner.end <= outer.end;
+const rangesOverlap = (first, second) => first.start <= second.end && second.start <= first.end;
+const PRIVATE_RANGES = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"].map(cidrRange);
+
+function parsedCidr(cidr, label) {
+  const range = cidrRange(cidr);
+  if (!range) throw new Error(`${label} must be an aligned IPv4 range such as 10.10.0.0/16: ${cidr}.`);
+  return range;
+}
+
+// The landing-zone subnet layout (infra/bicep/modules/networking.bicep): AKS nodes use the first /20 of the VNet.
+const aksSubnetOf = (vnetCidr) => vnetCidr.replace(/\.0\.0\/16$/, ".0.0/20");
+
+// B3-18 and B4-1: the production and non-production address spaces. The founder's ranges (deployment.network) replace
+// the SSLZ defaults; either way the result must fit the reviewed network design when one is recorded.
+function environmentVnetCidrsFor(input) {
+  const primary = input.regionalPlan.selectedPrimary;
+  const secondary =
+    input.regionalPlan.requestedRegionalMode === "single-region-ready" ? null : (input.regionalPlan.secondaryRecommendation ?? null);
+  const network = input.deployment.network ?? null;
+  let cidrs;
+  if (network?.vnetAddressPrefixes) {
+    cidrs = { ...network.vnetAddressPrefixes };
+    for (const name of ["prod", "nonprod"]) {
+      if (!alignedSlash16(cidrs[name])) {
+        throw new Error(
+          `The ${name} address space must be an aligned IPv4 /16 (the landing-zone subnet layout assumes /16): ${cidrs[name]}.`,
+        );
+      }
+      const range = parsedCidr(cidrs[name], `The ${name} address space`);
+      if (!PRIVATE_RANGES.some((privateRange) => rangeWithin(range, privateRange))) {
+        throw new Error(`The ${name} address space must be a private range (10/8, 172.16/12 or 192.168/16): ${cidrs[name]}.`);
+      }
+    }
+    if (rangesOverlap(parsedCidr(cidrs.prod, "prod"), parsedCidr(cidrs.nonprod, "nonprod"))) {
+      throw new Error(`The production and non-production address spaces overlap: ${cidrs.prod} and ${cidrs.nonprod}.`);
+    }
+    if (secondary?.proposedVnetCidr) {
+      const recovery = parsedCidr(secondary.proposedVnetCidr, "The recovery region's address space");
+      for (const name of ["prod", "nonprod"]) {
+        if (rangesOverlap(parsedCidr(cidrs[name], name), recovery)) {
+          throw new Error(
+            `The ${name} address space ${cidrs[name]} overlaps the recovery region's (${secondary.region}) ${secondary.proposedVnetCidr}.`,
+          );
+        }
+      }
+    }
+  } else {
+    cidrs = environmentVnetCidrs(primary.proposedVnetCidr, secondary?.proposedVnetCidr ?? null);
+  }
+  if (network?.reviewedDesign) assertReviewedDesign(network.reviewedDesign, cidrs, input, Boolean(network.vnetAddressPrefixes));
+  return cidrs;
+}
+
+function assertReviewedDesign(design, cidrs, input, founderRanges) {
+  const name = design.environment;
+  const vnet = parsedCidr(cidrs[name], `The ${name} address space`);
+  const source = founderRanges ? "the settings' address space" : "the SSLZ default address space; no vnetAddressPrefixes set";
+  const listed = (ranges) => ranges.join(", ");
+  const azure = design.azureRanges.map((cidr) => parsedCidr(cidr, "A reviewed Azure range"));
+  if (!azure.some((range) => rangeWithin(vnet, range))) {
+    throw new Error(
+      `The ${name} address space ${cidrs[name]} (${source}) is outside the reviewed design's Azure ranges (${listed(design.azureRanges)}, ${design.reference}). Set deployment.network.vnetAddressPrefixes to fit the design, or update the reviewed design.`,
+    );
+  }
+  for (const cidr of design.remoteRanges) {
+    if (rangesOverlap(vnet, parsedCidr(cidr, "A reviewed remote range"))) {
+      throw new Error(`The ${name} address space ${cidrs[name]} overlaps the reviewed design's remote range ${cidr}.`);
+    }
+  }
+  if (design.aksNodeRanges && input.workloadPlan?.computeProfile === "aks") {
+    const aksSubnet = aksSubnetOf(cidrs[name]);
+    const subnet = parsedCidr(aksSubnet, "The AKS subnet");
+    if (!design.aksNodeRanges.some((cidr) => rangeWithin(subnet, parsedCidr(cidr, "A reviewed AKS node range")))) {
+      throw new Error(
+        `AKS nodes would get addresses in ${aksSubnet}, the landing zone's AKS subnet, which is outside the reviewed AKS node ranges (${listed(design.aksNodeRanges)}, ${design.reference}). The remote side would not admit every node. To fix it, widen the reviewed AKS node range to the SSLZ AKS subnet, ${aksSubnet}: change the remote firewall rule to admit ${aksSubnet}, then set reviewedDesign.aksNodeRanges to ["${aksSubnet}"]. SSLZ always places AKS nodes in the first /20 of the VNet; a narrower node range is not supported yet.`,
+      );
+    }
+  }
+}
+
 function buildDecisionModel(input) {
   const primary = input.regionalPlan.selectedPrimary;
   const secondary =
@@ -1481,12 +1572,18 @@ function buildDecisionModel(input) {
       },
       primary: {
         region: primary.region,
-        vnetCidr: primary.proposedVnetCidr,
+        vnetCidr: environmentVnetCidrsFor(input).prod,
       },
-      environmentVnetCidrs: environmentVnetCidrs(
-        primary.proposedVnetCidr,
-        secondary?.proposedVnetCidr ?? null,
-      ),
+      environmentVnetCidrs: environmentVnetCidrsFor(input),
+      // B4-1: the founder's ranges and the reviewed design are part of the plan digest.
+      ...(input.deployment.network
+        ? {
+            network: {
+              addressSpaces: input.deployment.network.vnetAddressPrefixes ? "founder-settings" : "sslz-defaults",
+              reviewedDesign: input.deployment.network.reviewedDesign ?? null,
+            },
+          }
+        : {}),
       secondary: secondary
         ? {
             region: secondary.region,
@@ -2964,7 +3061,8 @@ function workloadHandover(input, decisionModel, digest, quotaBlockers) {
             tier: postgresql.providerParameters.bicep.tier,
             sku: postgresql.providerParameters.bicep.sku,
             engineMajorVersion: postgresql.providerParameters.bicep.engineMajorVersion,
-            engineMinorVersion: postgresql.providerParameters.bicep.engineMinorVersion,
+            // B4-8: never a placeholder; "unknown" unless the founder chose a minor version.
+            engineMinorVersion: postgresql.providerParameters.bicep.engineMinorVersion ?? "unknown",
             extensions: postgresql.providerParameters.bicep.extensions,
             zoneRedundant: postgresql.providerParameters.bicep.zoneRedundant,
           }
@@ -3041,6 +3139,17 @@ function assertGeneratorInput(input, evaluatedAt = Date.now()) {
   );
   assertSafeInput(input);
   assertSemanticInput(input, evaluatedAt);
+}
+
+// The real IDs of a plan's target, for redacting what is saved and printed (B4-2).
+function planTargetBinding(decisionModel) {
+  const subscription = (name) =>
+    decisionModel.target.environments.find((environment) => environment.name === name)?.subscriptionId?.toLowerCase() ?? null;
+  return {
+    tenantId: decisionModel.target.tenantId?.toLowerCase() ?? null,
+    prodSubscriptionId: subscription("prod"),
+    nonprodSubscriptionId: subscription("nonprod"),
+  };
 }
 
 function generateIacPlan(
@@ -3178,11 +3287,14 @@ function generateIacPlan(
       rawArtifacts: rawArtifactDirectory ? "explicit-local-path" : "not-retained",
     },
   };
+  // B4-2: the saved summary and handover show role tokens in place of the target's IDs; the deployment integration
+  // resolves them from the session target before it checks the plan digest.
+  const binding = planTargetBinding(decisionModel);
   const summaryPath = resolve(planAttemptDirectory, "plan-summary.json");
-  writeGeneratedFile(summaryPath, `${JSON.stringify(result, null, 2)}\n`);
+  writeGeneratedFile(summaryPath, `${JSON.stringify(redact(result, binding), null, 2)}\n`);
   writeGeneratedFile(
     handoverPath,
-    `${JSON.stringify(workloadHandover(input, decisionModel, digest, quotaBlockers), null, 2)}\n`,
+    `${JSON.stringify(redact(workloadHandover(input, decisionModel, digest, quotaBlockers), binding), null, 2)}\n`,
   );
   return result;
 }
@@ -3259,6 +3371,7 @@ function parseArguments(args) {
 
 function main() {
   try {
+    guardAgentOutput();
     const options = parseArguments(process.argv.slice(2));
     if (options.help) {
       process.stdout.write(`${usage()}\n`);
@@ -3272,7 +3385,8 @@ function main() {
       options.provider === "both"
         ? ["bicep", "terraform"]
         : [options.provider];
-    const result = generateIacPlan(JSON.parse(source), {
+    // B4-2: inputs written by the input writer and the preflight hold role tokens; resolve them first.
+    const result = generateIacPlan(rehydrate(JSON.parse(source)), {
       providers,
       outputPath: options.outputPath,
       executePreviewCommands: options.preview,
@@ -3281,10 +3395,10 @@ function main() {
         ? readNotificationContacts(options.notificationContactsPath)
         : null,
       preflight: options.preflightPath
-        ? JSON.parse(readFileSync(resolve(process.cwd(), options.preflightPath), "utf8"))
+        ? rehydrate(JSON.parse(readFileSync(resolve(process.cwd(), options.preflightPath), "utf8")))
         : null,
     });
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(redact(result, planTargetBinding(result.decisionModel)), null, 2)}\n`);
     process.exitCode = result.previews.some((preview) =>
       ["failed", "blocked"].includes(preview.status),
     )
@@ -3304,6 +3418,7 @@ export {
   assertReadinessEvidence,
   buildDecisionModel,
   canonicalJson,
+  environmentVnetCidrsFor,
   generateIacPlan,
   planDigest,
   readinessEvidenceDigest,

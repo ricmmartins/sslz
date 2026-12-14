@@ -167,14 +167,15 @@ rest in the same terminal, so you never leave Copilot to set anything up:
 2. It lists only the enabled subscriptions in your current tenant, by name. It never prints the tenant ID, the
    subscription IDs or your account.
 3. You type two numbers: first the production subscription, then the non-production one.
-4. It exports them as `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` in that shell. The IDs live only in
-   that process and are never written to a file or printed into the chat.
-5. It starts Copilot with the agent from that same shell, so the agent's commands see the Azure login and both variables.
-   The preflight then runs with your approval.
+4. It saves them in `.sslz/private/target.json` (git-ignored, readable only by you) and keeps them out of the agent's
+   environment. The SSLZ scripts read that file; the agent is told never to read it, and everything it sees names the
+   subscriptions by role (`sslz:prod-subscription`, `sslz:nonprod-subscription`), never by ID.
+5. It starts Copilot with the agent from that same shell, so the agent's commands see the Azure login. The preflight
+   then runs with your approval.
 
-The login belongs to the Azure CLI on your machine, and the two variables belong to the shell that starts Copilot. A
-Copilot session you opened earlier, or one in another terminal, does not see either one. If you already started the agent
-another way, exit it and run the launcher instead.
+The login belongs to the Azure CLI on your machine. The saved target belongs to this repository folder and is replaced
+the next time you start the launcher (planning-only mode clears it). If you already started the agent another way, exit
+it and run the launcher instead.
 
 ## What you get at the end
 
@@ -350,13 +351,15 @@ agent falls back to approved fetches of `learn.microsoft.com` pages, or to local
 The commands in this guide use Bash syntax. On Windows, use WSL for the launcher and the preflight, and run `az login`
 inside WSL, because the Windows login is not shared with it. Cloud Shell also works.
 
-To set the subscription IDs yourself instead of using the launcher, set them in the same terminal that launches
-`copilot`. In Bash or WSL, run `export SSLZ_PROD_SUBSCRIPTION_ID="<prod-subscription-id>"` and
-`export SSLZ_NONPROD_SUBSCRIPTION_ID="<nonprod-subscription-id>"`, then start the agent from that same terminal.
+To skip the launcher's subscription questions, set the IDs in the terminal first. In Bash or WSL, run
+`export SSLZ_PROD_SUBSCRIPTION_ID="<prod-subscription-id>"` and
+`export SSLZ_NONPROD_SUBSCRIPTION_ID="<nonprod-subscription-id>"`, then start the agent with the launcher from that same
+terminal. It saves them and removes them from the agent's environment. If you start `copilot` directly instead, the
+scripts still read the variables, but the agent can see them.
 
 If the agent is already running, exit it (`/exit` or Ctrl+C twice), export the variables, and start it again. A new
-`copilot` session does not see variables you set in another terminal. To check them without printing the IDs, run
-`node scripts/startup-status.mjs` in that shell. It makes no Azure call. The preflight reads the variables itself.
+`copilot` session does not see variables you set in another terminal. To check the target without printing the IDs, run
+`node scripts/startup-status.mjs`. It makes no Azure call. The preflight reads the target itself.
 You can also run the preflight yourself in another terminal and keep the JSON file.
 
 ### What to expect on a real run

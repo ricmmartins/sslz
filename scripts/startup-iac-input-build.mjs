@@ -12,6 +12,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertGeneratorInput } from "./startup-iac-plan.mjs";
 import { WriteError, writeInput } from "./startup-input-write.mjs";
+import { guardAgentOutput, rehydrate } from "./target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CURRENT_INPUT_VERSION = "3.0.0";
@@ -67,7 +68,7 @@ function readSaved(path, label) {
   }
   if (!existsSync(absolute)) throw new BuildError(`${label} does not exist: ${path}.`);
   try {
-    return JSON.parse(readFileSync(absolute, "utf8"));
+    return rehydrate(JSON.parse(readFileSync(absolute, "utf8")));
   } catch {
     throw new BuildError(`${label} is not valid JSON.`);
   }
@@ -149,10 +150,24 @@ function build(options) {
       }`,
       postgresqlPlan: postgresqlPlan ? `${postgresqlPlan.status}, ${postgresqlPlan.selectedRegion}` : null,
       terraformBackend: settings.deployment.terraformBackend ? "set" : "not set (Bicep only)",
+      // B4-1: the founder's address spaces and reviewed network design, when recorded.
+      addressSpaces: settings.deployment.network?.vnetAddressPrefixes
+        ? `prod ${settings.deployment.network.vnetAddressPrefixes.prod}, nonprod ${settings.deployment.network.vnetAddressPrefixes.nonprod} (founder settings)`
+        : "SSLZ defaults (prod 10.0.0.0/16, then the next free /16 for nonprod)",
+      reviewedNetworkDesign: settings.deployment.network?.reviewedDesign?.reference ?? null,
       defenderForServersPlan: input.deployment.paidPlans?.defenderForServers
         ? input.deployment.defenderForServersPlan ?? "P2 (template default)"
         : "off",
     },
+    // B4-1: a reviewed cross-cloud link with no recorded network design means the ranges are SSLZ defaults, which the
+    // reviewed design may not allow.
+    reviewItems:
+      workloadPlan.architectureReview?.review?.decisions?.some(({ trigger }) => trigger === "hybrid-connectivity") &&
+      !settings.deployment.network?.reviewedDesign
+        ? [
+            "The workload has a reviewed cross-cloud or hybrid link, but the settings record no network design: the landing zone uses the address spaces above. Ask for the reviewed ranges and record them in deployment.network (vnetAddressPrefixes and reviewedDesign) before generating.",
+          ]
+        : [],
     deploymentBlockers: [
       ...(regionalPlan.deploymentBlockers ?? []).map(({ region, summary }) => ({ region, summary })),
       ...(postgresqlPlan?.deploymentBlockers ?? []).map(({ region, summary }) => ({ region, summary })),
@@ -162,6 +177,7 @@ function build(options) {
 
 function main() {
   try {
+    guardAgentOutput();
     const options = parseArguments(process.argv.slice(2));
     if (options.help) {
       console.log(USAGE);

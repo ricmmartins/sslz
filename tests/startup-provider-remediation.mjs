@@ -25,6 +25,7 @@ import { planRegions } from "../scripts/startup-regional-plan.mjs";
 import { planWorkload } from "../scripts/startup-workload-plan.mjs";
 import { validateDocument } from "../scripts/validate-agent-contracts.mjs";
 import { buildReadinessEvidence } from "./readiness-fixture.mjs";
+import { GUID, withPlaceholderIds } from "../scripts/target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const regionalInput = JSON.parse(
@@ -663,7 +664,9 @@ try {
     { cwd: root, encoding: "utf8" },
   );
   assert.equal(cliJson.status, 0, cliJson.stderr);
-  validateDocument(resultSchema, JSON.parse(cliJson.stdout));
+  // B4-2: the command line shows no ID (this plan's target is not the session's, so its IDs read sslz:other-id).
+  assert.doesNotMatch(cliJson.stdout + cliJson.stderr, GUID);
+  validateDocument(resultSchema, withPlaceholderIds(JSON.parse(cliJson.stdout)));
   const cliText = spawnSync(
     process.execPath,
     [

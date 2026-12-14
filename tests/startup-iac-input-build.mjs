@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 import { collect } from "../scripts/startup-regional-evidence.mjs";
 import { planWorkload } from "../scripts/startup-workload-plan.mjs";
 import { validateDocument } from "../scripts/validate-agent-contracts.mjs";
+import { environmentVnetCidrsFor, planDigest } from "../scripts/startup-iac-plan.mjs";
+import { rehydrate, writeTargetFile } from "../scripts/target-binding.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const readJson = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
@@ -20,10 +22,13 @@ const out = `.sslz/generated/tests-iac-build-${process.pid}`;
 const outPath = resolve(root, out);
 const planningAt = "2026-12-13T11:00:00Z";
 const TENANT = "00000000-0000-4000-8000-0000000000aa";
+// B4-2: the session target as the launcher saves it, with the tenant the preflight records.
+const targetFile = resolve(outPath, "private/target.json");
 const env = {
   PATH: process.env.PATH,
   SSLZ_PROD_SUBSCRIPTION_ID: live.subscriptions.prod,
   SSLZ_NONPROD_SUBSCRIPTION_ID: live.subscriptions.nonprod,
+  SSLZ_TARGET_FILE: targetFile,
 };
 const commands = [];
 
@@ -38,6 +43,10 @@ function ok(result, label) {
 
 rmSync(outPath, { recursive: true, force: true });
 mkdirSync(resolve(outPath, "source"), { recursive: true });
+writeTargetFile(
+  { prodSubscriptionId: live.subscriptions.prod, nonprodSubscriptionId: live.subscriptions.nonprod, tenantId: TENANT },
+  { SSLZ_TARGET_FILE: targetFile },
+);
 try {
   // Scenario 1: AKS with a public load balancer, PostgreSQL, Foundry; single region; Defender for Resource Manager on.
   const regional = readJson("agent/examples/regional-planning-input.json");
@@ -229,6 +238,94 @@ try {
   const terraform = node("startup-iac-plan.mjs", ["generate", "--input", `${out}/iac-input.json`, "--provider", "terraform", "--output-dir", `${out}-tf`]);
   assert.equal(terraform.status, 2);
   assert.match(terraform.stderr, /Terraform needs its remote state names/);
+
+  // B4-1: the founder's address spaces and the reviewed network design (scenario 3: Azure 10.10.0.0/16, AKS nodes on
+  // 10.10.1.0/24, Google Cloud 10.50.0.0/16). The builder runs the generator's checks, so a refusal stops it.
+  const design = {
+    reference: "Cross-cloud HA VPN design, architecture review 2026-12-10",
+    environment: "prod",
+    azureRanges: ["10.10.0.0/16"],
+    aksNodeRanges: ["10.10.1.0/24"],
+    remoteRanges: ["10.50.0.0/16"],
+  };
+  const networkBuild = (name, network) => {
+    const variant = structuredClone(settings);
+    variant.planId = `lumora-net-${name}`;
+    variant.deployment.network = network;
+    ok(
+      node("startup-input-write.mjs", ["--kind", "iac-settings", "--output", `${out}/settings-${name}.json`, "--answers", JSON.stringify(variant)]),
+      `write ${name} settings`,
+    );
+    return node("startup-iac-input-build.mjs", [
+      "build", "--workload-plan", `${out}/workload-plan.json`, "--regional-plan", `${out}/regional-plan-prod.json`,
+      "--postgresql-plan", `${out}/postgresql-plan.json`, "--settings", `${out}/settings-${name}.json`,
+      "--output", `${out}/iac-input-${name}.json`, "--preflight", `${out}/preflight.json`,
+    ]);
+  };
+  // The B4 run: the reviewed design recorded, the ranges left at the SSLZ defaults. Refused.
+  const defaults = networkBuild("defaults", { reviewedDesign: design });
+  assert.equal(defaults.status, 2);
+  assert.match(defaults.stderr, /The prod address space 10\.0\.0\.0\/16 \(the SSLZ default address space[^)]*\) is outside the reviewed design's Azure ranges \(10\.10\.0\.0\/16/);
+  // Scenario 3's ranges: the VNet fits, but SSLZ's AKS subnet (the first /20) is wider than the reviewed node range.
+  const aks = networkBuild("aks", { vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" }, reviewedDesign: design });
+  assert.equal(aks.status, 2);
+  assert.match(aks.stderr, /AKS nodes would get addresses in 10\.10\.0\.0\/20, the landing zone's AKS subnet, which is outside the reviewed AKS node ranges \(10\.10\.1\.0\/24/);
+  // B5: the refusal says exactly what to change.
+  assert.match(
+    aks.stderr,
+    /widen the reviewed AKS node range to the SSLZ AKS subnet, 10\.10\.0\.0\/20: change the remote firewall rule to admit 10\.10\.0\.0\/20, then set reviewedDesign\.aksNodeRanges to \["10\.10\.0\.0\/20"\]/,
+  );
+  const overlap = networkBuild("overlap", { vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.10.0.0/16" } });
+  assert.equal(overlap.status, 2);
+  assert.match(overlap.stderr, /production and non-production address spaces overlap: 10\.10\.0\.0\/16 and 10\.10\.0\.0\/16/);
+  const remote = networkBuild("remote", {
+    vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" },
+    reviewedDesign: { ...design, aksNodeRanges: ["10.10.0.0/20"], remoteRanges: ["10.10.128.0/17"] },
+  });
+  assert.equal(remote.status, 2);
+  assert.match(remote.stderr, /overlaps the reviewed design's remote range 10\.10\.128\.0\/17/);
+  // The design updated to admit SSLZ's AKS subnet: generated with the founder's ranges.
+  const fits = networkBuild("fits", {
+    vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" },
+    reviewedDesign: { ...design, aksNodeRanges: ["10.10.0.0/20"] },
+  });
+  const fitsBuilt = ok(fits, "build fits");
+  assert.equal(fitsBuilt.carries.addressSpaces, "prod 10.10.0.0/16, nonprod 10.11.0.0/16 (founder settings)");
+  assert.equal(fitsBuilt.carries.reviewedNetworkDesign, design.reference);
+  const fitsGenerated = ok(
+    node("startup-iac-plan.mjs", ["generate", "--input", `${out}/iac-input-fits.json`, "--provider", "bicep", "--output-dir", `${out}/net-fits`]),
+    "generate fits",
+  );
+  const fitsParameters = (name) =>
+    readFileSync(resolve(root, fitsGenerated.artifacts.find(({ path }) => path.endsWith(`/${name}`)).path), "utf8");
+  assert.match(fitsParameters("prod-primary.local.bicepparam"), /^param vnetAddressPrefix = '10\.10\.0\.0\/16'$/m);
+  assert.match(fitsParameters("nonprod-primary.local.bicepparam"), /^param vnetAddressPrefix = '10\.11\.0\.0\/16'$/m);
+  assert.deepEqual(readJson(fitsGenerated.scope.workloadHandover).landingZone.vnetCidrs, { prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" });
+  // Covered by the plan's integrity check: the ranges and the design are in the digest, so an edit to either fails it.
+  const fitsModel = rehydrate(fitsGenerated.decisionModel, { tenantId: TENANT, prodSubscriptionId: live.subscriptions.prod, nonprodSubscriptionId: live.subscriptions.nonprod });
+  assert.equal(planDigest(fitsModel), fitsGenerated.planDigest);
+  assert.equal(fitsModel.regional.network.reviewedDesign.reference, design.reference);
+  for (const edit of [
+    (model) => { model.regional.environmentVnetCidrs.prod = "10.0.0.0/16"; },
+    (model) => { model.regional.network.reviewedDesign.aksNodeRanges = ["10.10.1.0/24"]; },
+  ]) {
+    const edited = structuredClone(fitsModel);
+    edit(edited);
+    assert.notEqual(planDigest(edited), fitsGenerated.planDigest);
+  }
+  // The recovery region, private ranges and the /16 layout, on the generator's range check directly.
+  const rangeInput = (prefixes, secondary = "10.2.0.0/16") => ({
+    regionalPlan: {
+      requestedRegionalMode: "warm-standby",
+      selectedPrimary: { region: "centralus", proposedVnetCidr: "10.0.0.0/16" },
+      secondaryRecommendation: { region: "eastus2", proposedVnetCidr: secondary },
+    },
+    deployment: { network: { vnetAddressPrefixes: prefixes } },
+    workloadPlan: { computeProfile: "aks" },
+  });
+  assert.throws(() => environmentVnetCidrsFor(rangeInput({ prod: "10.2.0.0/16", nonprod: "10.3.0.0/16" })), /overlaps the recovery region's \(eastus2\) 10\.2\.0\.0\/16/);
+  assert.throws(() => environmentVnetCidrsFor(rangeInput({ prod: "11.0.0.0/16", nonprod: "10.3.0.0/16" })), /must be a private range/);
+  assert.deepEqual(environmentVnetCidrsFor(rangeInput({ prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" })), { prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" });
 
   // No command needed a pipe, a redirection or a long argument (the settings argument is the longest).
   for (const command of commands) {

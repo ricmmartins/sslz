@@ -23,11 +23,18 @@ Use the greenfield baseline:
    each "blocked: missing evidence" item and who supplies it, then each deployment blocker (a quota shortfall, with the
    quota tier that binds), then the "needs review before deploy" items. A quota shortfall blocks deployment, not
    planning or IaC generation. Say it is point-in-time evidence:
-   quota and SKU listings do not guarantee capacity at deploy time.
+   quota and SKU listings do not guarantee capacity at deploy time. In the PostgreSQL input, give the major version and
+   leave `engineVersion.minor` out unless the founder chose one; never fill in a placeholder such as 0. The handover then
+   marks the minor version unknown.
 8. If Defender for Servers is selected, require an explicit current workspace placement decision. Never accept Azure's
    default workspace placement as evidence. Record the paid plans and placement in the startup input's
    `security.defender`, and ask which Defender for Servers plan they want (`serversPlan`: `P1` or `P2`; without an
-   answer the template's `P2` applies, so say so).
+   answer the template's `P2` applies, so say so). Explain the workspace layout before they decide: Defender for Servers
+   binds each subscription to a Log Analytics workspace *in that subscription*, so the generated landing zone creates
+   one SSLZ workspace in production and one in non-production, each linked to its own subscription. A founder who
+   asks for "one workspace in production" gets that for production, plus non-production's own; say so instead of
+   flagging it as an error. Sharing one workspace across subscriptions is the external-association option
+   (`defenderWorkspaceAssociationManagedExternally`), outside the generated defaults.
 9. Generate a reviewable SSLZ/IaC plan only after approval to write ignored local artifacts:
    - ask for the settings the generator needs and only the founder can decide (budget split and start month, log
      retention and daily cap; Terraform state names only if they want Terraform);

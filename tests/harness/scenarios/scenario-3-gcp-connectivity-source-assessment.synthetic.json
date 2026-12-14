@@ -44,7 +44,21 @@
       {
         "service": "cloud-sql",
         "kind": "private-endpoint",
-        "reference": "synthetic.privateaccess.gcp.cloudsql"
+        "reference": "synthetic.privateaccess.gcp.cloudsql",
+        "location": "source-cloud",
+        "sourceCloudAccess": {
+          "privateIp": "10.50.8.3",
+          "dnsName": "db.lumora.internal",
+          "dnsResolvesTo": "10.50.8.3",
+          "firewallRule": {
+            "reference": "synthetic.firewall.gcp.cloudsql-from-aks",
+            "allowsFrom": [
+              "10.10.0.0/20"
+            ],
+            "port": 5432,
+            "protocol": "tcp"
+          }
+        }
       }
     ]
   },
@@ -65,7 +79,7 @@
     ],
     "forwarding": {
       "conditionalForwardingConfigured": true,
-      "splitHorizon": false,
+      "splitHorizon": true,
       "loopDetected": false
     },
     "ttlPolicy": {
@@ -109,7 +123,7 @@
     "defaultDeny": true,
     "allowlist": [
       {
-        "destination": "10.10.1.0/24",
+        "destination": "10.10.0.0/20",
         "port": 5432,
         "protocol": "tcp",
         "reference": "synthetic.egress.gcp.cloudsql-from-aks"

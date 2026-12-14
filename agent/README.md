@@ -118,10 +118,13 @@ The writer validates the answers against the planner's input schema and writes o
 `.sslz/generated/` only, so no agent client needs a generic file-write tool. Kinds: `startup`, `regional`, `postgresql`,
 `postgresql-migration`, `container-image-cicd`, `connectivity`, `control-plane-ownership`, `program-lineage`,
 `container-apps-cool`, `iac-settings` and `iac`. Defender for Resource Manager "off" is refused with the reason: it is
-part of the SSLZ security baseline. Answers never need IDs: the exact values `"sslz:prod-subscription"` and
-`"sslz:nonprod-subscription"` are filled from the `SSLZ_*` variables (or `--preflight`), and `"sslz:tenant"` from
-`--preflight <saved preflight.json>`. It refuses paths outside `.sslz/generated/`, symbolic links, an existing file
-without `--replace`, secrets and email addresses, and prints only the path, digest and filled token names.
+part of the SSLZ security baseline. Answers never need IDs: the exact values `"sslz:prod-subscription"`,
+`"sslz:nonprod-subscription"` and `"sslz:tenant"` stand for the session target. The writer checks the document with the
+real IDs and writes it with the tokens (see [Data flow](#data-flow)). Inside `--answers`, an apostrophe is written
+as the JSON escape `\u0027`, so the founder's text is kept exactly; `--answers-file` is for answers already in a file. A regional input names the saved files instead of embedding
+them (`"startupInputFile"`, `"workloadPlanFile"`); the writer reads both and records them. It refuses paths outside
+`.sslz/generated/`, symbolic links, an existing file without `--replace`, secrets and email addresses, and prints only
+the path, digest and token names.
 
 ## Inspect an Azure account
 
@@ -133,9 +136,10 @@ without `--replace`, secrets and email addresses, and prints only the path, dige
   --output text
 ```
 
-Without subscription arguments the command reads `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` (or
-`SSLZ_STARTUP_SUBSCRIPTION_ID`), as exported by `scripts/start-sslz-agent.sh`. `node scripts/startup-status.mjs`
-reports locally whether they are set, without printing them or calling Azure.
+Without subscription arguments the command reads the target that `scripts/start-sslz-agent.sh` saved in
+`.sslz/private/target.json`, or `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` (or
+`SSLZ_STARTUP_SUBSCRIPTION_ID`) when they are set, for direct use outside an agent session. `node scripts/startup-status.mjs`
+reports locally whether a target is set, without printing it or calling Azure. See [Data flow](#data-flow).
 
 Use `--output json` for the contract defined by `schemas/preflight-result.schema.json`. The command never registers a
 provider, assigns a role, changes billing, or deploys resources.
@@ -151,9 +155,9 @@ node scripts/startup-regional-evidence.mjs collect \
   --save .sslz/generated/<name>/regional-evidence.json
 ```
 
-The collector reads both targets from `SSLZ_PROD_SUBSCRIPTION_ID` and `SSLZ_NONPROD_SUBSCRIPTION_ID` and writes each
-to its own section (`environments.prod`, `environments.nonprod`). In one-subscription mode
-(`SSLZ_STARTUP_SUBSCRIPTION_ID`) it writes one `environments.startup` section. It takes no subscription argument.
+The collector reads both targets from the session target (see [Data flow](#data-flow)) and writes each to its own
+section (`environments.prod`, `environments.nonprod`). In one-subscription mode it writes one `environments.startup`
+section. It takes no subscription argument.
 It takes the candidate regions, VM size and Foundry models from `--input`; without it the documented defaults are
 `eastus2` and `centralus` with `Standard_D4ds_v5`. Add `--postgresql-input <path>` to read zone and HA support for that
 input's exact PostgreSQL SKU and its allowed locations.
@@ -299,6 +303,12 @@ approval-bound decision invalidates a supplied approval. Add `--preview` to run 
 Terraform preview requires the input's explicit `azurerm` remote-backend coordinates and ambient authentication; the
 planner does not create a backend or credentials.
 
+The address spaces default to `10.0.0.0/16` for production and the next free /16 for non-production. The founder can
+set both, and record a reviewed cross-cloud or hybrid design, in the settings' `deployment.network`
+(`vnetAddressPrefixes`, `reviewedDesign`). Both are part of the plan digest. The generator refuses ranges that overlap
+each other, the recovery region or the design's remote ranges, or that put the environment or its AKS subnet (the
+first /20 of the VNet) outside the design's Azure or AKS node ranges.
+
 ## Prepare a nonproduction cool foundation plan
 
 ```bash
@@ -380,6 +390,37 @@ check passes. Preview and approval bind the documented owner-protected local rep
 `.sslz/deployment-state` path, including its filesystem identity; preview and apply run on the same protected executor,
 and apply fails closed if that exact store is absent. The signed approval also binds a dedicated notification-recipient
 digest that the approval service must recompute from its protected recipient policy without persisting email addresses.
+
+## Data flow
+
+For the privacy review: what the agent sees, and where the tenant and subscription IDs go (finding B4-2).
+
+| Data | Where it is | Who reads it |
+|---|---|---|
+| Tenant and subscription IDs | `.sslz/private/target.json` (mode 0600, git-ignored). The launcher writes the subscriptions and removes the `SSLZ_*` variables from the agent's environment; the preflight adds the tenant | The SSLZ scripts only. The agent is told never to read it; Claude Code also denies it in `.claude/settings.json` |
+| Command output (status, preflight, writer, planners, collector, builder, generator) | The agent's context | The agent. IDs are shown as roles: `sslz:tenant`, `sslz:prod-subscription`, `sslz:nonprod-subscription` (`sslz:startup-subscription` in one-subscription mode); any other GUID as `sslz:other-id` |
+| Planner inputs, saved plans, the preflight result, the generator input, `plan-summary.json`, `workload-handover.json` | `.sslz/generated/<name>/` (git-ignored) | The agent and the scripts. Written with the same role tokens; a script that reads one resolves the tokens from the session target in memory |
+| Generated `.bicepparam` / `.tfvars.json` | `.sslz/generated/<name>/` | Hold no tenant or subscription ID |
+| Founder answers | The agent's context, then the planner inputs | Must never contain IDs; answers use the role tokens |
+
+`scripts/target-binding.mjs` does the redaction (on write and on output) and the resolution (on read). The plan digest
+is computed over the real IDs, so a saved plan only verifies against the session target it was generated for; resolved
+against any other subscription it fails its digest. `tests/agent-output-no-ids.mjs` runs the path from the launcher's
+saved target to generated IaC and fails if any command output or saved file holds a GUID.
+
+The main control is that the agent never needs that file: every script it runs finds the target there itself, and
+everything it reads already shows roles. The deny list in `.claude/settings.json` is defense in depth. It covers
+Claude Code's read and edit tools and `cat`, `head`, `tail`, `less`, `more`, `od`, `xxd`, `strings`, `base64`, `grep`,
+`sed`, `awk`, `cp`, `mv`, `jq`, `node`, `python3`, `find` and `tar` with `.sslz/private` anywhere in the command.
+
+Limits:
+- The deny list is a client setting that matches command text, not a security boundary: a command that reads the file
+  without naming it (`grep -r` from the repository root, a script that opens it) is not caught. GitHub Copilot CLI and
+  Codex rely on the profile's rule alone.
+- Deployment (`startup-deployment-integration.mjs`, run by the founder after approval, never by the agent) resolves the
+  tokens and passes real IDs to Azure CLI. Its manifests and results under `.sslz/deployment-state/` hold IDs.
+- `SSLZ_*` variables set by hand in the agent's own shell override the file and stay visible to it; start through the
+  launcher instead.
 
 ## Safety boundary
 
