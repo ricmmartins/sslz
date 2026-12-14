@@ -56,6 +56,7 @@ boundaries, synthetic and hosted validation, historical live preview evidence, a
 | `schemas/greenfield-journey-report.schema.json` | Sanitized v2 validation-only founder journey with required program-lineage identity and separated readiness |
 | `checks/check-catalog.json` | Stable check IDs and official documentation |
 | `profiles/` | Versioned compute and extension decision data |
+| `guide/` | The SSLZ Agent profile's routed guidance: entry points, command shapes, the first plan and one file per journey. The core profile (`.github/agents/sslz-agent.agent.md`, at most 15,000 characters) keeps the safety boundary and tells the agent which file to read before each step; `tests/sslz-agent.mjs` enforces the size, the routing and that every referenced file exists |
 | `examples/` | Sanitized ready, blocked, and input examples |
 
 ## Validate locally

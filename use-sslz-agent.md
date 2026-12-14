@@ -251,7 +251,9 @@ To use one subscription for both environments, set `SSLZ_STARTUP_SUBSCRIPTION_ID
 accepts that mode only when the tenant has exactly one enabled subscription.
 
 The copies live in `.claude/agents/sslz-agent.md` and `agent/adapters/codex-sslz-agent.md`. Do not edit them by hand:
-they are generated from `.github/agents/sslz-agent.agent.md` and CI fails if they drift.
+they are generated from `.github/agents/sslz-agent.agent.md` and CI fails if they drift. All three are the short core
+profile with the safety boundary. The core sends the agent to the files under `agent/guide/` (entry points, command
+shapes, first plan, journeys) before each step, so every client reads the same guidance.
 
 ## Reference (optional)
 

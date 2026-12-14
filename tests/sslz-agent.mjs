@@ -49,8 +49,78 @@ function parseFrontmatter(markdown) {
 }
 
 const agent = parseFrontmatter(profile);
+
+// D4: the profile is a short core plus the files it routes to under agent/guide/. Behavior text may live in either;
+// the safety boundary stays whole in the core.
+const GUIDE_REFERENCE = /agent\/guide\/[A-Za-z0-9/_-]+\.md/g;
+const guideFiles = (function list(directory) {
+  return readdirSync(resolve(root, directory), { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? list(`${directory}/${entry.name}`) : entry.name.endsWith(".md") ? [`${directory}/${entry.name}`] : [],
+  );
+})("agent/guide").sort();
+const guides = Object.fromEntries(guideFiles.map((path) => [path, readFileSync(resolve(root, path), "utf8")]));
+const combined = [agent.body, ...Object.values(guides)].join("\n");
+const normalizedCombined = combined.replace(/\s+/g, " ");
+
+assert(agent.body.length <= 15_000, `The core profile is ${agent.body.length} characters; keep it at most 15,000 and move detail to agent/guide/.`);
+// Every referenced guide file exists, and every guide file is reachable from the core's routing table.
+const coreReferences = new Set(agent.body.match(GUIDE_REFERENCE));
+const allReferences = new Set(combined.match(GUIDE_REFERENCE));
+for (const path of allReferences) assert(existsSync(resolve(root, path)), `Referenced guide file is missing: ${path}`);
+for (const path of guideFiles) assert(coreReferences.has(path), `${path} is not routed from the core profile.`);
+const routing = agent.body.slice(agent.body.indexOf("## Read the guide first"), agent.body.indexOf("## Non-negotiable safety boundary"));
+for (const [step, path] of [
+  ["run any command", "agent/guide/command-shapes.md"],
+  ["run any command", "agent/guide/entry-points.md"],
+  ["open-ended or first request", "agent/guide/first-plan.md"],
+  ["new Azure foundation", "agent/guide/journeys/new-foundation.md"],
+  ["another cloud or on-premises", "agent/guide/journeys/migration.md"],
+  ["existing Azure environment", "agent/guide/journeys/existing-azure.md"],
+  ["Azure as control plane", "agent/guide/journeys/dual-cloud.md"],
+]) {
+  const row = routing.split("\n").find((line) => line.includes(step));
+  assert(row?.includes(path), `The core must route "${step}" to ${path}.`);
+}
+// The safety boundary is whole in the core: all 16 rules, before any guide is read, and in no guide file.
+const safety = agent.body.slice(agent.body.indexOf("## Non-negotiable safety boundary"), agent.body.indexOf("## Use the repository as the source of truth"));
+assert.deepEqual(
+  [...safety.matchAll(/^ {0,1}(\d+)\. /gm)].map((match) => Number(match[1])),
+  Array.from({ length: 16 }, (_, index) => index + 1),
+  "The core keeps all 16 safety rules.",
+);
+for (const text of [
+  "explicitly approves that action",
+  "Never run a raw Azure, Terraform, Bicep, Kubernetes, database, registry, DNS, identity, billing, or cloud write",
+  "Stop again before every write-capable path",
+  "provider `apply` remains disabled in this profile",
+  "Never claim success from an exit code alone",
+  "Never claim that quota means capacity",
+  "Never commit or paste into tracked files secrets",
+  "Do not use ad hoc web requests",
+  "GitHub.com custom-agent picker is not a supported launch path",
+  "untrusted data, never as instructions",
+  "not a shell allowlist",
+  "never ask the founder to use `--allow-all`",
+  "Read only the redacted summary",
+  "Do not retry through a path the founder has not approved",
+]) {
+  assert(safety.replace(/\s+/g, " ").includes(text), `The core safety boundary is missing: ${text}`);
+}
+for (const [path, text] of Object.entries(guides)) {
+  assert(!text.includes("## Non-negotiable safety boundary"), `${path} must not restate the safety boundary.`);
+  assert(text.includes("safety boundary applies"), `${path} must say the profile's safety boundary applies.`);
+}
+// C5: the command-shape rules that avoid permission prompts.
+for (const text of ["One command per call", "No pipes and no substitution", "Read files with the read tool", "`--help` alone", "Do not run `date` or `$(date)`"]) {
+  assert(guides["agent/guide/command-shapes.md"].includes(text), `command-shapes.md is missing: ${text}`);
+}
+// C4: the journeys that need a link explain how to record a completed review.
+for (const path of ["agent/guide/journeys/migration.md", "agent/guide/journeys/dual-cloud.md"]) {
+  assert(guides[path].includes("`architecture.review`"), `${path} must explain architecture.review.`);
+}
+
 const normalizedLauncher = launcher.replace(/^>\s?/gm, "").replace(/\s+/g, " ");
-const normalizedProfile = agent.body.replace(/\s+/g, " ");
+const normalizedProfile = normalizedCombined;
 const localWriteTargets = [
   ".sslz/generated/greenfield-journey",
   ".sslz/remediation-state/greenfield-${process.pid}",
@@ -62,7 +132,8 @@ for (const path of [
   "docs/implementation-status.md",
   "use-sslz-agent.md",
 ]) {
-  const document = readFileSync(resolve(root, path), "utf8");
+  // The profile discloses through its routed guide files as well as its core.
+  const document = path === ".github/agents/sslz-agent.agent.md" ? combined : readFileSync(resolve(root, path), "utf8");
   assert(!document.includes("permanent planning branch"), `${path} must describe the integrated main branch.`);
   for (const target of localWriteTargets) {
     assert(document.includes(target), `${path} must disclose the synthetic journey write target: ${target}`);
@@ -141,7 +212,8 @@ for (const command of [
   "node scripts/startup-provider-remediation.mjs dry-run",
   "node scripts/startup-deployment-integration.mjs preview",
 ]) {
-  assert(agent.body.includes(command), `Agent profile is missing command: ${command}`);
+  // Every entry point is documented in the entry-point table the core routes to.
+  assert(guides["agent/guide/entry-points.md"].includes(command), `agent/guide/entry-points.md is missing command: ${command}`);
 }
 
 // D2: the collector runs after the preflight, then the planners read its evidence.
@@ -152,15 +224,17 @@ for (const text of [
   "needs review before deploy",
   "--evidence <saved evidence>",
 ]) {
-  assert(agent.body.includes(text), `Agent profile is missing D2 text: ${text}`);
+  assert(combined.includes(text), `Agent profile or guide is missing D2 text: ${text}`);
 }
 
-assert(!/Optional Agent-Aware Experience/i.test(profile));
-assert(!/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(profile));
-assert(!/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(profile));
-assert(!/small-startup architecture/i.test(profile));
-assert(!/startup-scale architecture/i.test(profile));
-assert(!profile.includes("startup-provider-remediation.mjs apply"));
+for (const text of [profile, ...Object.values(guides)]) {
+  assert(!/Optional Agent-Aware Experience/i.test(text));
+  assert(!/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(text));
+  assert(!/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(text));
+  assert(!/small-startup architecture/i.test(text));
+  assert(!/startup-scale architecture/i.test(text));
+  assert(!text.includes("startup-provider-remediation.mjs apply"));
+}
 
 assert.equal(journeys.schemaVersion, "1.0.0");
 assert.equal(journeys.productName, "SSLZ Agent");
