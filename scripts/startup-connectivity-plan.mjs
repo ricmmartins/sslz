@@ -431,12 +431,17 @@ function evaluate(input) {
     targetEnvironmentNames.has(ite.federation.environment) &&
     sa.identity.federation.environment === ite.federation.environment;
 
-  const isBroadDestination = (destination) =>
-    cidrPrefixLength(destination) < req.minimumEgressPrefixLength;
-  const broadEgressDestinations = [...sa.egress.allowlist, ...ete.allowlist]
-    .filter((entry) => isBroadDestination(entry.destination))
-    .map((entry) => entry.reference)
-    .sort();
+  // D9: each side has its own limit. A reviewer's /32 for traffic from AKS need not hold for the source cloud's own
+  // egress (Private Google Access, for one, is a /30).
+  const broadOn = (entries, limit, side) =>
+    entries
+      .filter((entry) => cidrPrefixLength(entry.destination) < limit)
+      .map((entry) => `${entry.reference} (${side}, ${entry.destination} is broader than /${limit})`)
+      .sort();
+  const broadEgressDestinations = [
+    ...broadOn(sa.egress.allowlist, req.minimumSourceEgressPrefixLength, "source side"),
+    ...broadOn(ete.allowlist, req.minimumAzureEgressPrefixLength, "Azure side"),
+  ];
 
   const accepted = input.lineage.acceptedAttempts;
   const maxAcceptedOrdinal = accepted.reduce(
@@ -928,7 +933,9 @@ function evaluate(input) {
             reversedEgressEntries.length
               ? `Source-side egress points into the Azure AKS subnet: ${reversedEgressEntries.join(", ")}. Source-side egress lists traffic leaving the source cloud, so this admits the source cloud into AKS. Traffic from AKS to a service in the source cloud belongs in the Azure egress allowlist and in the source firewall rule (sourceCloudAccess.firewallRule).`
               : null,
-            broadEgressDestinations.length ? `The egress allowlist includes a broad destination: ${broadEgressDestinations.join(", ")}.` : null,
+            broadEgressDestinations.length
+              ? `The egress allowlist includes a destination broader than that side's limit (minimumSourceEgressPrefixLength, minimumAzureEgressPrefixLength): ${broadEgressDestinations.join(", ")}.`
+              : null,
           ]
             .filter(Boolean)
             .join(" "),

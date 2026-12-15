@@ -1949,6 +1949,18 @@ function planDefenderForServersPlan(plan) {
   return plan.decisionModel.configuration.defenderForServersPlan ?? "P2";
 }
 
+// D9: the remote network rules come from a saved connectivity plan. A blocked plan (a failed design check) is not a
+// reviewed design, so its ranges and flows are not deployed.
+function assertRemoteNetworkDeployable(plan) {
+  const remote = plan.decisionModel.regional?.network?.remoteNetwork;
+  if (remote && remote.connectivityPlanStatus !== "ready") {
+    fail(
+      "deployment.network.connectivity-plan-blocked",
+      `The remote network rules come from connectivity plan ${remote.connectivityPlanId}, which is ${remote.connectivityPlanStatus}. Fix the failed connectivity checks, re-run the connectivity planner until it is ready, then rebuild the generator input with --connectivity-plan and regenerate before deploying.`,
+    );
+  }
+}
+
 // D9: the remote network parameters, present only when the plan carries a remote network. The reviewed flows apply to
 // one environment; every environment denies the remote ranges.
 function planRemoteNetworkParameters(plan, environmentName) {
@@ -2989,6 +3001,7 @@ function buildDeploymentManifest(
   },
 ) {
   validateReviewedPlan(plan, evaluatedAt);
+  assertRemoteNetworkDeployable(plan);
   if (!["cli", "oidc"].includes(terraformAuthMode)) {
     fail(
       "deployment.terraform.auth-mode",

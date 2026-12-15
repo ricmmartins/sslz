@@ -73,8 +73,10 @@ The evaluator checks each of these controls and blocks if any fails:
   nonproduction and production environments are not mixed in a single identity or trust boundary.
 - **Bounded egress**: workload egress, and runner egress when CI/CD deploys across the link (always for a migration
   link), is present on both sides; egress destinations are an explicit, bounded allowlist (never a broad `0.0.0.0/0`
-  or `::/0` assumption, or a prefix broader than the configured minimum); a default-deny egress posture is enforced; and
-  an explicit NAT or proxy reference is recorded on both the source and target side where required.
+  or `::/0` assumption, or a prefix broader than that side's minimum: `minimumSourceEgressPrefixLength` for the source
+  cloud's egress, `minimumAzureEgressPrefixLength` for Azure's); source-side egress never points into the Azure AKS
+  subnet; a default-deny egress posture is enforced; and an explicit NAT or proxy reference is recorded on both the
+  source and target side where required.
 - **Telemetry, ownership, recovery, and bounded transition** — telemetry coverage, an explicit accountable owner, a
   recovery plan meeting the RPO/RTO policy, and a complete rollback/failback plan are all present. The transition
   declares the link lifecycle (`transition.lifecycle`, covered by the transition digest and the plan digest): a

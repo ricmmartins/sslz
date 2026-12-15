@@ -12,8 +12,9 @@ const read = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
 const scenario = (name) => read(`tests/harness/scenarios/scenario-3-${name}.synthetic.json`);
 
 // transition: changes to the transition (an undefined value removes that field). changeSource: edits the source
-// assessment before the integrity claims are computed.
-export function scenario3ConnectivityInput(transition = {}, changeSource = () => {}) {
+// assessment before the integrity claims are computed; changeInput: edits the whole input (the target included), also
+// before them.
+export function scenario3ConnectivityInput(transition = {}, changeSource = () => {}, changeInput = () => {}) {
   const input = read("agent/examples/connectivity-plan-input.json");
   input.planId = "scenario-3-gcp-havpn";
   input.planningAt = "2026-12-14T22:00:00Z";
@@ -24,6 +25,10 @@ export function scenario3ConnectivityInput(transition = {}, changeSource = () =>
     minimumRoutePrefixLength: 16,
     requiredMtu: 1400,
     acceptableAsns: [64514, 65515],
+    // The reviewer's condition: AKS reaches only the Cloud SQL IP (/32). Google Cloud's own egress goes to Private
+    // Google APIs, 199.36.153.8/30.
+    minimumSourceEgressPrefixLength: 30,
+    minimumAzureEgressPrefixLength: 32,
     maxRpoMinutes: 15,
     maxRtoMinutes: 240,
   });
@@ -52,6 +57,7 @@ export function scenario3ConnectivityInput(transition = {}, changeSource = () =>
     ...transition,
   };
   for (const [key, value] of Object.entries(input.transition)) if (value === undefined) delete input.transition[key];
+  changeInput(input);
   input.integrityClaims.sourceAssessmentDigestClaim = connectivityPlanDigest(input.sourceAssessment);
   input.integrityClaims.targetEvidenceDigestClaim = connectivityPlanDigest(input.target);
   return input;

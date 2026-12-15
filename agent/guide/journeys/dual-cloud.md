@@ -30,6 +30,10 @@ to whether the CI/CD runners deploy across the link; runner egress is required o
 `"lifecycle": "migration"` for a link that ends after cutover; it needs a bounded coexistence window and runner egress
 on both sides. Ask the founder; never assume either.
 
+The egress prefix limits are per side. `minimumAzureEgressPrefixLength` bounds traffic leaving Azure (a reviewer's
+"AKS reaches only the database IP" is /32 there); `minimumSourceEgressPrefixLength` bounds the source cloud's own
+egress, such as Private Google Access (`199.36.153.8/30`). Never apply one side's condition to the other.
+
 Run the greenfield target checks, then use the connectivity and control-plane ownership planners. The connectivity input
 needs `integrityClaims`: compute them with `startup-connectivity-digest.mjs` from the founder's source assessment and
 complete Azure target document (copied under `.sslz/generated/<name>/source/`), and say that the claims bind the plan
