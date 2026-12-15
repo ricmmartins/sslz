@@ -64,6 +64,10 @@ options:
 | macOS or Linux with Homebrew | `brew install --cask copilot-cli` |
 | npm on any supported OS, with Node.js 22 or later | `npm install -g @github/copilot` |
 
+On Linux, a global npm install into the system Node.js needs `sudo` (`sudo npm install -g @github/copilot`), or set a
+user-level npm prefix first. On a machine without a system keychain, such as a server or a VM over SSH, `copilot login`
+offers to store the token in a plain-text config file; if you accept, run `/logout` inside `copilot` when you are done.
+
 Node.js 22 or later is also needed to run SSLZ's local `.mjs` checks and planners. Check your installation:
 
 ```shell
@@ -373,7 +377,7 @@ You can also run the preflight yourself in another terminal and keep the JSON fi
 
 ### What to expect on a real run
 
-A recorded run in December 2026 (Claude Code, started through the launcher) planned a seed-stage startup with AKS,
+A recorded run in December 2026 (Claude Code, with the target the launcher saves) planned a seed-stage startup with AKS,
 PostgreSQL with pgvector and Microsoft Foundry models in Central US, on an Azure account with nothing deployed. It took
 three founder turns and about four minutes:
 
@@ -390,6 +394,13 @@ three founder turns and about four minutes:
    generates the Bicep: one parameter file per environment, `plan-summary.json`, and `workload-handover.json`, which
    specifies the AKS cluster, the database and the models for your own templates. SSLZ does not generate those workload
    templates.
+
+The same scenario in GitHub Copilot CLI reached the same result in five founder turns instead of three. Copilot asked
+the founder to approve the exact preflight command before running it, and asked for a few facts Claude Code had assumed
+and stated back (team size, GPUs, probe port). Your organization's Copilot policy can also replace the model you pick.
+Copilot also shows an **Allow path access** prompt before each `startup-input-write.mjs` call: it reads the JSON
+answers in the command as if they were a file path. The command only writes the file named after `--output`, under
+`.sslz/generated/`; approve it once (not for the session), then approve the normal run prompt that follows.
 
 The result is a local review plan: approval stays `pending` (`readiness-evidence-required`), and the deployment path
 refuses it until the readiness gate passes and you sign an approval. The agent also listed what to review before
@@ -420,7 +431,8 @@ a hosted agent has no automatic access to your Azure tenant. See GitHub's
 and [custom-agent configuration reference](https://docs.github.com/en/copilot/reference/custom-agents-configuration).
 
 End-to-end validation runs (preflight, planners and generated Bicep for three scenarios) ran in Claude Code, read-only
-against a test tenant. The same runs in GitHub Copilot CLI are still pending.
+against a test tenant. In GitHub Copilot CLI, the greenfield scenario ran end to end the same way; the migration and
+dual-cloud scenarios have not run there yet. Codex has not had a validation run. Reports are in `docs/validation/`.
 
 The `main` branch includes adoption conversation guidance, documentation grounding when the required tools are exposed,
 local contract checks, and fixture-based planning. Checks on sample data are not evidence that the agent ran the planner, and an external planner invocation and a CLI
