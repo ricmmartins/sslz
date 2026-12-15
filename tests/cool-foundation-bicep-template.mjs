@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { evaluateString, toTemplateJson } from "./lib/arm-expressions.mjs";
 
 const template = JSON.parse(readFileSync(0, "utf8"));
 const variables = template.variables;
@@ -73,8 +74,17 @@ assert.match(
   networkingDeployment.properties.template.variables.subnets,
   /includeContainerAppsSubnet/,
 );
-const containerAppsRules =
-  containerAppsNsg.properties.securityRules.map((rule) => rule.name);
+// D9: the rules are today's rules plus the remote network rules, which are empty at the cool foundation's defaults.
+const networkingTemplate = networkingDeployment.properties.template;
+const containerAppsRules = toTemplateJson(
+  evaluateString(containerAppsNsg.properties.securityRules, {
+    parameters: { remoteNetworkPrefixes: [], remoteNetworkAllowedOutbound: [] },
+    variables: networkingTemplate.variables,
+    evaluateVariable: (name) => /^remoteNetwork/.test(name),
+    lambdas: {},
+    copyIndexes: {},
+  }),
+).map((rule) => rule.name);
 assert.deepEqual(containerAppsRules, [
   "AllowAzureLoadBalancerInbound",
   "AllowVNetInbound",

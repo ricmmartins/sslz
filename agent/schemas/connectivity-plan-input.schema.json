@@ -362,7 +362,8 @@
         "requireLeastPrivilege",
         "requireEnvironmentSeparation",
         "requireBoundedEgress",
-        "minimumEgressPrefixLength",
+        "minimumSourceEgressPrefixLength",
+        "minimumAzureEgressPrefixLength",
         "requireDefaultDenyEgress",
         "requireResolverReachability",
         "requireDnsLoopPrevention",
@@ -397,7 +398,14 @@
         "requireLeastPrivilege": { "const": true },
         "requireEnvironmentSeparation": { "const": true },
         "requireBoundedEgress": { "const": true },
-        "minimumEgressPrefixLength": {
+        "minimumSourceEgressPrefixLength": {
+          "description": "D9: the narrowest prefix allowed for a source-side egress destination (traffic leaving the source cloud).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "minimumAzureEgressPrefixLength": {
+          "description": "D9: the narrowest prefix allowed for an Azure-side egress destination (traffic leaving Azure, for example AKS to a database that stays in the source cloud).",
           "type": "integer",
           "minimum": 1,
           "maximum": 32

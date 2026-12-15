@@ -30,6 +30,10 @@ to whether the CI/CD runners deploy across the link; runner egress is required o
 `"lifecycle": "migration"` for a link that ends after cutover; it needs a bounded coexistence window and runner egress
 on both sides. Ask the founder; never assume either.
 
+The egress prefix limits are per side. `minimumAzureEgressPrefixLength` bounds traffic leaving Azure (a reviewer's
+"AKS reaches only the database IP" is /32 there); `minimumSourceEgressPrefixLength` bounds the source cloud's own
+egress, such as Private Google Access (`199.36.153.8/30`). Never apply one side's condition to the other.
+
 Run the greenfield target checks, then use the connectivity and control-plane ownership planners. The connectivity input
 needs `integrityClaims`: compute them with `startup-connectivity-digest.mjs` from the founder's source assessment and
 complete Azure target document (copied under `.sslz/generated/<name>/source/`), and say that the claims bind the plan
@@ -39,6 +43,11 @@ DNS authority, certificate and secret ownership, CI/CD and artifact-promotion au
 application/database writes, source-of-truth transfer, cutover, rollback, and failback ownership. The repository can plan
 and bind this control plane; live dual-cloud execution remains disabled. Live execution remains disabled for this
 journey.
+
+When the connectivity plan is saved, pass it to the builder with `--connectivity-plan`. The `VirtualNetwork` service tag
+includes the VPN's ranges, so the generated NSGs then deny the remote ranges and allow only the reviewed flows from
+the AKS subnet (the Azure egress allowlist entries into the remote ranges). Without it the builder warns that the
+landing zone would admit the whole remote network.
 
 ## Recording a completed architecture review
 

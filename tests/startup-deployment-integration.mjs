@@ -126,6 +126,7 @@ function createInput({
   oneSubscription = false,
   aksIngress = null,
   defenderForStorage = true,
+  remoteNetwork = null,
 } = {}) {
   const planningInput = structuredClone(regionalInput);
   planningInput.startupInput.reliability.regionalMode = regionalMode;
@@ -199,6 +200,8 @@ function createInput({
     },
     approval: null,
   };
+  // D9: the remote network as startup-iac-input-build.mjs --connectivity-plan records it.
+  if (remoteNetwork) input.deployment.network = { remoteNetwork: structuredClone(remoteNetwork) };
   if (aksIngress) {
     input.deployment.services[0] = {
       type: "Microsoft.ContainerService/managedClusters",
@@ -277,9 +280,9 @@ function createInput({
 
 function terraformPlanDocument(
   environment = "prod",
-  { unknownPrincipals = false } = {},
+  { unknownPrincipals = false, remoteNetwork = null } = {},
 ) {
-  const document = resolvedTerraformPlanDocument(environment);
+  const document = resolvedTerraformPlanDocument(environment, remoteNetwork);
   if (!unknownPrincipals) {
     return document;
   }
@@ -328,10 +331,11 @@ function terraformPlanDocument(
   return document;
 }
 
+// terraformRemoteNetwork: the remote network in the saved Terraform plan's variables (default: the input's).
 function writeReviewedPlan(
   input = createInput(),
   suffix = "reviewed",
-  { unknownTerraformPrincipals = false } = {},
+  { unknownTerraformPrincipals = false, terraformRemoteNetwork = input.deployment.network?.remoteNetwork ?? null } = {},
 ) {
   const directory = `${outputRelative}/${suffix}`;
   const plan = generateIacPlan(input, {
@@ -378,6 +382,7 @@ function writeReviewedPlan(
       );
       const document = terraformPlanDocument(preview.environment, {
         unknownPrincipals: unknownTerraformPrincipals,
+        remoteNetwork: terraformRemoteNetwork,
       });
       const planJsonRelative = `${directory}/raw/${preview.environment}-primary.plan.json`;
       writeFileSync(
@@ -500,7 +505,26 @@ function assertRejectedSignedTerraformPlan(plan, planPath, mutate, expected) {
   }
 }
 
-function terraformVariables(environment = "prod") {
+// D9: the remote network fixture. The generator allows the flows in production (no reviewed design) and denies the
+// prefixes in both environments.
+const fixtureRemoteNetwork = (connectivityPlanStatus = "ready") => ({
+  connectivityPlanId: "fixture-havpn",
+  connectivityPlanDigest: `sha256:${"7".repeat(64)}`,
+  connectivityPlanStatus,
+  prefixes: ["10.50.0.0/16"],
+  allowedOutbound: [{ destination: "10.50.8.3/32", port: 5432, protocol: "tcp" }],
+});
+// flowEnvironments (test only): where the parameter files carry the flows; the plan puts them in production.
+const remoteNetworkFlowsFor = (remoteNetwork, environment) =>
+  (remoteNetwork.flowEnvironments ?? ["prod"]).includes(environment)
+    ? remoteNetwork.allowedOutbound.map(({ destination, port, protocol }) => ({
+        destinationPrefix: destination,
+        port,
+        protocol: protocol === "udp" ? "Udp" : "Tcp",
+      }))
+    : [];
+
+function terraformVariables(environment = "prod", remoteNetwork = null) {
   return {
     subscription_id: { value: environment === "prod" ? prod : nonprod },
     resource_provider_registrations: { value: "none" },
@@ -518,6 +542,18 @@ function terraformVariables(environment = "prod") {
     aks_ingress_health_probe_source_prefix: { value: "" },
     aks_ingress_source_prefixes: { value: [] },
     aks_ingress_reserved_nsg_priorities: { value: [] },
+    ...(remoteNetwork
+      ? {
+          remote_network_prefixes: { value: remoteNetwork.prefixes },
+          remote_network_allowed_outbound: {
+            value: remoteNetworkFlowsFor(remoteNetwork, environment).map(({ destinationPrefix, port, protocol }) => ({
+              destination_prefix: destinationPrefix,
+              port,
+              protocol,
+            })),
+          },
+        }
+      : {}),
     enable_defender_for_servers: { value: true },
     enable_defender_for_containers: { value: false },
     enable_defender_for_databases: { value: true },
@@ -679,11 +715,11 @@ function terraformPolicyPlannedResources(environment = "prod") {
   }));
 }
 
-function resolvedTerraformPlanDocument(environment = "prod") {
+function resolvedTerraformPlanDocument(environment = "prod", remoteNetwork = null) {
   return {
     format_version: "1.2",
     terraform_version: "1.9.8",
-    variables: terraformVariables(environment),
+    variables: terraformVariables(environment, remoteNetwork),
     configuration: {
       provider_config: {
         azurerm: {
@@ -1001,6 +1037,7 @@ function bicepCompiledTemplate() {
         "defenderForStorageTier",
         "logAnalyticsWorkspaceId",
         "logAnalyticsWorkspaceName",
+        "remoteNetworkNsgRules",
         "resourceGroupMonitoring",
         "resourceGroupNetworking",
         "vnetId",
@@ -1028,6 +1065,7 @@ function bicepCompiledTemplate() {
         "appSubnetId",
         "containerAppsSubnetId",
         "dataSubnetId",
+        "remoteNetworkNsgRules",
         "sharedSubnetId",
         "vnetId",
         "vnetName",
@@ -1044,6 +1082,7 @@ function bicepCompiledParameters(
   sharedSubscription = false,
   aksIngress = null,
   defenderForStorage = true,
+  remoteNetwork = null,
 ) {
   const ingress = aksIngress ?? {
     mode: "not-applicable",
@@ -1074,6 +1113,12 @@ function bicepCompiledParameters(
         aksIngressHealthProbeSourcePrefix: ingress.healthProbe.sourcePrefix,
         aksIngressSourcePrefixes: ingress.dataSourcePrefixes,
         aksIngressReservedNsgPriorities: ingress.reservedNsgPriorities,
+        ...(remoteNetwork
+          ? {
+              remoteNetworkPrefixes: remoteNetwork.prefixes,
+              remoteNetworkAllowedOutbound: remoteNetworkFlowsFor(remoteNetwork, environment),
+            }
+          : {}),
         enableDefenderForServers: true,
         enableDefenderForContainers: false,
         enableDefenderForDatabases: true,
@@ -1115,6 +1160,7 @@ function mockRuntime({
   workspaceRetentionInDays = 90,
   workspaceDailyQuotaGb = 5,
   defenderForStorage = true,
+  remoteNetwork = null,
 } = {}) {
   const calls = [];
   let budgetReads = 0;
@@ -1171,6 +1217,7 @@ function mockRuntime({
               workspaceId !== null,
               aksIngress,
               defenderForStorage,
+              remoteNetwork,
             ),
           ),
           templateJson: JSON.stringify(template),
@@ -1190,6 +1237,8 @@ function mockRuntime({
       )
         ? "nonprod"
         : "prod";
+      // The preview runs in the selected subscription (D9: non-production on its own subscription too).
+      const previewSubscription = args.includes("--subscription") ? args[args.indexOf("--subscription") + 1] : prod;
       return {
         status: previewStatus,
         stdout:
@@ -1198,11 +1247,11 @@ function mockRuntime({
                 changes: [
                   {
                     changeType: "Create",
-                    resourceId: `/subscriptions/${prod}/resourceGroups/rg-contoso-${environment}-monitoring`,
+                    resourceId: `/subscriptions/${previewSubscription}/resourceGroups/rg-contoso-${environment}-monitoring`,
                   },
                   {
                     changeType: "Modify",
-                    resourceId: `/subscriptions/${prod}/resourceGroups/rg-contoso-${environment}-monitoring/providers/Microsoft.OperationalInsights/workspaces/law-contoso-${environment}`,
+                    resourceId: `/subscriptions/${previewSubscription}/resourceGroups/rg-contoso-${environment}-monitoring/providers/Microsoft.OperationalInsights/workspaces/law-contoso-${environment}`,
                   },
                 ],
               })
@@ -1854,6 +1903,115 @@ try {
       }),
     (error) => error.code === "deployment.defender.selection-mismatch",
   );
+  // D9: the remote network parameters. Production gets the prefixes and the reviewed flows, non-production the
+  // prefixes and no flows, in both Bicep and Terraform; parameter files that differ from the plan are refused.
+  const remoteNetwork = fixtureRemoteNetwork();
+  const { plan: remotePlan, planPath: remotePlanPath } = writeReviewedPlan(createInput({ remoteNetwork }), "remote-network");
+  assert.deepEqual(remotePlan.decisionModel.regional.network.remoteNetwork.prefixes, ["10.50.0.0/16"]);
+  for (const environment of ["prod", "nonprod"]) {
+    const bicepManifest = buildDeploymentManifest(remotePlan, {
+      provider: "bicep",
+      environment,
+      planPath: remotePlanPath,
+      evaluatedAt,
+      runner: mockRuntime({ remoteNetwork }).runner,
+    });
+    assert.equal(bicepManifest.execution.environment, environment);
+    const terraformManifest = buildDeploymentManifest(remotePlan, {
+      provider: "terraform",
+      environment,
+      planPath: remotePlanPath,
+      evaluatedAt,
+      runner: mockRuntime().runner,
+      provenancePublicKey: provenancePublicKeyPem,
+          terraformAuthMode: "oidc",
+    });
+    assert.equal(terraformManifest.execution.environment, environment);
+  }
+  const remoteParameterFile = (environment) =>
+    readFileSync(resolve(root, remotePlan.artifacts.find((artifact) => artifact.provider === "bicep" && artifact.environment === environment).path), "utf8");
+  assert.match(remoteParameterFile("prod"), /^param remoteNetworkAllowedOutbound = \[ \{ destinationPrefix: '10\.50\.8\.3\/32', port: 5432, protocol: 'Tcp' \} \]$/m);
+  assert.match(remoteParameterFile("nonprod"), /^param remoteNetworkAllowedOutbound = \[  \]$/m);
+  for (const [name, runtimeRemoteNetwork] of [
+    ["no remote network", null],
+    ["another port", { ...remoteNetwork, allowedOutbound: [{ ...remoteNetwork.allowedOutbound[0], port: 22 }] }],
+    ["another range", { ...remoteNetwork, prefixes: ["10.60.0.0/16"] }],
+  ]) {
+    assert.throws(
+      () =>
+        buildDeploymentManifest(remotePlan, {
+          provider: "bicep",
+          environment: "prod",
+          planPath: remotePlanPath,
+          evaluatedAt,
+          runner: mockRuntime({ remoteNetwork: runtimeRemoteNetwork }).runner,
+        }),
+      (error) => error.code === "deployment.bicep.parameters-mismatch",
+      `Bicep: ${name}`,
+    );
+  }
+  // Non-production compiled with production's flows.
+  assert.throws(
+    () =>
+      buildDeploymentManifest(remotePlan, {
+        provider: "bicep",
+        environment: "nonprod",
+        planPath: remotePlanPath,
+        evaluatedAt,
+        runner: mockRuntime({ remoteNetwork: { ...remoteNetwork, flowEnvironments: ["prod", "nonprod"] } }).runner,
+      }),
+    (error) => error.code === "deployment.bicep.parameters-mismatch",
+    "Bicep: non-production with the flows",
+  );
+  for (const [name, terraformRemoteNetwork] of [
+    ["no remote network", null],
+    ["another range", { ...remoteNetwork, prefixes: ["10.60.0.0/16"] }],
+  ]) {
+    const { plan: mismatched, planPath: mismatchedPath } = writeReviewedPlan(
+      createInput({ remoteNetwork }),
+      `remote-network-tf-${name.replaceAll(" ", "-")}`,
+      { terraformRemoteNetwork },
+    );
+    assert.throws(
+      () =>
+        buildDeploymentManifest(mismatched, {
+          provider: "terraform",
+          environment: "prod",
+          planPath: mismatchedPath,
+          evaluatedAt,
+          runner: mockRuntime().runner,
+          provenancePublicKey: provenancePublicKeyPem,
+          terraformAuthMode: "oidc",
+        }),
+      (error) => error.code === "deployment.terraform.variables-mismatch",
+      `Terraform: ${name}`,
+    );
+  }
+  // D9: a remote network from a blocked connectivity plan is refused before anything runs.
+  const { plan: blockedRemotePlan, planPath: blockedRemotePlanPath } = writeReviewedPlan(
+    createInput({ remoteNetwork: fixtureRemoteNetwork("blocked") }),
+    "remote-network-blocked",
+  );
+  for (const provider of ["bicep", "terraform"]) {
+    const blockedRuntime = mockRuntime({ remoteNetwork });
+    assert.throws(
+      () =>
+        buildDeploymentManifest(blockedRemotePlan, {
+          provider,
+          environment: "prod",
+          planPath: blockedRemotePlanPath,
+          evaluatedAt,
+          runner: blockedRuntime.runner,
+          provenancePublicKey: provenancePublicKeyPem,
+          terraformAuthMode: "oidc",
+        }),
+      (error) =>
+        error.code === "deployment.network.connectivity-plan-blocked" &&
+        /connectivity plan fixture-havpn, which is blocked\. Fix the failed connectivity checks, re-run the connectivity planner until it is ready/.test(error.message),
+    );
+    assert.equal(blockedRuntime.calls.length, 0, `${provider}: nothing runs for a blocked plan`);
+  }
+
   const { plan: aksPlan, planPath: aksPlanPath } = writeReviewedPlan(
     createInput({ aksIngress: publicAksIngress }),
     "aks-ingress-postcheck",

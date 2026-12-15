@@ -154,6 +154,8 @@ assert(
   const flat = dualCloud.replace(/\s+/g, " ");
   assert.match(flat, /`"lifecycle": "permanent"`[^]*`cicdDeploysAcrossLink`[^]*`"lifecycle": "migration"`[^]*Ask the founder; never assume either/);
 }
+// D9: the dual-cloud journey passes the saved connectivity plan to the builder, for the remote network NSG rules.
+assert.match(guides["agent/guide/journeys/dual-cloud.md"].replace(/\s+/g, " "), /pass it to the builder with `--connectivity-plan`/);
 // D8 (B5-4): rebuilding the generator input needs --replace.
 assert.match(guides["agent/guide/command-shapes.md"].replace(/\s+/g, " "), /To rebuild it after an input or plan changes, add `--replace`/);
 assert.match(guides["agent/guide/entry-points.md"], /add `--replace` to rebuild it/);

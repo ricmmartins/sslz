@@ -431,12 +431,17 @@ function evaluate(input) {
     targetEnvironmentNames.has(ite.federation.environment) &&
     sa.identity.federation.environment === ite.federation.environment;
 
-  const isBroadDestination = (destination) =>
-    cidrPrefixLength(destination) < req.minimumEgressPrefixLength;
-  const broadEgressDestinations = [...sa.egress.allowlist, ...ete.allowlist]
-    .filter((entry) => isBroadDestination(entry.destination))
-    .map((entry) => entry.reference)
-    .sort();
+  // D9: each side has its own limit. A reviewer's /32 for traffic from AKS need not hold for the source cloud's own
+  // egress (Private Google Access, for one, is a /30).
+  const broadOn = (entries, limit, side) =>
+    entries
+      .filter((entry) => cidrPrefixLength(entry.destination) < limit)
+      .map((entry) => `${entry.reference} (${side}, ${entry.destination} is broader than /${limit})`)
+      .sort();
+  const broadEgressDestinations = [
+    ...broadOn(sa.egress.allowlist, req.minimumSourceEgressPrefixLength, "source side"),
+    ...broadOn(ete.allowlist, req.minimumAzureEgressPrefixLength, "Azure side"),
+  ];
 
   const accepted = input.lineage.acceptedAttempts;
   const maxAcceptedOrdinal = accepted.reduce(
@@ -458,6 +463,19 @@ function evaluate(input) {
     ...requiredConsumers.filter((consumer) => !sa.egress.consumers.includes(consumer)).map((consumer) => `${consumer} (source side)`),
     ...requiredConsumers.filter((consumer) => !ete.consumers.includes(consumer)).map((consumer) => `${consumer} (Azure side)`),
   ];
+  // D9: direction. Source-side egress lists traffic leaving the source cloud. An entry whose destination is the SSLZ
+  // AKS subnet (the first /20 of each Azure /16) describes traffic into AKS, which no reviewed design admits; traffic from
+  // AKS to a service in the source cloud belongs in the Azure egress allowlist and the source firewall rule.
+  const aksSubnets = cte.azureCidrs
+    .filter((cidr) => /^\d{1,3}\.\d{1,3}\.0\.0\/16$/.test(cidr))
+    .map((cidr) => cidr.replace(/\.0\.0\/16$/, ".0.0/20"));
+  const reversedEgressEntries = sa.egress.allowlist
+    .flatMap((entry) =>
+      aksSubnets
+        .filter((subnet) => cidrsOverlap(entry.destination, subnet))
+        .map((subnet) => `${entry.reference} (to ${entry.destination}, inside the Azure AKS subnet ${subnet})`),
+    )
+    .sort();
   const emptyEgressAllowlists = [
     ...(sa.egress.allowlist.length === 0 ? ["source side"] : []),
     ...(ete.allowlist.length === 0 ? ["Azure side"] : []),
@@ -575,6 +593,7 @@ function evaluate(input) {
     egressBoundedAllowlist:
       emptyEgressAllowlists.length === 0 &&
       missingEgressConsumers.length === 0 &&
+      reversedEgressEntries.length === 0 &&
       broadEgressDestinations.length === 0,
     egressDefaultDenyEnforced:
       sa.egress.defaultDeny === true && ete.defaultDeny === true,
@@ -911,7 +930,12 @@ function evaluate(input) {
                     : ""
                 }`
               : null,
-            broadEgressDestinations.length ? `The egress allowlist includes a broad destination: ${broadEgressDestinations.join(", ")}.` : null,
+            reversedEgressEntries.length
+              ? `Source-side egress points into the Azure AKS subnet: ${reversedEgressEntries.join(", ")}. Source-side egress lists traffic leaving the source cloud, so this admits the source cloud into AKS. Traffic from AKS to a service in the source cloud belongs in the Azure egress allowlist and in the source firewall rule (sourceCloudAccess.firewallRule).`
+              : null,
+            broadEgressDestinations.length
+              ? `The egress allowlist includes a destination broader than that side's limit (minimumSourceEgressPrefixLength, minimumAzureEgressPrefixLength): ${broadEgressDestinations.join(", ")}.`
+              : null,
           ]
             .filter(Boolean)
             .join(" "),
@@ -957,6 +981,7 @@ function evaluate(input) {
         unresolvedSniCertificates,
         broadEgressDestinations,
         missingEgressConsumers,
+        reversedEgressEntries,
       },
     },
   };
@@ -1028,7 +1053,7 @@ const REMEDIATIONS = Object.freeze({
   [CONNECTIVITY_CHECK_IDS.identityEnvironmentSeparation]:
     "Isolate nonproduction and production identity environments and bind the federation environment explicitly, never shared.",
   [CONNECTIVITY_CHECK_IDS.egressBoundedAllowlist]:
-    "Keep a non-empty, bounded allowlist on both sides with egress for the workload, and for the CI/CD runners when they deploy across the link (always for a migration link); replace any broad destination.",
+    "Keep a non-empty, bounded allowlist on both sides with egress for the workload, and for the CI/CD runners when they deploy across the link (always for a migration link); replace any broad destination; never point source-side egress at the Azure AKS subnet.",
   [CONNECTIVITY_CHECK_IDS.egressDefaultDenyEnforced]:
     "Enable default-deny egress on both the source and target side.",
   [CONNECTIVITY_CHECK_IDS.egressNatProxyExplicit]:
@@ -1126,6 +1151,9 @@ function buildFindings(details) {
   }
   if (!values.identityEnvironmentSeparation) {
     output.push("Identity environments are not separated, isolated, or the federation environment is shared.");
+  }
+  if (findings.reversedEgressEntries.length > 0) {
+    output.push(`Source-side egress into the Azure AKS subnet: ${findings.reversedEgressEntries.join(", ")}.`);
   }
   if (findings.missingEgressConsumers.length > 0) {
     output.push(`Egress across the link missing for: ${findings.missingEgressConsumers.join(", ")}.`);
@@ -1277,6 +1305,26 @@ function identityBindings(input, details, strategy) {
   };
 }
 
+// D9: the remote side for the landing zone's network rules. The VirtualNetwork service tag includes ranges reached over
+// a VPN or peering, so the generator denies these prefixes by default and allows only the reviewed outbound flows: the
+// Azure egress allowlist entries whose destination lies in the remote ranges.
+function remoteNetworkFor(input) {
+  const network = input.sourceAssessment.network;
+  // Azure sees a translated source range under its translated prefix.
+  const translated = new Map(
+    (network.addressTranslation?.translatedPrefixes ?? []).map(({ sourcePrefix, translatedPrefix }) => [sourcePrefix, translatedPrefix]),
+  );
+  const prefixes = [...new Set(network.cidrs.map((cidr) => translated.get(cidr) ?? cidr))].sort();
+  const allowedOutbound = input.target.egressTargetEvidence.allowlist
+    .filter(({ destination }) => {
+      const range = cidrRange(destination);
+      return prefixes.some((prefix) => rangeWithin(range, cidrRange(prefix)));
+    })
+    .map(({ destination, port, protocol, reference }) => ({ destination, port, protocol, reference }))
+    .sort((left, right) => `${left.destination}:${left.port}:${left.protocol}`.localeCompare(`${right.destination}:${right.port}:${right.protocol}`));
+  return { prefixes, allowedOutbound };
+}
+
 // The link lifecycle (D8, B5-1). A migration link ends after cutover: it needs a bounded coexistence window, and the
 // CI/CD runners deploy across it. A permanent link stays, so it has no coexistence window to end, and runner traffic
 // across it is needed only when CI/CD deploys across the link, which the founder must state.
@@ -1337,6 +1385,7 @@ function planConnectivity(input) {
       status,
     ),
     identityBindings: identityBindings(input, evaluation.details, strategy),
+    remoteNetwork: remoteNetworkFor(input),
     humanConfirmationRequired: [
       "Current source cloud connectivity, routing, and gateway evidence",
       "Current target Azure gateway kind, redundancy, BGP ASN, MTU, and firewall posture",

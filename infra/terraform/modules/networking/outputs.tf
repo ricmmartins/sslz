@@ -52,3 +52,8 @@ output "app_subnet_delegation_actions" {
   description = "Actions of each app subnet delegation"
   value       = [for delegation in azurerm_subnet.app.delegation : delegation.service_delegation[0].actions]
 }
+
+output "remote_network_nsg_rules" {
+  description = "NSG rules for the remote network on the AKS subnet; empty unless remote_network_prefixes is set"
+  value       = local.remote_network_aks_rules
+}

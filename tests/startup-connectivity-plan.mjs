@@ -20,6 +20,7 @@ import {
   planConnectivity,
 } from "../scripts/startup-connectivity-plan.mjs";
 import { validateDocument } from "../scripts/validate-agent-contracts.mjs";
+import { scenario3ConnectivityInput } from "./lib/scenario-3-connectivity.mjs";
 
 const root = resolve(".");
 const script = resolve(root, "scripts/startup-connectivity-plan.mjs");
@@ -770,49 +771,8 @@ assert.doesNotMatch(
 {
   const transitionBounded = "migration.connectivity.transition-bounded";
   const boundedAllowlist = "migration.egress.bounded-allowlist";
-  const scenario = (name) =>
-    JSON.parse(readFileSync(resolve(root, `tests/harness/scenarios/scenario-3-${name}.synthetic.json`), "utf8"));
-  const scenario3 = (transition) => {
-    const input = structuredClone(base);
-    input.planId = "scenario-3-gcp-havpn";
-    input.planningAt = "2026-12-14T22:00:00Z";
-    input.sourceAssessment = scenario("gcp-connectivity-source-assessment");
-    input.target = scenario("azure-connectivity-target-evidence");
-    Object.assign(input.requirements, {
-      minimumRoutePrefixLength: 16,
-      requiredMtu: 1400,
-      acceptableAsns: [64514, 65515],
-      maxRpoMinutes: 15,
-      maxRtoMinutes: 240,
-    });
-    input.lineage = {
-      ...input.lineage,
-      lineageId: "lineage.scenario-3.connectivity",
-      observedAt: "2026-12-14T21:45:00Z",
-      expiresAt: "2026-12-21T12:00:00Z",
-    };
-    input.transition = {
-      lifecycle: "permanent",
-      cicdDeploysAcrossLink: false,
-      strategy: "auto",
-      coexistenceWindowMinutes: 0,
-      validationReference: "runbook.lumora.vpn-validate",
-      cutoverReference: "none.lumora.no-cutover",
-      trafficShiftReference: "none.lumora.no-traffic-shift",
-      blastRadiusReference: "pending.lumora.blastradius-runbook",
-      rollbackPlan: {
-        ownerReference: "owner.lumora.cto",
-        rollbackWindowMinutes: 240,
-        conditions: ["rollback.p95-rtt.over-15ms", "rollback.bgp.tunnel-down"],
-        failbackSourceOfTruth: "source-network",
-        stepReferences: ["runbook.lumora.vpn-rollback"],
-      },
-      ...transition,
-    };
-    // An undefined value in the change removes that field.
-    for (const [key, value] of Object.entries(input.transition)) if (value === undefined) delete input.transition[key];
-    return planConnectivity(withFreshDigests(input));
-  };
+  const scenario3 = (transition, changeSource, changeInput) =>
+    planConnectivity(scenario3ConnectivityInput(transition, changeSource, changeInput));
 
   const permanent = scenario3({});
   validateDocument(outputSchema, permanent);
@@ -861,6 +821,50 @@ assert.doesNotMatch(
   assert.notEqual(migration.identityBindings.approval.transitionDigest, permanent.identityBindings.approval.transitionDigest);
   assert.notEqual(migration.planDigest, permanent.planDigest);
   assert.notEqual(cicd.identityBindings.approval.transitionDigest, permanent.identityBindings.approval.transitionDigest);
+
+  // D9: the plan carries the remote side for the landing zone's network rules, bound by the plan digest.
+  assert.deepEqual(permanent.remoteNetwork, {
+    prefixes: ["10.50.0.0/16"],
+    allowedOutbound: [{ destination: "10.50.8.3/32", port: 5432, protocol: "tcp", reference: "synthetic.egress.azure.aks-to-cloudsql" }],
+  });
+
+  // D9: the egress prefix limit is per side. Scenario 3 passes with /32 on the Azure side (the reviewer's condition) and
+  // /30 on the source side (Private Google APIs, 199.36.153.8/30).
+  assert.equal(checkById(permanent, boundedAllowlist).classification, "pass");
+  const broadAzure = scenario3({}, undefined, (input) => {
+    input.target.egressTargetEvidence.allowlist.push({ destination: "10.50.8.0/24", port: 5432, protocol: "tcp", reference: "synthetic.egress.azure.cloudsql-subnet" });
+  });
+  assert.equal(broadAzure.status, "blocked");
+  assert.equal(checkById(broadAzure, boundedAllowlist).classification, "fail");
+  assert.match(
+    checkById(broadAzure, boundedAllowlist).summary,
+    /destination broader than that side's limit \(minimumSourceEgressPrefixLength, minimumAzureEgressPrefixLength\): synthetic\.egress\.azure\.cloudsql-subnet \(Azure side, 10\.50\.8\.0\/24 is broader than \/32\)\./,
+  );
+  assert.doesNotMatch(checkById(broadAzure, boundedAllowlist).summary, /private-google-apis/);
+  // One limit for both clouds (the B5 rerun's /32 everywhere) fails the source side's /30, and names that side.
+  const oneLimit = scenario3({}, undefined, (input) => { input.requirements.minimumSourceEgressPrefixLength = 32; });
+  assert.equal(checkById(oneLimit, boundedAllowlist).classification, "fail");
+  assert.match(checkById(oneLimit, boundedAllowlist).summary, /synthetic\.egress\.gcp\.private-google-apis \(source side, 199\.36\.153\.8\/30 is broader than \/32\)/);
+
+  // D9: egress direction. Source-side egress into the Azure AKS subnet (the reversed B5 entry) is refused, with the reason.
+  for (const destination of ["10.10.0.0/20", "10.10.1.0/24"]) {
+    const reversed = scenario3({}, (source) => {
+      source.egress.allowlist.push({ destination, port: 5432, protocol: "tcp", reference: "synthetic.egress.gcp.cloudsql-from-aks" });
+    });
+    assert.equal(reversed.status, "blocked");
+    assert.equal(checkById(reversed, boundedAllowlist).classification, "fail");
+    assert.match(
+      checkById(reversed, boundedAllowlist).summary,
+      new RegExp(
+        `Source-side egress points into the Azure AKS subnet: synthetic\\.egress\\.gcp\\.cloudsql-from-aks \\(to ${destination.replaceAll(".", "\\.")}, inside the Azure AKS subnet 10\\.10\\.0\\.0/20\\)\\. Source-side egress lists traffic leaving the source cloud`,
+      ),
+    );
+  }
+  // Source-side egress to another Azure range (outside the AKS subnet) is not a direction error.
+  const toAppSubnet = scenario3({}, (source) => {
+    source.egress.allowlist.push({ destination: "10.10.16.4/32", port: 443, protocol: "tcp", reference: "synthetic.egress.gcp.to-app" });
+  });
+  assert.equal(checkById(toAppSubnet, boundedAllowlist).classification, "pass");
 
   // The example input is a migration and still passes as before.
   assert.equal(planWith().transition.lifecycle, "migration");

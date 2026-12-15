@@ -58,6 +58,36 @@ variable "aks_ingress_reserved_nsg_priorities" {
   type        = list(number)
   default     = []
 }
+variable "remote_network_prefixes" {
+  description = "Ranges of a remote network reached over a VPN or peering, such as another cloud. The VirtualNetwork service tag includes them, so when set every NSG denies them and only remote_network_allowed_outbound is allowed. Empty (the default) adds no rules."
+  type        = list(string)
+  default     = []
+  validation {
+    condition = (
+      length(distinct(var.remote_network_prefixes)) == length(var.remote_network_prefixes) &&
+      alltrue([for prefix in var.remote_network_prefixes : can(cidrhost(prefix, 0)) && can(regex("^[0-9.]+/[0-9]+$", prefix))])
+    )
+    error_message = "remote_network_prefixes must be unique IPv4 CIDR prefixes."
+  }
+}
+
+variable "remote_network_allowed_outbound" {
+  description = "Reviewed outbound flows from the AKS subnet into the remote network: destination_prefix, port and protocol (Tcp or Udp). Requires remote_network_prefixes."
+  type = list(object({
+    destination_prefix = string
+    port               = number
+    protocol           = string
+  }))
+  default = []
+  validation {
+    condition = length(var.remote_network_allowed_outbound) <= 50 && alltrue([
+      for flow in var.remote_network_allowed_outbound :
+      can(cidrhost(flow.destination_prefix, 0)) && flow.port == floor(flow.port) && flow.port >= 1 && flow.port <= 65535 && contains(["Tcp", "Udp"], flow.protocol)
+    ])
+    error_message = "remote_network_allowed_outbound takes at most 50 flows, each a CIDR destination, a port from 1 to 65535 and Tcp or Udp."
+  }
+}
+
 variable "tags" {
   description = "Resource tags"
   type        = map(string)

@@ -65,7 +65,8 @@ assert.equal(gcp.network.gateways[0].mtu, 1400);
 assert.deepEqual(azure.connectivityTargetEvidence.azureCidrs, ["10.10.0.0/16"]);
 assert.equal(azure.connectivityTargetEvidence.bgpAsn, 65515);
 assert.equal(azure.connectivityTargetEvidence.mtu, 1400);
-assert.deepEqual(gcp.egress.allowlist.map(({ port, protocol }) => `${protocol}/${port}`), ["tcp/5432"]);
+// D9: Google Cloud egress is traffic leaving Google Cloud (here to Private Google Access), never into the AKS subnet.
+assert.deepEqual(gcp.egress.allowlist.map(({ port, protocol }) => `${protocol}/${port}`), ["tcp/443"]);
 assert.equal(gcp.dns.zones[0].name, "db.lumora.internal");
 // B4-10: split-horizon DNS on both sides, or the connectivity planner's DNS forwarding check can never pass.
 assert.equal(gcp.dns.forwarding.splitHorizon, true);
@@ -102,7 +103,11 @@ assert.equal(latency.from.region, "centralus");
 assert.deepEqual(azureTarget.connectivityTargetEvidence.routing.routeOwners.map(({ prefix }) => prefix), azureTarget.connectivityTargetEvidence.azureCidrs);
 assert.notEqual(azureTarget.connectivityTargetEvidence.firewallPolicy.enforcementPoint, "nva");
 assert.deepEqual(azureTarget.egressTargetEvidence.allowlist.map(({ destination, port }) => `${destination}:${port}`), [`${latency.to.address}/32:5432`]);
-assert.deepEqual(gcpSource.egress.allowlist.map(({ destination, port }) => `${destination}:${port}`), [`${latency.from.subnet}:5432`]);
+// The AKS-to-Cloud SQL flow is admitted by the Google Cloud firewall rule for Cloud SQL, from the AKS subnet.
+const cloudSql = gcpSource.network.privateAccess.find(({ service }) => service === "cloud-sql");
+assert.deepEqual(cloudSql.sourceCloudAccess.firewallRule.allowsFrom, [latency.from.subnet]);
+assert.equal(cloudSql.sourceCloudAccess.firewallRule.port, 5432);
+assert.equal(cloudSql.sourceCloudAccess.privateIp, latency.to.address);
 const authoredBy = Date.parse("2026-12-14T15:00:00Z");
 for (const name of files) {
   (function walk(node) {
