@@ -196,11 +196,16 @@ description: "A compact Azure landing zone sample and reference implementation f
 cd sslz
 
 az login
-az account set --subscription &lt;YOUR_PROD_SUBSCRIPTION_ID&gt;
-az account show --query "{name:name, tenant:tenantId}"   # confirm this is the right subscription
 
-# Validates CLI tools, Azure auth, provider registrations, and permissions
-./scripts/validate-prerequisites.sh</code></pre>
+# Read-only check of CLI tools, Azure auth, provider registrations and permissions.
+# It checks only the selected subscription, so run it for both.
+# Use --tool terraform instead when choosing Terraform.
+az account set --subscription &lt;YOUR_PROD_SUBSCRIPTION_ID&gt;
+./scripts/validate-prerequisites.sh --tool bicep
+
+az account set --subscription &lt;YOUR_NONPROD_SUBSCRIPTION_ID&gt;
+az account show --query "{name:name, tenant:tenantId}"   # confirm this is the right subscription
+./scripts/validate-prerequisites.sh --tool bicep</code></pre>
       </details>
     </div>
     <div class="step-card">
@@ -251,18 +256,34 @@ cd ../../../..</code></pre>
         <summary>Bicep commands</summary>
 <pre><code>cd infra/bicep
 
-# Copy and edit parameters. Change every value in SECTION 1 (companyName, location,
-# securityContactEmail, monthlyBudgetAmount, budgetAlertEmails, budgetStartDate).
-# SECTION 2 is optional; defaults live in main.bicep.
-cp parameters/prod.bicepparam parameters/prod.local.bicepparam
+# Non-production first. Copy and edit the parameters: change every value in SECTION 1
+# (companyName, location, securityContactEmail, monthlyBudgetAmount, budgetAlertEmails,
+# budgetStartDate). SECTION 2 is optional; defaults live in main.bicep.
+cp parameters/nonprod.bicepparam parameters/nonprod.local.bicepparam
 
-# Preview changes (no resources created)
+# az deployment sub deploys to the selected subscription: confirm it is non-production
+az account set --subscription &lt;YOUR_NONPROD_SUBSCRIPTION_ID&gt;
+az account show --query name -o tsv
+
+# Preview changes (no resources created), then deploy
+az deployment sub what-if \
+  --location eastus2 \
+  --template-file main.bicep \
+  --parameters parameters/nonprod.local.bicepparam
+az deployment sub create \
+  --location eastus2 \
+  --template-file main.bicep \
+  --parameters parameters/nonprod.local.bicepparam \
+  --name "lz-nonprod-$(date +%Y%m%d-%H%M%S)"
+
+# Then production, with its own parameter file and subscription
+cp parameters/prod.bicepparam parameters/prod.local.bicepparam   # edit SECTION 1 again
+az account set --subscription &lt;YOUR_PROD_SUBSCRIPTION_ID&gt;
+az account show --query name -o tsv
 az deployment sub what-if \
   --location eastus2 \
   --template-file main.bicep \
   --parameters parameters/prod.local.bicepparam
-
-# Deploy
 az deployment sub create \
   --location eastus2 \
   --template-file main.bicep \
@@ -273,17 +294,22 @@ az deployment sub create \
         <summary>Terraform commands</summary>
 <pre><code>cd infra/terraform
 
-# Copy and edit variables (subscription_id, company_name, emails, etc.)
+# Copy and edit section 1 of the variables file: subscription_id, company_name,
+# environment ("nonprod" first, then "prod"), emails and budget.
+# Leave budget_start_date out: it defaults to the current month.
 cp terraform.tfvars.example terraform.tfvars
 
-# For local dev (no remote backend):
-terraform init -backend=false
-# For CI/CD or team use, set up remote backend first:
-#   ./scripts/bootstrap-backend.sh -s &lt;storage-account-name&gt; -S &lt;subscription&gt;
-#   terraform init -backend-config="storage_account_name=&lt;name&gt;"
+# Isolated local test only: use local state instead of the remote backend.
+# For CI/CD or team use, set up the remote backend instead (see the CI/CD guide).
+cp local-backend.tf.example backend_override.tf
+terraform init
 
 terraform plan -out=tfplan    # Preview changes
-terraform apply tfplan        # Deploy</code></pre>
+terraform apply tfplan        # Deploy
+
+# For the second environment, repeat in a separate clean clone with its own
+# subscription_id, environment and state. Changing them in this directory
+# can plan the destruction of the first deployment.</code></pre>
       </details>
     </div>
     <div class="step-card">
