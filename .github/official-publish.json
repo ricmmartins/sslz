@@ -200,6 +200,11 @@
       "reason": "agent link"
     },
     {
+      "pattern": "\\bagent[- ]?(?:generated|plans?)\\b",
+      "flags": "i",
+      "reason": "agent text (agent plans, agent-generated)"
+    },
+    {
       "pattern": "sslz:agent-only",
       "flags": "",
       "reason": "agent-only marker"

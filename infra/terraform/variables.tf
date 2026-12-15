@@ -8,7 +8,7 @@ variable "subscription_id" {
 }
 
 variable "resource_provider_registrations" {
-  description = "AzureRM automatic resource provider registration mode. Manual deployments preserve the AzureRM v4 legacy behavior; approved agent plans set none."
+  description = "AzureRM automatic resource provider registration mode. Manual deployments preserve the AzureRM v4 legacy behavior; set none when the providers are already registered."
   type        = string
   default     = "legacy"
   validation {
@@ -18,7 +18,7 @@ variable "resource_provider_registrations" {
 }
 
 variable "resource_providers_to_register" {
-  description = "Additional Azure resource providers to register automatically. Approved agent plans require an empty list."
+  description = "Additional Azure resource providers to register automatically. Leave empty unless a deployment needs a provider registered here."
   type        = list(string)
   default     = []
 }

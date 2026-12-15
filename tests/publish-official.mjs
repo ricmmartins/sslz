@@ -277,6 +277,36 @@ try {
     assert.equal(git(target, "rev-list", "--count", "HEAD"), "1", "no commit");
   });
 
+  // The repository's own forbidden patterns: agent phrases fail, classic uses of "agent" pass.
+  const realForbidden = JSON.parse(readFileSync(join(repoRoot, ".github", "official-publish.json"), "utf8")).forbidden;
+  const withRealForbidden = () => {
+    const document = JSON.parse(manifest());
+    document.forbidden = realForbidden;
+    return JSON.stringify(document, null, 2);
+  };
+  for (const [index, [file, text]] of [
+    ["infra/variables.tf", 'description = "Approved agent plans require an empty list."\n'],
+    ["docs/classic.md", "# Startup agent generated plans and local parameters\n"],
+    ["docs/classic.md", "Agent-generated parameter files.\n"],
+    ["docs/classic.md", "Review the agent plan first.\n"],
+  ].entries()) {
+    test(`fails on the agent phrase in "${text.trim()}"`, () => {
+      const source = repo(`s-phrase-${index}`, sourceFiles({ ".github/official-publish.json": withRealForbidden(), [file]: text }));
+      const target = repo(`t-phrase-${index}`, officialFiles(), OFFICIAL);
+      const r = run(target, source);
+      assert.notEqual(r.status, 0);
+      assert.match(out(r), new RegExp(`agent text \\(agent plans, agent-generated\\) in ${file.replace(".", "\\.")}:1`));
+      assert.equal(git(target, "rev-list", "--count", "HEAD"), "1", "no commit");
+    });
+  }
+  test("classic uses of agent pass the repository's patterns", () => {
+    const classic = "CI/CD agents, jump boxes. Self-hosted CI/CD agents need outbound. omsagent { enabled = true } oms_agent {}\n";
+    const source = repo("s-classic-agent", sourceFiles({ ".github/official-publish.json": withRealForbidden(), "docs/classic.md": classic }));
+    const target = repo("t-classic-agent", officialFiles(), OFFICIAL);
+    const r = run(target, source);
+    assert.equal(r.status, 0, out(r));
+  });
+
   test("fails when the official copy lacks a marked block", () => {
     const official = officialFiles();
     official["README.md"] = official["README.md"].replace(/<!-- sslz:official:start license -->[\s\S]*<!-- sslz:official:end license -->\n/, "");
