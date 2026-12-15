@@ -45,7 +45,7 @@ resource defenderWorkspace 'Microsoft.Security/workspaceSettings@2017-08-01-prev
   }
 }
 
-// CSPM Free — always enabled
+// CSPM Free: always enabled
 resource defenderCspm 'Microsoft.Security/pricings@2024-01-01' = {
   name: 'CloudPosture'
   properties: {
@@ -53,7 +53,7 @@ resource defenderCspm 'Microsoft.Security/pricings@2024-01-01' = {
   }
 }
 
-// Defender for Servers P2 (Standard) or Free — separate resources to avoid
+// Defender for Servers P2 (Standard) or Free: separate resources to avoid
 // sending subPlan when tier is Free, which the API rejects.
 resource defenderServersStandard 'Microsoft.Security/pricings@2024-01-01' = if (enableDefenderForServers) {
   name: 'VirtualMachines'
@@ -94,7 +94,7 @@ resource defenderOssDatabases 'Microsoft.Security/pricings@2024-01-01' = {
   }
 }
 
-// Defender for Key Vault — cheap, always enable on prod
+// Defender for Key Vault: cheap, always enable on prod
 resource defenderKeyVaultStandard 'Microsoft.Security/pricings@2024-01-01' = if (enableDefenderForKeyVault) {
   name: 'KeyVaults'
   properties: {
@@ -110,7 +110,7 @@ resource defenderKeyVaultFree 'Microsoft.Security/pricings@2024-01-01' = if (!en
   }
 }
 
-// Defender for ARM — detect suspicious control plane activity
+// Defender for ARM: detect suspicious control plane activity
 resource defenderArm 'Microsoft.Security/pricings@2024-01-01' = {
   name: 'Arm'
   properties: {
@@ -119,7 +119,7 @@ resource defenderArm 'Microsoft.Security/pricings@2024-01-01' = {
   }
 }
 
-// Defender for Storage V2 — opt in only when the workload justifies the added cost.
+// Defender for Storage V2: opt in only when the workload justifies the added cost.
 resource defenderStorage 'Microsoft.Security/pricings@2024-01-01' = {
   name: 'StorageAccounts'
   properties: enableDefenderForStorage

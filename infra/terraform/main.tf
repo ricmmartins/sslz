@@ -1,5 +1,5 @@
 # ==============================================================================
-# Startup-Scale Landing Zone (SSLZ) — Terraform Root Module
+# Startup-Scale Landing Zone (SSLZ): Terraform Root Module
 # https://startupscalelanding.zone
 # ==============================================================================
 #
@@ -244,7 +244,7 @@ import {
 }
 
 # securityContacts/default does NOT exist on a clean subscription.
-# On FIRST deploy, leave this import block commented out — Terraform will create it.
+# On FIRST deploy, leave this import block commented out: Terraform will create it.
 # If you get "already exists" errors on subsequent deploys, uncomment this block
 # to adopt the existing resource into Terraform state.
 # import {
@@ -285,7 +285,7 @@ module "policy" {
 }
 
 # ==============================================================================
-# Activity Log — Diagnostic Setting (immediate, not waiting for DINE policy)
+# Activity Log: Diagnostic Setting (immediate, not waiting for DINE policy)
 # ==============================================================================
 
 resource "azurerm_monitor_diagnostic_setting" "activity_log" {

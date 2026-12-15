@@ -107,7 +107,7 @@ def add_table(slide, left, top, width, height, rows, col_widths=None):
 
 
 # ============================================================
-# SLIDE 1 — Title
+# SLIDE 1: Title
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])  # Blank
 set_slide_bg(slide, BG_DARK)
@@ -119,7 +119,7 @@ add_textbox(slide, Inches(1), Inches(1.8), Inches(11), Inches(1.2),
             "Startup-Scale Landing Zone", 44, WHITE, True, PP_ALIGN.LEFT)
 
 add_textbox(slide, Inches(1), Inches(3.0), Inches(11), Inches(0.8),
-            "Get Azure right from day one — without the enterprise overhead", 24, LIGHT_GRAY, False, PP_ALIGN.LEFT)
+            "Get Azure right from day one, without the enterprise overhead", 24, LIGHT_GRAY, False, PP_ALIGN.LEFT)
 
 # Divider line
 add_shape_bg(slide, Inches(1), Inches(4.2), Inches(2), Inches(0.04), ACCENT_BLUE)
@@ -139,7 +139,7 @@ slide.notes_slide.notes_text_frame.text = (
 
 
 # ============================================================
-# SLIDE 2 — The Gap I Identified
+# SLIDE 2: The Gap I Identified
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -162,19 +162,19 @@ add_table(slide, Inches(0.8), Inches(1.5), Inches(11.5), Inches(2.8),
 # Highlight box
 card = add_shape_bg(slide, Inches(0.8), Inches(5.0), Inches(11.5), Inches(1.2), RGBColor(0x00, 0x2B, 0x4E), 0.02)
 add_textbox(slide, Inches(1.2), Inches(5.15), Inches(10.5), Inches(1.0),
-            "💡 The real competitor isn't ALZ — it's zero governance.", 26, ACCENT_TEAL, True, PP_ALIGN.LEFT)
+            "💡 The real competitor isn't ALZ. It's zero governance.", 26, ACCENT_TEAL, True, PP_ALIGN.LEFT)
 
 slide.notes_slide.notes_text_frame.text = (
-    "Don't bash existing ALZ — it's great for its audience. Emphasize the GAP, not a flaw.\n\n"
+    "Don't bash existing ALZ: it's great for its audience. Emphasize the GAP, not a flaw.\n\n"
     "Key insight: \"The competition for startups isn't ALZ vs SSLZ. It's governance vs NO governance. "
     "Most startups choose nothing.\"\n\n"
-    "Mention the CAF Terraform module entering extended support — this is timely.\n"
+    "Mention the CAF Terraform module entering extended support: this is timely.\n"
     "Pause and let them absorb the table. The visual contrast is powerful."
 )
 
 
 # ============================================================
-# SLIDE 3 — What Startups Actually Do
+# SLIDE 3: What Startups Actually Do
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -184,7 +184,7 @@ add_textbox(slide, Inches(0.8), Inches(0.4), Inches(11), Inches(0.8),
             "What Startups Actually Do Today", 36, WHITE, True)
 
 add_textbox(slide, Inches(0.8), Inches(1.4), Inches(11), Inches(0.5),
-            "Two paths — both wrong:", 22, LIGHT_GRAY, False)
+            "Two paths, both wrong:", 22, LIGHT_GRAY, False)
 
 # Path A card
 add_shape_bg(slide, Inches(0.8), Inches(2.1), Inches(5.4), Inches(2.5), BG_CARD, 0.02)
@@ -215,13 +215,13 @@ add_textbox(slide, Inches(1.2), Inches(5.35), Inches(10.5), Inches(1.0),
 
 slide.notes_slide.notes_text_frame.text = (
     "This is the emotional slide. Make it real with customer anecdotes.\n\n"
-    "\"I've seen this pattern dozens of times working with startups — they skip governance, "
+    "\"I've seen this pattern dozens of times working with startups: they skip governance, "
     "then six months later they're scrambling when an enterprise customer sends a security questionnaire.\""
 )
 
 
 # ============================================================
-# SLIDE 4 — The Solution: SSLZ
+# SLIDE 4: The Solution: SSLZ
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -234,8 +234,8 @@ add_textbox(slide, Inches(0.8), Inches(1.3), Inches(11), Inches(0.6),
             "A deployable, opinionated Azure Landing Zone that ships in < 1 hour", 22, ACCENT_TEAL, False)
 
 features = [
-    ("1 Management Group, 2 Subscriptions", "Prod + Non-Prod — that's it. No six-layer hierarchy."),
-    ("Security built-in", "Defender, RBAC groups, NSG deny-all defaults, policy enforcement — all automated."),
+    ("1 Management Group, 2 Subscriptions", "Prod + Non-Prod: that's it. No six-layer hierarchy."),
+    ("Security built-in", "Defender, RBAC groups, NSG deny-all defaults, policy enforcement: all automated."),
     ("Cost controls from day one", "Budget alerts at 50/80/100%. Mandatory tagging. No exceptions."),
     ("Explicit graduation path", "Step-by-step guide to migrate to full ALZ when you're ready."),
 ]
@@ -253,18 +253,18 @@ for i, (title, desc) in enumerate(features):
                 desc, 15, LIGHT_GRAY, False)
 
 add_textbox(slide, Inches(0.8), Inches(6.5), Inches(11), Inches(0.5),
-            "Target: Teams of 5–50 engineers  |  Pre-seed to Series A  |  No platform team", 16, MID_GRAY, False)
+            "Target: Teams of 5 to 50 engineers  |  Pre-seed to Series A  |  No platform team", 16, MID_GRAY, False)
 
 slide.notes_slide.notes_text_frame.text = (
     "Key emphasis: UNDER 1 HOUR to deploy. Say it clearly.\n\n"
     "\"This isn't a whitepaper or a reference architecture. It's a git clone + az deployment sub create and you're done.\"\n\n"
-    "If they ask about scale: \"The graduation guide is explicit — here's when you outgrow it, "
+    "If they ask about scale: \"The graduation guide is explicit: here's when you outgrow it, "
     "and here's exactly how to move to full ALZ.\""
 )
 
 
 # ============================================================
-# SLIDE 5 — Architecture
+# SLIDE 5: Architecture
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -302,22 +302,22 @@ add_multiline_textbox(slide, Inches(7.0), Inches(2.2), Inches(5.3), Inches(3.0),
     ("  snet-shared   10.0.24.0/24   251 IPs", 14, LIGHT_GRAY, False, PP_ALIGN.LEFT),
 ], font_name="Cascadia Code")
 
-# Bottom callout — what's NOT here
+# Bottom callout: what's NOT here
 add_shape_bg(slide, Inches(0.8), Inches(5.8), Inches(11.7), Inches(1.0), RGBColor(0x3A, 0x1A, 0x00), 0.02)
 add_textbox(slide, Inches(1.2), Inches(5.9), Inches(10.8), Inches(0.8),
             "No hub VNet  •  No Azure Firewall ($900+/mo)  •  No VNet peering  •  Each subscription is self-contained", 18, ACCENT_ORANGE, True)
 
 slide.notes_slide.notes_text_frame.text = (
     "Walk through the diagram. Emphasize what's NOT there:\n"
-    "\"No hub VNet — that's $1,500/mo minimum. Startups don't need it until hybrid connectivity.\"\n"
-    "\"No Azure Firewall — $900+/mo. NSGs handle 95% of startup networking use cases for free.\"\n\n"
+    "\"No hub VNet: that's $1,500/mo minimum. Startups don't need it until hybrid connectivity.\"\n"
+    "\"No Azure Firewall: $900+/mo. NSGs handle 95% of startup networking use cases for free.\"\n\n"
     "If asked about security without a firewall: \"NSGs provide L3/L4 filtering. For most startups with "
     "a single workload in a single region, that's sufficient.\""
 )
 
 
 # ============================================================
-# SLIDE 6 — What Ships Out of the Box
+# SLIDE 6: What Ships Out of the Box
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -341,7 +341,7 @@ add_table(slide, Inches(0.8), Inches(1.5), Inches(11.5), Inches(4.5),
 )
 
 slide.notes_slide.notes_text_frame.text = (
-    "Move through this quickly — it's a reference slide.\n\n"
+    "Move through this quickly: it's a reference slide.\n\n"
     "Highlight: Defender CSPM is free. Servers P2 on prod only.\n"
     "Workload Identity Federation: No secrets to store, rotate, or commit.\n"
     "Policy in Audit mode, not Deny: \"Don't block legitimate deployments on day one.\""
@@ -349,7 +349,7 @@ slide.notes_slide.notes_text_frame.text = (
 
 
 # ============================================================
-# SLIDE 7 — Startup Archetypes
+# SLIDE 7: Startup Archetypes
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -359,13 +359,13 @@ add_textbox(slide, Inches(0.8), Inches(0.4), Inches(11), Inches(0.8),
             "Built for Real Startup Archetypes", 36, WHITE, True)
 
 add_textbox(slide, Inches(0.8), Inches(1.3), Inches(11), Inches(0.5),
-            "Three production-grade example architectures — full Bicep + Terraform implementations", 18, LIGHT_GRAY, False)
+            "Three production-grade example architectures: full Bicep + Terraform implementations", 18, LIGHT_GRAY, False)
 
 archetypes = [
     ("SaaS Startup", "Container Apps + Azure SQL\nElastic Pool + Redis + Key Vault",
      "Multi-tenant, shared schema,\nscale-to-zero in non-prod", ACCENT_BLUE),
     ("AI Startup", "AKS + GPU Spot Pools +\nAzure OpenAI + Blob + Redis",
-     "60–90% GPU savings with Spot,\nKEDA autoscaling", ACCENT_TEAL),
+     "60 to 90% GPU savings with Spot,\nKEDA autoscaling", ACCENT_TEAL),
     ("API-First Startup", "App Service + API Management\n+ Cosmos DB + App Insights",
      "Pay-per-call APIM, deployment\nslots, zero-downtime swaps", ACCENT_GREEN),
 ]
@@ -395,7 +395,7 @@ slide.notes_slide.notes_text_frame.text = (
 
 
 # ============================================================
-# SLIDE 8 — Traction & Blog
+# SLIDE 8: Traction & Blog
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -454,7 +454,7 @@ add_multiline_textbox(slide, Inches(7.2), Inches(5.0), Inches(5), Inches(1.5), [
 # Bottom bar
 add_shape_bg(slide, Inches(0.8), Inches(6.6), Inches(11.7), Inches(0.5), RGBColor(0x00, 0x2B, 0x4E), 0.01)
 add_textbox(slide, Inches(1.0), Inches(6.63), Inches(11), Inches(0.4),
-            "🌐 startupscalelanding.zone  —  Custom domain, Jekyll site, polished & production-ready", 15, ACCENT_TEAL, False)
+            "🌐 startupscalelanding.zone: Custom domain, Jekyll site, polished & production-ready", 15, ACCENT_TEAL, False)
 
 slide.notes_slide.notes_text_frame.text = (
     "This is your credibility slide. Deliver the numbers with confidence.\n\n"
@@ -467,7 +467,7 @@ slide.notes_slide.notes_text_frame.text = (
 
 
 # ============================================================
-# SLIDE 9 — Design Principles
+# SLIDE 9: Design Principles
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -515,14 +515,14 @@ for i, (num, title, desc, color) in enumerate(principles):
 
 slide.notes_slide.notes_text_frame.text = (
     "Spend 30 seconds on each principle.\n\n"
-    "\"Opinionated\" — Startups don't have time for 'it depends.'\n"
-    "\"Reversible\" — Nothing paints you into a corner.\n"
-    "\"Honest\" — We don't claim enterprise-grade."
+    "\"Opinionated\": Startups don't have time for 'it depends.'\n"
+    "\"Reversible\": Nothing paints you into a corner.\n"
+    "\"Honest\": We don't claim enterprise-grade."
 )
 
 
 # ============================================================
-# SLIDE 10 — Founders Hub Integration Vision
+# SLIDE 10: Founders Hub Integration Vision
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -573,13 +573,13 @@ slide.notes_slide.notes_text_frame.text = (
     "But there's no guidance on HOW to set up Azure properly.\"\n\n"
     "\"SSLZ fills that gap. It's the Day 0 playbook.\"\n\n"
     "Be specific: \"I'm proposing we link SSLZ from Founders Hub onboarding as a recommended resource. "
-    "Not mandatory — recommended.\"\n\n"
+    "Recommended, not mandatory.\"\n\n"
     "\"This is complementary to ALZ, not competitive. It's the on-ramp.\""
 )
 
 
 # ============================================================
-# SLIDE 11 — Why This Matters for the Org
+# SLIDE 11: Why This Matters for the Org
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -620,7 +620,7 @@ slide.notes_slide.notes_text_frame.text = (
 
 
 # ============================================================
-# SLIDE 12 — The Ask
+# SLIDE 12: The Ask
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -658,7 +658,7 @@ slide.notes_slide.notes_text_frame.text = (
 
 
 # ============================================================
-# SLIDE 13 — Timeline & Next Steps
+# SLIDE 13: Timeline & Next Steps
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -689,13 +689,13 @@ for i, (action, status, color) in enumerate(steps):
                 status, 16, color, True)
 
 slide.notes_slide.notes_text_frame.text = (
-    "Walk through quickly. The checkmarks build credibility — you've already done the hard work.\n\n"
+    "Walk through quickly. The checkmarks build credibility: you've already done the hard work.\n\n"
     "\"The solution is built and published. Now I need org support to drive integration.\""
 )
 
 
 # ============================================================
-# SLIDE 14 — Close
+# SLIDE 14: Close
 # ============================================================
 slide = prs.slides.add_slide(prs.slide_layouts[6])
 set_slide_bg(slide, BG_DARK)
@@ -712,13 +712,13 @@ add_shape_bg(slide, Inches(4.5), Inches(3.8), Inches(4), Inches(0.04), ACCENT_BL
 add_multiline_textbox(slide, Inches(1), Inches(4.3), Inches(11.333), Inches(2.0), [
     ("🔗  startupscalelanding.zone", 22, ACCENT_BLUE, False, PP_ALIGN.CENTER),
     ("📦  github.com/ricmmartins/sslz", 22, LIGHT_GRAY, False, PP_ALIGN.CENTER),
-    ("📝  Startups at Microsoft Blog — 38 articles, ~190K views", 20, MID_GRAY, False, PP_ALIGN.CENTER),
+    ("📝  Startups at Microsoft Blog: 38 articles, ~190K views", 20, MID_GRAY, False, PP_ALIGN.CENTER),
 ])
 
 # Quote
 add_shape_bg(slide, Inches(2), Inches(5.8), Inches(9), Inches(0.9), BG_CARD, 0.02)
 add_textbox(slide, Inches(2.3), Inches(5.9), Inches(8.5), Inches(0.7),
-            "\"For startups, the alternative isn't ALZ — it's usually no governance at all.\"", 20, ACCENT_TEAL, True, PP_ALIGN.CENTER)
+            "\"For startups, the alternative isn't ALZ. It's usually no governance at all.\"", 20, ACCENT_TEAL, True, PP_ALIGN.CENTER)
 
 slide.notes_slide.notes_text_frame.text = (
     "End strong and circle back to ownership.\n\n"

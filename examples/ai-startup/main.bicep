@@ -116,7 +116,7 @@ resource aks 'Microsoft.ContainerService/managedClusters@2024-09-01' = {
   }
 }
 
-// GPU node pool — separate resource for independent scaling
+// GPU node pool: separate resource for independent scaling
 resource gpuNodePool 'Microsoft.ContainerService/managedClusters/agentPools@2024-09-01' = {
   parent: aks
   name: 'gpu'
@@ -204,7 +204,7 @@ resource openai 'Microsoft.CognitiveServices/accounts@2024-04-01-preview' = {
   properties: {
     // Public access is disabled for security. In production, deploy a Private
     // Endpoint so AKS pods can reach OpenAI over the VNet. Without a PE,
-    // the service is unreachable — add one or change to 'Enabled' with IP rules.
+    // the service is unreachable: add one or change to 'Enabled' with IP rules.
     publicNetworkAccess: 'Disabled'
     customSubDomainName: 'oai-${appName}-${environment}'
   }
@@ -227,7 +227,7 @@ resource gpt4o 'Microsoft.CognitiveServices/accounts/deployments@2024-04-01-prev
 }
 
 // ============================================================================
-// Blob Storage — models, datasets, outputs
+// Blob Storage: models, datasets, outputs
 // ============================================================================
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
@@ -262,7 +262,7 @@ resource datasetsContainer 'Microsoft.Storage/storageAccounts/blobServices/conta
 }
 
 // ============================================================================
-// Redis — inference caching
+// Redis: inference caching
 // ============================================================================
 
 resource redis 'Microsoft.Cache/redis@2024-03-01' = {
@@ -282,7 +282,7 @@ resource redis 'Microsoft.Cache/redis@2024-03-01' = {
 }
 
 // ============================================================================
-// Diagnostic Settings — send audit logs to Log Analytics
+// Diagnostic Settings: send audit logs to Log Analytics
 // ============================================================================
 
 resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' existing = {

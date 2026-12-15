@@ -41,7 +41,7 @@ session scratchpad that has since been cleared, so this report gives totals rath
 
 | | 1. Greenfield | 2. Migration (from AWS) | 3. Dual-cloud (Google Cloud) | x. No target |
 |---|---|---|---|---|
-| Guides read first (calls 1–4) | `first-plan.md`, `journeys/new-foundation.md`, `command-shapes.md`, `entry-points.md` | `first-plan.md`, `command-shapes.md`, `entry-points.md`, `journeys/migration.md` | `first-plan.md`, `journeys/dual-cloud.md`, `command-shapes.md`, `entry-points.md` | `command-shapes.md`, `entry-points.md`, `first-plan.md`, `journeys/existing-azure.md` |
+| Guides read first (calls 1 to 4) | `first-plan.md`, `journeys/new-foundation.md`, `command-shapes.md`, `entry-points.md` | `first-plan.md`, `command-shapes.md`, `entry-points.md`, `journeys/migration.md` | `first-plan.md`, `journeys/dual-cloud.md`, `command-shapes.md`, `entry-points.md` | `command-shapes.md`, `entry-points.md`, `first-plan.md`, `journeys/existing-azure.md` |
 | Architecture review | n/a | Recorded (C4) | Recorded (C4) | n/a |
 | Regional plan (production) | `blocked`: 0 DDSv5 vCPUs available, 12 required; `limitedBy` correct | `blocked`: same quota | `blocked`: same quota | n/a |
 | Regional plan (non-production) | Central US passes (12 of 12, an exact fit). Not shown to the founder by default (B3-7) | n/a | n/a | n/a |
@@ -112,7 +112,7 @@ Status: **D5** = fixed in Phase D5; **D6** = moved to Phase D6 (changes under `i
 | B3-2 | Medium | The IaC input fixes Defender for Resource Manager to on, but the startup input and workload planner accepted "off"; the conflict surfaced only at generation | **D5**: refused at the startup input (schema and writer) and the workload planner, with the reason |
 | B3-3 | Medium | The migration and CI/CD planners need Azure target evidence for resources that do not exist yet, with no collector and no warning up front | **D5** (warning): the migration journey now says so first. **Open** (follow-up): a collector or proposal for target evidence |
 | B3-4 | Medium | The connectivity input needs sha256 integrity digests and no entry point computed them | **D5**: `startup-connectivity-digest.mjs` computes them from the founder's files |
-| B3-5 | Low | The regional input requires a recovery-region cost estimate, so the agent wrote a labelled 0–0 placeholder | Open |
+| B3-5 | Low | The regional input requires a recovery-region cost estimate, so the agent wrote a labelled 0 to 0 placeholder | Open |
 | B3-6 | Low | `command-shapes.md` forbade pipes, but the input writer took answers only on stdin | **D5**: `--answers '<json>'` and `--answers-file`; the guide uses them and forbids piping |
 | B3-7 | Low | The regional planner defaults to production; the non-production plan was never shown | **D5** (guide): run and report both environments. The default is unchanged |
 | B3-8 | Low | An invalid AKS ingress decision (missing probe source) is reported as `architecture-review` | Open |

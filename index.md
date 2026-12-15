@@ -7,7 +7,7 @@ description: "A compact Azure landing zone sample and reference implementation f
 <section class="hero">
   <a href="{{ site.github_repo }}" class="hero-badge" target="_blank" rel="noopener">Open Source on GitHub</a>
   <h1>Startup-Scale Landing Zone</h1>
-  <p class="tagline">A compact, opinionated Azure landing zone sample for startups and digital-native teams. Built for companies with 5–50 engineers. Review, test, and adapt it to your organization's requirements before use.</p>
+  <p class="tagline">A compact, opinionated Azure landing zone sample for startups and digital-native teams. Built for companies with 5 to 50 engineers. Review, test, and adapt it to your organization's requirements before use.</p>
   <div class="hero-ctas">
     <a href="#quick-start" class="btn btn-primary">Quick Start</a>
     <a href="{{ site.github_repo }}" class="btn btn-secondary" target="_blank" rel="noopener">View on GitHub</a>
@@ -35,7 +35,7 @@ description: "A compact Azure landing zone sample and reference implementation f
       </div>
       <div class="tldr-line">
         <span class="tldr-prompt">3</span>
-        <div><strong>Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.</strong> Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.</div>
+        <div><strong>Enable Defender for Cloud CSPM (free) + Defender for Servers on prod only (P2 by default, P1 optional).</strong> Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.</div>
       </div>
       <div class="tldr-line">
         <span class="tldr-prompt">4</span>
@@ -97,7 +97,7 @@ description: "A compact Azure landing zone sample and reference implementation f
     </div>
   </div>
   <div class="callout-warning">
-    <strong>⚠️ Important:</strong> This project is <strong>not</strong> a replacement or competitor to <a href="https://aka.ms/alz">Azure Landing Zones (ALZ)</a> or the <a href="https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch">Trey Research</a> small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A). It fits teams of 5–50 engineers, and the sweet spot is 5–15 engineers with no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit <a href="/docs/graduation-guide">graduation guide</a> for when they're ready to evolve into the full ALZ architecture.
+    <strong>⚠️ Important:</strong> This project is <strong>not</strong> a replacement or competitor to <a href="https://aka.ms/alz">Azure Landing Zones (ALZ)</a> or the <a href="https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch">Trey Research</a> small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A). It fits teams of 5 to 50 engineers, and the sweet spot is 5 to 15 engineers with no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit <a href="/docs/graduation-guide">graduation guide</a> for when they're ready to evolve into the full ALZ architecture.
   </div>
 </section>
 
@@ -164,7 +164,7 @@ description: "A compact Azure landing zone sample and reference implementation f
           </div>
         </div>
         <div class="net-no-peering">
-          <span>No VNet peering &mdash; each subscription is self-contained</span>
+          <span>No VNet peering: each subscription is self-contained</span>
         </div>
       </div>
     </div>
@@ -234,7 +234,7 @@ cd ../../../..</code></pre>
       <div class="step-number">3</div>
       <h3>Deploy</h3>
       <span class="step-time">20 min</span>
-      <p>Deploy the landing zone — policies, networking, monitoring, Defender for Cloud, and budgets. Copy the parameter file, edit with your values, preview with what-if/plan, then deploy.</p>
+      <p>Deploy the landing zone: policies, networking, monitoring, Defender for Cloud, and budgets. Copy the parameter file, edit with your values, preview with what-if/plan, then deploy.</p>
       <div class="callout-warning">
         <p><strong>Bicep: before you deploy, change <code>budgetStartDate</code>.</strong> The example file ships with a past date. Set it to the first day of the month you deploy: <code>YYYY-MM-01T00:00:00Z</code>. A past or mid-month date makes the budget deployment fail. Terraform: leave <code>budget_start_date</code> out and it uses the first day of the current month automatically.</p>
       </div>
@@ -372,7 +372,7 @@ az network nsg list --query "[].name" -o tsv</code></pre>
           <span class="timeline-badge">30 min</span>
         </div>
         <ul>
-          <li>Run <a href="https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-to-subscription" target="_blank" rel="noopener">Bicep</a> or <a href="https://learn.microsoft.com/azure/developer/terraform/overview" target="_blank" rel="noopener">Terraform</a> deployment — see <a href="#quick-start">Step 3</a> above</li>
+          <li>Run <a href="https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-to-subscription" target="_blank" rel="noopener">Bicep</a> or <a href="https://learn.microsoft.com/azure/developer/terraform/overview" target="_blank" rel="noopener">Terraform</a> deployment: see <a href="#quick-start">Step 3</a> above</li>
           <li>Verify resources in <a href="https://portal.azure.com" target="_blank" rel="noopener">Azure Portal</a></li>
         </ul>
       </div>
@@ -433,7 +433,7 @@ az network nsg list --query "[].name" -o tsv</code></pre>
       <span class="check-icon">&#10003;</span>
       <div>
         <h3>Security</h3>
-        <p>Defender for Cloud CSPM, Defender for Servers P2 (prod), MFA via Security Defaults</p>
+        <p>Defender for Cloud CSPM, Defender for Servers on prod (P2 by default, P1 optional), MFA via Security Defaults</p>
       </div>
     </div>
     <div class="included-card">
@@ -458,30 +458,31 @@ az network nsg list --query "[].name" -o tsv</code></pre>
   <p class="section-subtitle">Enterprise components you should add later when needed.</p>
   <div class="not-included-list">
     <div class="not-included-item">
-      <span class="dash-icon">&ndash;</span>
+      <span class="dash-icon">&minus;</span>
       <div><strong>Hub VNet + Azure Firewall</strong> <span class="trigger">Add when hybrid connectivity or centralized egress control required</span></div>
     </div>
     <div class="not-included-item">
-      <span class="dash-icon">&ndash;</span>
+      <span class="dash-icon">&minus;</span>
       <div><strong>ExpressRoute / VPN Gateway</strong> <span class="trigger">Add when on-prem connectivity needed</span></div>
     </div>
     <div class="not-included-item">
-      <span class="dash-icon">&ndash;</span>
+      <span class="dash-icon">&minus;</span>
       <div><strong>Multiple MG layers</strong> <span class="trigger">Add when 5+ subscriptions with different policy needs</span></div>
     </div>
     <div class="not-included-item">
-      <span class="dash-icon">&ndash;</span>
+      <span class="dash-icon">&minus;</span>
       <div><strong>Private DNS Zones at scale</strong> <span class="trigger">Add when 3+ PaaS services using Private Endpoints across VNets</span></div>
     </div>
     <div class="not-included-item">
-      <span class="dash-icon">&ndash;</span>
+      <span class="dash-icon">&minus;</span>
       <div><strong>Advanced Conditional Access</strong> <span class="trigger">Add when 30+ Azure users or regulated customer data</span></div>
     </div>
     <div class="not-included-item">
-      <span class="dash-icon">&ndash;</span>
+      <span class="dash-icon">&minus;</span>
       <div><strong>PIM (Privileged Identity Management)</strong> <span class="trigger">Add when you need just-in-time admin access (Series B+)</span></div>
     </div>
   </div>
+  <p class="section-subtitle"><strong>Connecting a VPN or peering?</strong> The <code>VirtualNetwork</code> service tag then includes the remote ranges, so the NSGs admit the whole remote network. Set <code>remoteNetworkPrefixes</code> (Terraform: <code>remote_network_prefixes</code>) to deny them, and list the flows you allow in <code>remoteNetworkAllowedOutbound</code>. See <a href="{{ '/docs/networking' | relative_url }}#the-virtualnetwork-tag-includes-vpn-and-peered-ranges">the VirtualNetwork tag</a>.</p>
   <p style="text-align: center; margin-top: 2rem;">
     <a href="{{ '/docs/graduation-guide' | relative_url }}" class="btn btn-primary">Graduation Guide</a>
   </p>

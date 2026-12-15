@@ -1,19 +1,19 @@
-# SSLZ — Startup-Scale Landing Zone
+# SSLZ: Startup-Scale Landing Zone
 ## Presentation for Ravi, Bhaskar & Amit | April 2, 2026
 
 ---
 
-## SLIDE 1 — Title
+## SLIDE 1: Title
 
 **Startup-Scale Landing Zone (SSLZ)**
-*Get Azure right from day one — without the enterprise overhead*
+*Get Azure right from day one, without the enterprise overhead*
 
 Ricardo Martins | April 2, 2026
 startupscalelanding.zone
 
 ---
 
-## SLIDE 2 — The Gap I Identified
+## SLIDE 2: The Gap I Identified
 
 **The problem:**
 
@@ -24,11 +24,11 @@ startupscalelanding.zone
 | CAF Terraform Module                | Enterprise-scoped, entering extended support (archived Aug 2026) |
 | **Nothing**                         | **Most startups just skip governance entirely**        |
 
-**The real competitor isn't ALZ — it's zero governance.**
+**The real competitor isn't ALZ. It's zero governance.**
 
 ---
 
-## SLIDE 3 — What Startups Actually Do Today
+## SLIDE 3: What Startups Actually Do Today
 
 Two paths, both wrong:
 
@@ -42,20 +42,20 @@ Two paths, both wrong:
 
 ---
 
-## SLIDE 4 — The Solution I Built: SSLZ
+## SLIDE 4: The Solution I Built: SSLZ
 
 **A deployable, opinionated Azure Landing Zone that ships in < 1 hour**
 
-- **1 Management Group, 2 Subscriptions** (Prod + Non-Prod) — that's it
-- **Security built-in** — Defender, RBAC groups, NSG deny-all, policy enforcement
-- **Cost controls from day one** — Budget alerts at 50/80/100%, mandatory tagging
-- **Explicit graduation path** — Step-by-step guide to migrate to full ALZ when ready
+- **1 Management Group, 2 Subscriptions** (Prod + Non-Prod): that's it
+- **Security built-in**: Defender, RBAC groups, NSG deny-all, policy enforcement
+- **Cost controls from day one**: Budget alerts at 50/80/100%, mandatory tagging
+- **Explicit graduation path**: Step-by-step guide to migrate to full ALZ when ready
 
-Target: Teams of 5–50 engineers | Pre-seed to Series A | No platform team
+Target: Teams of 5 to 50 engineers | Pre-seed to Series A | No platform team
 
 ---
 
-## SLIDE 5 — Architecture (Keep It Simple)
+## SLIDE 5: Architecture (Keep It Simple)
 
 ```
 Tenant Root Group
@@ -75,7 +75,7 @@ Each subscription is self-contained. **Add complexity only when you need it.**
 
 ---
 
-## SLIDE 6 — What Ships Out of the Box
+## SLIDE 6: What Ships Out of the Box
 
 | Component              | What's Deployed                                                    |
 |------------------------|--------------------------------------------------------------------|
@@ -89,7 +89,7 @@ Each subscription is self-contained. **Add complexity only when you need it.**
 
 ---
 
-## SLIDE 7 — Built for Real Startup Archetypes
+## SLIDE 7: Built for Real Startup Archetypes
 
 Three detailed example architectures (Bicep + Terraform):
 
@@ -103,7 +103,7 @@ Each includes deployment instructions, realistic cost estimates, and scaling gui
 
 ---
 
-## SLIDE 8 — Project Traction & Metrics
+## SLIDE 8: Project Traction & Metrics
 
 **Repository:**
 - Agent-aware delivery tracked through merged PR #29
@@ -117,14 +117,14 @@ Each includes deployment instructions, realistic cost estimates, and scaling gui
 - **38 articles** published on TechCommunity
 - **189,273 total views** across all posts
 - ⭐ Top posts:
-  - "From Zero to Hero with Azure Landing Zones" — **42,558 views**
-  - "Demystifying Microsoft Entra ID, Tenants & Subscriptions" — **35,159 views**
-  - "Key Architectural Differences Between AWS and Azure" — **25,081 views**
+  - "From Zero to Hero with Azure Landing Zones": **42,558 views**
+  - "Demystifying Microsoft Entra ID, Tenants & Subscriptions": **35,159 views**
+  - "Key Architectural Differences Between AWS and Azure": **25,081 views**
 - Topics span Landing Zones, Identity, Networking, AKS, Monitoring, Cost Optimization & more
 
 ---
 
-## SLIDE 9 — Design Principles
+## SLIDE 9: Design Principles
 
 Three rules behind every SSLZ decision:
 
@@ -139,7 +139,7 @@ Three rules behind every SSLZ decision:
 
 ---
 
-## SLIDE 10 — The Founders Hub Integration Vision
+## SLIDE 10: The Founders Hub Integration Vision
 
 **Where SSLZ fits in the Founders Hub journey:**
 
@@ -166,7 +166,7 @@ Gets Azure credits + benefits
 
 ---
 
-## SLIDE 11 — Why This Matters for the Org
+## SLIDE 11: Why This Matters for the Org
 
 | Metric                          | Impact                                                    |
 |---------------------------------|-----------------------------------------------------------|
@@ -177,16 +177,16 @@ Gets Azure credits + benefits
 
 ---
 
-## SLIDE 12 — What I'm Asking For
+## SLIDE 12: What I'm Asking For
 
 1. **Endorsement** to position SSLZ as a Founders Hub recommended resource
 2. **Collaboration** with the Founders Hub team on onboarding integration
 3. **Feedback** on the graduation path alignment with ALZ team's vision
-4. **Visibility** — share with startup-facing field teams as a recommended starting point
+4. **Visibility**: share with startup-facing field teams as a recommended starting point
 
 ---
 
-## SLIDE 13 — Timeline & Next Steps
+## SLIDE 13: Timeline & Next Steps
 
 | Action                                          | Status          |
 |-------------------------------------------------|-----------------|
@@ -201,12 +201,12 @@ Gets Azure credits + benefits
 
 ---
 
-## SLIDE 14 — Close
+## SLIDE 14: Close
 
 **I identified the gap. I built the solution. Now let's drive it into the org.**
 
 🔗 **startupscalelanding.zone**
 📝 **github.com/ricmmartins/sslz**
-📰 **Startups at Microsoft Blog** — 38 articles, ~190K views
+📰 **Startups at Microsoft Blog**: 38 articles, ~190K views
 
-*"For startups, the alternative isn't ALZ — it's usually no governance at all."*
+*"For startups, the alternative isn't ALZ. It's usually no governance at all."*

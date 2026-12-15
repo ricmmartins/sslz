@@ -40,11 +40,11 @@ if command -v az &>/dev/null; then
   if AZ_VERSION=$(az version --query '"azure-cli"' -o tsv 2>/dev/null) && [[ -n "$AZ_VERSION" ]]; then
     pass "Azure CLI $AZ_VERSION"
   else
-    fail "Azure CLI version check failed — repair the CLI installation before proceeding"
+    fail "Azure CLI version check failed: repair the CLI installation before proceeding"
     exit 1
   fi
 else
-  fail "Azure CLI not found — install from https://aka.ms/install-azure-cli"
+  fail "Azure CLI not found: install from https://aka.ms/install-azure-cli"
   exit 1
 fi
 
@@ -62,9 +62,9 @@ if command -v terraform &>/dev/null; then
     fail "Terraform ${TF_VERSION:-unknown} is below minimum 1.8.0"
   fi
 elif [[ "$TOOL" == "terraform" ]]; then
-  fail "Terraform not found — required for --tool terraform"
+  fail "Terraform not found: required for --tool terraform"
 else
-  warn "Terraform not found — install from https://terraform.io/downloads (only needed for Terraform option)"
+  warn "Terraform not found: install from https://terraform.io/downloads (only needed for Terraform option)"
 fi
 
 # Bicep
@@ -73,9 +73,9 @@ if command -v az &>/dev/null; then
     BICEP_VERSION=$(az bicep version --only-show-errors 2>&1 | grep -oE '[0-9]+\.[0-9.]+' | head -1)
     pass "Bicep CLI $BICEP_VERSION"
   elif [[ "$TOOL" == "bicep" ]]; then
-    fail "Bicep CLI not installed — run: az bicep install"
+    fail "Bicep CLI not installed. Run: az bicep install"
   else
-    warn "Bicep CLI not installed — run: az bicep install"
+    warn "Bicep CLI not installed. Run: az bicep install"
   fi
 fi
 
@@ -83,7 +83,7 @@ fi
 if command -v tflint &>/dev/null; then
   pass "tflint $(tflint --version 2>&1 | grep -oE '[0-9]+\.[0-9.]+' | head -1)"
 else
-  warn "tflint not found (optional) — install from https://github.com/terraform-linters/tflint"
+  warn "tflint not found (optional): install from https://github.com/terraform-linters/tflint"
 fi
 
 echo ""
@@ -97,7 +97,7 @@ if az account show &>/dev/null; then
   pass "Subscription: $SUBSCRIPTION_ID"
   pass "Tenant:       $TENANT_ID"
 else
-  fail "Not logged in to Azure — run: az login"
+  fail "Not logged in to Azure. Run: az login"
 fi
 
 echo ""
@@ -120,7 +120,7 @@ if az account show &>/dev/null; then
     if [[ "$STATE" == "Registered" ]]; then
       pass "$provider"
     else
-      fail "$provider is $STATE — run: az provider register --namespace $provider"
+      fail "$provider is $STATE. Run: az provider register --namespace $provider"
     fi
   done
 else
@@ -135,14 +135,14 @@ if az account show &>/dev/null; then
   if az group list --query "[0].name" -o tsv &>/dev/null; then
     pass "Can list resource groups (read access only)"
   else
-    fail "Cannot list resource groups — insufficient permissions"
+    fail "Cannot list resource groups: insufficient permissions"
   fi
 
   # Check if we can read policy assignments
   if az policy assignment list --query "[0].name" -o tsv &>/dev/null; then
     pass "Can read policy assignments"
   else
-    fail "Cannot read policy assignments — resolve access before reviewing the deployment"
+    fail "Cannot read policy assignments: resolve access before reviewing the deployment"
   fi
 fi
 

@@ -115,6 +115,9 @@ jobs:
       - name: Check generated Claude Code and Codex adapters
         run: node scripts/generate-agent-adapters.mjs --check
 
+      - name: Check for em and en dashes in tracked text files
+        run: node tests/no-em-en-dashes.mjs
+
       - name: Validate SSLZ Agent profile and journeys
         run: node tests/sslz-agent.mjs
 
@@ -310,28 +313,32 @@ jobs:
         uses: terraform-linters/setup-tflint@v4
 
       - name: Init TFLint
+        # Authenticated, so the ruleset download is not refused by the GitHub API's anonymous rate limit (it failed
+        # the runs on main for the B5 and PR 165 merges with "403 API rate limit exceeded").
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: tflint --init --config=.tflint.hcl
 
       - name: Terraform Format Check
         run: terraform fmt -check -recursive -diff
 
-      - name: TFLint — Landing Zone
+      - name: TFLint (Landing Zone)
         working-directory: infra/terraform
         run: tflint --config="${{ github.workspace }}/.tflint.hcl"
 
-      - name: TFLint — Cool Foundation
+      - name: TFLint (Cool Foundation)
         working-directory: infra/terraform/cool-foundation
         run: tflint --config="${{ github.workspace }}/.tflint.hcl"
 
-      - name: TFLint — Shared Networking Module
+      - name: TFLint (Shared Networking Module)
         working-directory: infra/terraform/modules/networking
         run: tflint --config="${{ github.workspace }}/.tflint.hcl"
 
-      - name: TFLint — Container Apps Cool Profile
+      - name: TFLint (Container Apps Cool Profile)
         working-directory: infra/terraform/cool-container-apps
         run: tflint --config="${{ github.workspace }}/.tflint.hcl"
 
-      - name: TFLint — Examples
+      - name: TFLint (Examples)
         run: |
           for dir in examples/*/terraform; do
             if [ -d "$dir" ]; then
@@ -340,38 +347,38 @@ jobs:
             fi
           done
 
-      - name: Terraform Init — Landing Zone
+      - name: Terraform Init (Landing Zone)
         working-directory: infra/terraform
         run: terraform init -backend=false
 
-      - name: Terraform Validate — Landing Zone
+      - name: Terraform Validate (Landing Zone)
         working-directory: infra/terraform
         run: |
           terraform validate
           terraform test
 
-      - name: Terraform Init & Validate — Cool Foundation
+      - name: Terraform Init & Validate (Cool Foundation)
         working-directory: infra/terraform/cool-foundation
         run: |
           terraform init -backend=false
           terraform validate
           terraform test
 
-      - name: Terraform Test — Networking Profile Isolation
+      - name: Terraform Test (Networking Profile Isolation)
         working-directory: infra/terraform/modules/networking
         run: |
           terraform init -backend=false
           terraform validate
           terraform test
 
-      - name: Terraform Init & Validate — Container Apps Cool Profile
+      - name: Terraform Init & Validate (Container Apps Cool Profile)
         working-directory: infra/terraform/cool-container-apps
         run: |
           terraform init -backend=false
           terraform validate
           terraform test
 
-      - name: Terraform Init & Validate — Examples
+      - name: Terraform Init & Validate (Examples)
         run: |
           failed=0
           for dir in examples/*/terraform; do
@@ -407,7 +414,7 @@ jobs:
         with:
           terraform_version: "1.17.3"
 
-      - name: Terraform Test — Security contact upgrade from azurerm (finding 11)
+      - name: Terraform Test (security contact upgrade from azurerm, finding 11)
         working-directory: infra/terraform
         run: |
           terraform init -backend=false -test-directory=tests/upgrade

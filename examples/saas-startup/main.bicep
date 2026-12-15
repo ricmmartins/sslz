@@ -150,7 +150,7 @@ resource cae 'Microsoft.App/managedEnvironments@2024-03-01' = {
 }
 
 // ============================================================================
-// Container App — API
+// Container App: API
 // ============================================================================
 
 resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
@@ -201,7 +201,7 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
 }
 
 // ============================================================================
-// Container App — Web
+// Container App: Web
 // ============================================================================
 
 resource webApp 'Microsoft.App/containerApps@2024-03-01' = {
@@ -238,7 +238,7 @@ resource webApp 'Microsoft.App/containerApps@2024-03-01' = {
 }
 
 // ============================================================================
-// Azure SQL — Elastic Pool
+// Azure SQL: Elastic Pool
 // ============================================================================
 
 resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
@@ -349,7 +349,7 @@ resource kvRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' =
 }
 
 // ============================================================================
-// Diagnostic Settings — send audit logs to Log Analytics
+// Diagnostic Settings: send audit logs to Log Analytics
 // ============================================================================
 
 resource sqlDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {

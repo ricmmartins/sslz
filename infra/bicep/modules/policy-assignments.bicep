@@ -39,7 +39,7 @@ var policyDefinitions = {
 }
 
 // ============================================================================
-// Microsoft Cloud Security Benchmark — Audit Mode
+// Microsoft Cloud Security Benchmark: Audit Mode
 // ============================================================================
 
 resource mcsbAssignment 'Microsoft.Authorization/policyAssignments@2024-04-01' = {
@@ -58,7 +58,7 @@ resource mcsbAssignment 'Microsoft.Authorization/policyAssignments@2024-04-01' =
 }
 
 // ============================================================================
-// Allowed Locations — Deny Mode
+// Allowed Locations: Deny Mode
 // ============================================================================
 
 resource allowedLocationsAssignment 'Microsoft.Authorization/policyAssignments@2024-04-01' = {
@@ -94,7 +94,7 @@ resource allowedLocationsRgAssignment 'Microsoft.Authorization/policyAssignments
 }
 
 // ============================================================================
-// Required Tags — Deny Mode
+// Required Tags: Deny Mode
 // ============================================================================
 
 resource requireEnvironmentTag 'Microsoft.Authorization/policyAssignments@2024-04-01' = {
@@ -130,7 +130,7 @@ resource requireTeamTag 'Microsoft.Authorization/policyAssignments@2024-04-01' =
 }
 
 // ============================================================================
-// Tag Inheritance — Modify Mode
+// Tag Inheritance: Modify Mode
 // ============================================================================
 
 resource inheritEnvironmentTag 'Microsoft.Authorization/policyAssignments@2024-04-01' = {
@@ -174,7 +174,7 @@ resource inheritTeamTag 'Microsoft.Authorization/policyAssignments@2024-04-01' =
 }
 
 // ============================================================================
-// Activity Log Diagnostics — DeployIfNotExists
+// Activity Log Diagnostics: DeployIfNotExists
 // ============================================================================
 
 resource activityLogDiagAssignment 'Microsoft.Authorization/policyAssignments@2024-04-01' = {

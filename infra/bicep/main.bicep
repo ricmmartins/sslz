@@ -1,7 +1,7 @@
 targetScope = 'subscription'
 
 // ============================================================================
-// Startup-Scale Landing Zone (SSLZ) — Main Orchestrator
+// Startup-Scale Landing Zone (SSLZ): Main Orchestrator
 // https://startupscalelanding.zone
 // Deploys: Resource Groups, Log Analytics, Networking, Budgets, Defender, Policies
 //
@@ -60,7 +60,7 @@ param budgetAlertEmails string[]
 @description('Deploy VNet and networking resources')
 param deployNetworking bool = true
 
-@description('VNet address space — must be a /16 CIDR block. Subnet layout assumes /16.')
+@description('VNet address space: must be a /16 CIDR block. Subnet layout assumes /16.')
 param vnetAddressPrefix string = environment == 'prod' ? '10.0.0.0/16' : '10.1.0.0/16'
 
 @description('Service delegation for the app subnet (e.g., Microsoft.Web/serverFarms for App Service, Microsoft.App/environments for Container Apps), or none for no delegation (AKS)')
@@ -124,7 +124,7 @@ param enableDefenderForStorage bool = false
 @description('Email address for Defender for Cloud security alerts')
 param securityContactEmail string
 
-@description('Budget start date (must be the 1st of a month in ISO 8601 format, e.g., 2026-01-01T00:00:00Z). Set this to a fixed date — using dynamic values causes redeployment failures because Azure rejects changes to startDate on existing budgets.')
+@description('Budget start date (must be the 1st of a month in ISO 8601 format, e.g., 2026-01-01T00:00:00Z). Set this to a fixed date: using dynamic values causes redeployment failures because Azure rejects changes to startDate on existing budgets.')
 param budgetStartDate string
 
 @description('Allowed Azure regions for resource deployment')
@@ -236,7 +236,7 @@ resource rgNetworkingRes 'Microsoft.Resources/resourceGroups@2024-03-01' = if (d
 }
 
 // ============================================================================
-// Monitoring — Log Analytics Workspace
+// Monitoring: Log Analytics Workspace
 // ============================================================================
 
 module logAnalytics 'modules/log-analytics.bicep' = if (!useExistingLogAnalyticsWorkspace) {
@@ -252,7 +252,7 @@ module logAnalytics 'modules/log-analytics.bicep' = if (!useExistingLogAnalytics
 }
 
 // ============================================================================
-// Networking — VNet, Subnets, NSGs
+// Networking: VNet, Subnets, NSGs
 // ============================================================================
 
 module networking 'modules/networking.bicep' = if (deployNetworking) {
@@ -277,7 +277,7 @@ module networking 'modules/networking.bicep' = if (deployNetworking) {
 }
 
 // ============================================================================
-// Security — Microsoft Defender for Cloud
+// Security: Microsoft Defender for Cloud
 // ============================================================================
 
 module defender 'modules/defender.bicep' = {
@@ -296,7 +296,7 @@ module defender 'modules/defender.bicep' = {
 }
 
 // ============================================================================
-// Cost Management — Budget Alerts
+// Cost Management: Budget Alerts
 // ============================================================================
 
 module budgets 'modules/budgets.bicep' = {
@@ -310,7 +310,7 @@ module budgets 'modules/budgets.bicep' = {
 }
 
 // ============================================================================
-// Activity Log — Diagnostic Setting (immediate, not waiting for DINE policy)
+// Activity Log: Diagnostic Setting (immediate, not waiting for DINE policy)
 // ============================================================================
 
 resource activityLogDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
@@ -331,7 +331,7 @@ resource activityLogDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-previ
 }
 
 // ============================================================================
-// Governance — Azure Policies
+// Governance: Azure Policies
 // ============================================================================
 
 module policies 'modules/policy-assignments.bicep' = {

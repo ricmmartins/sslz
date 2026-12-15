@@ -80,10 +80,16 @@ These programs remain separate from primary-baseline authority. Their lineage do
 - Follow the [implementation status matrix]({{ '/agent/docs/implementation-status/' | relative_url }}) for the remaining
   human review and live validation gates.
 
+Generating Bicep or Terraform for local review needs no readiness evidence: the plan stays approval-pending, and the
+deployment path refuses it. The readiness gate and a signed approval apply to deployment only.
+
 Local validation includes conversational scenarios and synthetic planner tests. A fixture replay through the
 v3 planner uses a fixed test clock and synthetic readiness and Defender decisions; it does not establish current tenant
 readiness. Capturing JSON from a CLI response and running the planner externally does not demonstrate autonomous
-parameter generation or planner execution by the agent. For repeatable use, record the exact `main` commit you reviewed.
+parameter generation or planner execution by the agent. The read-only validation runs in Claude Code (Phases B4 and B5,
+see the [implementation status]({{ '/agent/docs/implementation-status/' | relative_url }})) do: the agent ran the
+planners itself and generated Bicep in three scenarios. GitHub Copilot CLI validation is pending. For repeatable use,
+record the exact `main` commit you reviewed.
 
 ## Repository assets
 

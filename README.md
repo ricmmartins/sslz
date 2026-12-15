@@ -32,7 +32,7 @@ tests, and Azure tooling is needed only for later operations that explicitly req
 
 - **One management group, two subscriptions** (Prod + Non-Prod) is all you need to start. Don't over-engineer your hierarchy.
 - **Skip the hub network, Azure Firewall, and dedicated Connectivity subscription** until you actually have hybrid/on-prem requirements or 10+ workloads.
-- **Enable Defender for Cloud CSPM (free) + Defender for Servers P2 on prod only.** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
+- **Enable Defender for Cloud CSPM (free) + Defender for Servers on prod only (P2 by default, P1 optional).** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
 - **Set budget alerts at 50%, 80%, and 100% of your monthly burn.** Tag everything with `environment` and `team`. No exceptions.
 - **Use the Bicep or Terraform implementations as a reviewable starting point.** Validate every change in a
   non-production environment, then graduate to full ALZ as team size, regional scope, or compliance needs increase.
@@ -50,7 +50,7 @@ For a full walkthrough of the Azure Landing Zone journey, from identity and RBAC
 | [CAF Terraform Module](https://github.com/Azure/terraform-azurerm-caf-enterprise-scale) | Archived on August 1, 2026. Microsoft recommends migrating to [Azure Verified Modules](https://aka.ms/avm). |
 | **This project** | **Provides a compact, reviewable starting point that teams can test and adapt.** |
 
-> **⚠️ Important:** This project is **not** a replacement or competitor to [Azure Landing Zones (ALZ)](https://aka.ms/alz) or the [Trey Research](https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch) small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A). It fits teams of 5–50 engineers, and the sweet spot is 5–15 engineers with no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit [graduation guide](docs/graduation-guide.md) for when they're ready to evolve into the full ALZ architecture.
+> **⚠️ Important:** This project is **not** a replacement or competitor to [Azure Landing Zones (ALZ)](https://aka.ms/alz) or the [Trey Research](https://github.com/Azure/Enterprise-Scale/tree/main/docs/reference/treyresearch) small-enterprise reference. It targets a different profile: very early-stage startups (pre-seed to Series A). It fits teams of 5 to 50 engineers, and the sweet spot is 5 to 15 engineers with no dedicated platform team, typically a single workload in a single region, and no hybrid connectivity requirements. For those teams, the usual alternative is a single subscription with zero governance. This project provides a minimal but secure baseline to start with, and an explicit [graduation guide](docs/graduation-guide.md) for when they're ready to evolve into the full ALZ architecture.
 
 ## Architecture
 
@@ -96,11 +96,11 @@ a measured end-to-end production-readiness guarantee.
 ### Step 1: Check Prerequisites (5 min)
 
 You need:
-- **Azure CLI** — [Install guide](https://learn.microsoft.com/cli/azure/install-azure-cli)
-- **Terraform** >= 1.8.0 — [Install guide](https://developer.hashicorp.com/terraform/install) (only for Terraform option)
-- **Two Azure subscriptions** — One for prod, one for non-prod. [Create a subscription](https://learn.microsoft.com/azure/cost-management-billing/manage/create-subscription)
-- **Permissions** — Owner on both subscriptions (or Owner on the Tenant Root Group if deploying management groups). If you created the subscriptions yourself you are Owner by default; otherwise see [how to assign roles](https://learn.microsoft.com/azure/role-based-access-control/role-assignments-portal).
-- **Windows users** — Install [Git for Windows](https://git-scm.com/download/win) and run every command in **Git Bash**. The `.sh` scripts do not run in PowerShell or Command Prompt.
+- **Azure CLI**: [Install guide](https://learn.microsoft.com/cli/azure/install-azure-cli)
+- **Terraform** >= 1.8.0: [Install guide](https://developer.hashicorp.com/terraform/install) (only for Terraform option)
+- **Two Azure subscriptions**: One for prod, one for non-prod. [Create a subscription](https://learn.microsoft.com/azure/cost-management-billing/manage/create-subscription)
+- **Permissions**: Owner on both subscriptions (or Owner on the Tenant Root Group if deploying management groups). If you created the subscriptions yourself you are Owner by default; otherwise see [how to assign roles](https://learn.microsoft.com/azure/role-based-access-control/role-assignments-portal).
+- **Windows users**: Install [Git for Windows](https://git-scm.com/download/win) and run every command in **Git Bash**. The `.sh` scripts do not run in PowerShell or Command Prompt.
 
 Run the pre-flight check to verify everything:
 
@@ -130,7 +130,7 @@ permissions and the preview for each selected subscription before deploying.
 
 ### Step 2: Deploy Management Groups (Optional, 5 min)
 
-This step creates the management group hierarchy shown in the [Architecture](#architecture) diagram. It requires **tenant-level permissions**: Owner or Management Group Contributor on the Tenant Root Group for Terraform, and deployment permission at the tenant root (`/`) for Bicep (see the note under Option A). Skip this if you don't have tenant-level access — the landing zone works without it.
+This step creates the management group hierarchy shown in the [Architecture](#architecture) diagram. It requires **tenant-level permissions**: Owner or Management Group Contributor on the Tenant Root Group for Terraform, and deployment permission at the tenant root (`/`) for Bicep (see the note under Option A). Skip this if you don't have tenant-level access: the landing zone works without it.
 
 The templates also associate the supplied existing prod/non-prod subscriptions
 with the new management groups. This changes their parent hierarchy and can
@@ -240,22 +240,22 @@ cp parameters/prod.bicepparam parameters/prod.local.bicepparam
 non-prod subscription selected, so select prod again before the prod preview and deploy.
 
 Open `parameters/prod.local.bicepparam` and change these values (the `.local.` copy keeps your settings out of version control):
-- `companyName` — Your company name in lowercase letters and digits (e.g., `'acme'`). Used in all resource names.
-- `securityContactEmail` — Email for Defender for Cloud alerts.
-- `budgetAlertEmails` — List of emails for budget notifications.
-- `monthlyBudgetAmount` — Your monthly budget in USD.
-- `budgetStartDate` — **Required change.** The example date is in the past. Set it to the first day of the month you deploy, `'YYYY-MM-01T00:00:00Z'`, or the budget deployment fails.
-- `location`, `allowedLocations`, `logAnalyticsWorkspaceLocation` — Review the deployment and workspace regions together; changing the CLI deployment location alone does not move resources.
-- `enableDefenderForStorage` — Keep `false` for the startup baseline; set `true` only after reviewing the paid Defender for Storage V2 plan and current pricing.
+- `companyName`: Your company name in lowercase letters and digits (e.g., `'acme'`). Used in all resource names.
+- `securityContactEmail`: Email for Defender for Cloud alerts.
+- `budgetAlertEmails`: List of emails for budget notifications.
+- `monthlyBudgetAmount`: Your monthly budget in USD.
+- `budgetStartDate`: **Required change.** The example date is in the past. Set it to the first day of the month you deploy, `'YYYY-MM-01T00:00:00Z'`, or the budget deployment fails.
+- `location`, `allowedLocations`, `logAnalyticsWorkspaceLocation`: Review the deployment and workspace regions together; changing the CLI deployment location alone does not move resources.
+- `enableDefenderForStorage`: Keep `false` for the startup baseline; set `true` only after reviewing the paid Defender for Storage V2 plan and current pricing.
 
 Everything else has a default in `main.bicep`, so you can leave it out. To override a default, add a line `param <name> = <value>` to your `.local.bicepparam` file. The full list, with descriptions and allowed values, is in the `@description` comments in [`infra/bicep/main.bicep`](infra/bicep/main.bicep). The ones you are most likely to change:
-- `deployNetworking` — `true` by default. Set `false` to skip the VNet and networking resources.
-- `vnetAddressPrefix` — Must be a `/16`. Defaults to `10.0.0.0/16` for prod and `10.1.0.0/16` for nonprod.
-- `appSubnetDelegation` — Which Azure service is allowed to use the app subnet (`snet-app`). Keep the default `Microsoft.Web/serverFarms` for App Service or Functions. Use `Microsoft.App/environments` for Azure Container Apps. A subnet can be delegated to only one of them, so pick the one you will run. Use `none` to leave it undelegated, for example for AKS nodes.
+- `deployNetworking`: `true` by default. Set `false` to skip the VNet and networking resources.
+- `vnetAddressPrefix`: Must be a `/16`. Defaults to `10.0.0.0/16` for prod and `10.1.0.0/16` for nonprod.
+- `appSubnetDelegation`: Which Azure service is allowed to use the app subnet (`snet-app`). Keep the default `Microsoft.Web/serverFarms` for App Service or Functions. Use `Microsoft.App/environments` for Azure Container Apps. A subnet can be delegated to only one of them, so pick the one you will run. Use `none` to leave it undelegated, for example for AKS nodes.
 - `logRetentionInDays` (30-730, default 90) and `logDailyQuotaGb` (default 5, `-1` for unlimited).
-- `enableDefenderForServers`, `enableDefenderForContainers`, `enableDefenderForDatabases`, `enableDefenderForKeyVault` — Defender plans. Defaults depend on the environment.
-- `defenderForServersPlan` — `P2` by default. Set `P1` for the lower-cost Defender for Servers plan; it applies only when `enableDefenderForServers` is `true`.
-- `existingLogAnalyticsWorkspaceId` — Reuse an approved central workspace instead of creating one.
+- `enableDefenderForServers`, `enableDefenderForContainers`, `enableDefenderForDatabases`, `enableDefenderForKeyVault`: Defender plans. Defaults depend on the environment.
+- `defenderForServersPlan`: `P2` by default. Set `P1` for the lower-cost Defender for Servers plan; it applies only when `enableDefenderForServers` is `true`.
+- `existingLogAnalyticsWorkspaceId`: Reuse an approved central workspace instead of creating one.
 
 ```bash
 # Select the prod subscription (Step 1 left non-prod selected)
@@ -305,14 +305,14 @@ cp terraform.tfvars.example terraform.tfvars
 ```
 
 Open `terraform.tfvars` and edit the six values in **section 1** of the file. Section 2 is optional; the defaults are fine. `budget_start_date` is set automatically, so leave it commented out.
-- `subscription_id` — Your Azure subscription UUID
-- `company_name` — Your company name (e.g., `"acme"`)
-- `environment` — `"prod"` or `"nonprod"`
-- `budget_alert_emails` — List of email addresses
-- `security_contact_email` — Email for security alerts
-- `enable_defender_for_storage` — Keep `false` unless you explicitly opt into the paid Defender for Storage V2 plan
-- `monthly_budget_amount` — Review the monthly budget; alerts do not impose a spending cap.
-- `location`, `allowed_locations`, `log_analytics_workspace_location` — Review resource, policy and workspace regions together.
+- `subscription_id`: Your Azure subscription UUID
+- `company_name`: Your company name (e.g., `"acme"`)
+- `environment`: `"prod"` or `"nonprod"`
+- `budget_alert_emails`: List of email addresses
+- `security_contact_email`: Email for security alerts
+- `enable_defender_for_storage`: Keep `false` unless you explicitly opt into the paid Defender for Storage V2 plan
+- `monthly_budget_amount`: Review the monthly budget; alerts do not impose a spending cap.
+- `location`, `allowed_locations`, `log_analytics_workspace_location`: Review resource, policy and workspace regions together.
 
 ```bash
 # Isolated local development only: replace the remote backend with local state
@@ -466,7 +466,7 @@ By default, teardown does not remove the management group (`mg-<company>`) or yo
 - [ ] [Create security group](https://learn.microsoft.com/entra/fundamentals/groups-view-azure-portal) `sg-azure-admins`, add 2-3 founders/leads
 
 ### Deploy Landing Zone (30 min)
-- [ ] Run [Bicep](https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-to-subscription) or [Terraform](https://learn.microsoft.com/azure/developer/terraform/overview) deployment — see [Step 3](#step-3-deploy-the-landing-zone-20-min) above
+- [ ] Run [Bicep](https://learn.microsoft.com/azure/azure-resource-manager/bicep/deploy-to-subscription) or [Terraform](https://learn.microsoft.com/azure/developer/terraform/overview) deployment: see [Step 3](#step-3-deploy-the-landing-zone-20-min) above
 - [ ] Verify resources in Azure Portal
 
 ### Post-Deployment (30 min)
@@ -488,7 +488,7 @@ take up to 24 hours. Do not treat a budget or anomaly alert as a hard spending c
 | **Azure Policy** | Microsoft Cloud Security Benchmark (audit), required tags, allowed locations |
 | **Networking** | VNet + subnets per subscription, NSGs with deny-all-inbound default |
 | **Monitoring** | Log Analytics workspace, Activity Log forwarding, diagnostic settings policy |
-| **Security** | Defender for Cloud CSPM, Defender for Servers P2 (prod), MFA via Security Defaults |
+| **Security** | Defender for Cloud CSPM, Defender for Servers on prod (P2 by default, P1 optional), MFA via Security Defaults |
 | **Cost Management** | Budget alerts at 50/80/100%, tagging enforcement |
 | **CI/CD** | GitHub Actions workflows for Bicep and Terraform |
 
@@ -505,6 +505,11 @@ These are enterprise components you should add later when needed:
 | Advanced Conditional Access | 30+ Azure users or regulated customer data |
 | PIM (Privileged Identity Management) | You need just-in-time admin access (Series B+) |
 
+**Connecting a VPN or peering?** The `VirtualNetwork` service tag then includes the remote ranges, so the NSGs admit
+the whole remote network. Set `remoteNetworkPrefixes` (Terraform: `remote_network_prefixes`) to deny them, and list
+the flows you allow in `remoteNetworkAllowedOutbound`. See
+[the VirtualNetwork tag](docs/networking.md#the-virtualnetwork-tag-includes-vpn-and-peered-ranges).
+
 See [Graduation Guide](docs/graduation-guide.md) for detailed migration paths to full ALZ.
 
 ## Examples
@@ -519,14 +524,14 @@ Pre-built configurations for common startup archetypes:
 
 ## Documentation
 
-- [Architecture Decisions](docs/architecture.md) — Why this layout, what we skipped, and when to revisit
-- [Resource Inventory](docs/resource-inventory.md) — Complete list of every Azure resource created
-- [Networking Deep Dive](docs/networking.md) — VNet design, NSGs, when you need a hub
-- [Security Baseline](docs/security.md) — Defender, RBAC, logging, network security
-- [Cost Management](docs/cost-management.md) — Budgets, RI guidance, common mistakes
-- [CI/CD Setup](docs/ci-cd-setup.md) — Workload Identity Federation, GitHub Actions, secrets
-- [Troubleshooting](docs/troubleshooting.md) — Common deployment errors and fixes
-- [Graduation Guide](docs/graduation-guide.md) — When and how to migrate to full ALZ
+- [Architecture Decisions](docs/architecture.md): Why this layout, what we skipped, and when to revisit
+- [Resource Inventory](docs/resource-inventory.md): Complete list of every Azure resource created
+- [Networking Deep Dive](docs/networking.md): VNet design, NSGs, when you need a hub
+- [Security Baseline](docs/security.md): Defender, RBAC, logging, network security
+- [Cost Management](docs/cost-management.md): Budgets, RI guidance, common mistakes
+- [CI/CD Setup](docs/ci-cd-setup.md): Workload Identity Federation, GitHub Actions, secrets
+- [Troubleshooting](docs/troubleshooting.md): Common deployment errors and fixes
+- [Graduation Guide](docs/graduation-guide.md): When and how to migrate to full ALZ
 
 ## Contributing
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// Networking — VNet, Subnets, NSGs
+// Networking: VNet, Subnets, NSGs
 // Self-contained networking per subscription. No hub, no peering.
 // ============================================================================
 
@@ -57,7 +57,7 @@ type remoteNetworkFlow = {
 }
 
 // ============================================================================
-// Variables — Subnet address ranges
+// Variables: Subnet address ranges
 // ============================================================================
 
 var baseOctet = split(split(vnetAddressPrefix, '.')[0], '/')[0]
@@ -310,7 +310,7 @@ var remoteNetworkOutboundDenyRules = remoteNetworkEnabled ? [
 var remoteNetworkAksRules = concat(remoteNetworkInboundRules, remoteNetworkAksAllowRules, remoteNetworkOutboundDenyRules)
 
 // ============================================================================
-// NSGs — One per subnet, deny-all-inbound by default
+// NSGs: One per subnet, deny-all-inbound by default
 // ============================================================================
 
 resource nsgAks 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
