@@ -88,10 +88,10 @@ param aksIngressReservedNsgPriorities int[] = []
 @description('Ranges of a remote network reached over a VPN or peering (for example another cloud). The VirtualNetwork service tag includes them; when set, every NSG denies them and only remoteNetworkAllowedOutbound is allowed. Empty (the default) changes nothing.')
 param remoteNetworkPrefixes string[] = []
 
-@description('Reviewed outbound flows from the AKS subnet into the remote network, from the saved connectivity plan.')
+@description('Reviewed outbound flows from the AKS subnet into the remote network, for example TCP 5432 to a database private IP (/32). Used only with remoteNetworkPrefixes.')
 param remoteNetworkAllowedOutbound remoteNetworkFlow[] = []
 
-// The same shape as modules/networking.bicep's remoteNetworkFlow (declared here: the approved path takes no imports).
+// The same shape as modules/networking.bicep's remoteNetworkFlow (declared here, so main.bicep compiles without imports).
 @description('One reviewed outbound flow from the AKS subnet into the remote network')
 type remoteNetworkFlow = {
   @description('Destination inside remoteNetworkPrefixes, for example a database private IP as /32')

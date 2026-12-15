@@ -117,8 +117,8 @@ VPN or ExpressRoute gateway, such as another cloud or an office. So the AKS subn
 With no VPN or peering (the classic deployment), nothing changes. With one, set `remoteNetworkPrefixes` (Terraform:
 `remote_network_prefixes`) to the remote ranges, and `remoteNetworkAllowedOutbound` to the reviewed flows from the
 AKS subnet. Every NSG then denies the remote ranges: inbound at priority 115 (before `AllowVNetInbound`) and outbound
-at 300. The AKS subnet may still reach the reviewed flows, at 200 to 249. Both default to empty. The SSLZ Agent fills
-them from the saved connectivity plan (`startup-iac-input-build.mjs --connectivity-plan`).
+at 300. The AKS subnet may still reach the reviewed flows, at 200 to 249. Both default to empty.
+The SSLZ Agent fills them from the saved connectivity plan (`startup-iac-input-build.mjs --connectivity-plan`). <!-- sslz:agent-only:line -->
 
 ### VNet Flow Logs
 
