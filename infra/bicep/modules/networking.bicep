@@ -248,7 +248,7 @@ var aksSecurityRules = aksIngressMode == 'not-applicable'
     : publicAksRules
 
 // ============================================================================
-// Remote network rules (D9). The VirtualNetwork service tag includes ranges reached over a VPN or peering, so the
+// Remote network rules. The VirtualNetwork service tag includes ranges reached over a VPN or peering, so the
 // AllowVNetInbound rules (priority 120) and the default AllowVnetOutBound rule would admit the whole remote network.
 // When remoteNetworkPrefixes is set: deny it inbound at 115 (above AllowVNetInbound), allow only the reviewed outbound
 // flows from the AKS subnet at 200-249, and deny the rest outbound at 300. Empty adds nothing.

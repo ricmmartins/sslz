@@ -1,4 +1,4 @@
-# D9: remote network NSG rules. The VirtualNetwork service tag includes ranges reached over a VPN or peering; with
+# Remote network NSG rules. The VirtualNetwork service tag includes ranges reached over a VPN or peering; with
 # remote_network_prefixes set, every NSG denies them and the AKS subnet may reach only the reviewed flows.
 
 mock_provider "azurerm" {}
@@ -34,7 +34,7 @@ run "empty_adds_no_rules" {
   }
 }
 
-run "scenario_3_denies_google_cloud_and_allows_cloud_sql" {
+run "vpn_peer_denied_and_database_ip_allowed" {
   command = plan
 
   variables {

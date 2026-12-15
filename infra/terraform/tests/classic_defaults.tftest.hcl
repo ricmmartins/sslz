@@ -35,8 +35,8 @@ mock_provider "azurerm" {
   }
 }
 
-# D6 (findings B3-15, B3-16): the new parameters keep today's defaults, so the classic configuration
-# (terraform.tfvars.example) plans exactly as before; only the agent's generated values differ.
+# The newer optional parameters keep today's defaults, so the classic configuration
+# (terraform.tfvars.example) plans exactly as before; only explicitly set values differ.
 variables {
   subscription_id                  = "00000000-0000-0000-0000-000000000000"
   resource_provider_registrations  = "none"
