@@ -15,6 +15,15 @@ description: "A compact Azure landing zone sample and reference implementation f
   </div>
 </section>
 
+<section class="landing-section">
+  <h2>Watch the 3-minute walkthrough</h2>
+  <p class="section-subtitle">What SSLZ deploys, then a real Quick Start run in a test subscription: prerequisites, preview, deploy, verify and teardown.</p>
+  <video class="walkthrough-video" controls preload="none" playsinline poster="{{ '/assets/video/sslz-walkthrough-poster.jpg' | relative_url }}">
+    <source src="{{ '/assets/video/sslz-walkthrough.mp4' | relative_url }}" type="video/mp4">
+    Your browser does not play this video. <a href="{{ '/assets/video/sslz-walkthrough.mp4' | relative_url }}">Download it</a> instead.
+  </video>
+</section>
+
 <!-- sslz:official:start index-notice -->
 <!-- sslz:official:end index-notice -->
 

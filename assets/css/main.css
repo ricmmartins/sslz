@@ -2341,3 +2341,14 @@ img {
   .site-header, .sidebar, .site-footer, .theme-toggle, .mobile-menu-toggle { display: none; }
   .page-content { max-width: 100%; padding: 0; }
 }
+
+/* Walkthrough video on the home page */
+.walkthrough-video {
+  display: block;
+  width: 100%;
+  max-width: 960px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: #0b1220;
+  aspect-ratio: 16 / 9;
+}
