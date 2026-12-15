@@ -14,6 +14,10 @@ import { planWorkload } from "../scripts/startup-workload-plan.mjs";
 import { validateDocument } from "../scripts/validate-agent-contracts.mjs";
 import { environmentVnetCidrsFor, planDigest } from "../scripts/startup-iac-plan.mjs";
 import { rehydrate, writeTargetFile } from "../scripts/target-binding.mjs";
+import { planConnectivity } from "../scripts/startup-connectivity-plan.mjs";
+import { azureCliInvocation } from "../scripts/azure-cli-invocation.mjs";
+import { evaluateString, toTemplateJson } from "./lib/arm-expressions.mjs";
+import { scenario3ConnectivityInput } from "./lib/scenario-3-connectivity.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const readJson = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
@@ -248,10 +252,11 @@ try {
     aksNodeRanges: ["10.10.1.0/24"],
     remoteRanges: ["10.50.0.0/16"],
   };
-  const networkBuild = (name, network) => {
+  const networkBuild = (name, network, extra = [], backend = null) => {
     const variant = structuredClone(settings);
     variant.planId = `lumora-net-${name}`;
     variant.deployment.network = network;
+    if (backend) variant.deployment.terraformBackend = backend;
     ok(
       node("startup-input-write.mjs", ["--kind", "iac-settings", "--output", `${out}/settings-${name}.json`, "--answers", JSON.stringify(variant)]),
       `write ${name} settings`,
@@ -259,7 +264,7 @@ try {
     return node("startup-iac-input-build.mjs", [
       "build", "--workload-plan", `${out}/workload-plan.json`, "--regional-plan", `${out}/regional-plan-prod.json`,
       "--postgresql-plan", `${out}/postgresql-plan.json`, "--settings", `${out}/settings-${name}.json`,
-      "--output", `${out}/iac-input-${name}.json`, "--preflight", `${out}/preflight.json`,
+      "--output", `${out}/iac-input-${name}.json`, "--preflight", `${out}/preflight.json`, ...extra,
     ]);
   };
   // The B4 run: the reviewed design recorded, the ranges left at the SSLZ defaults. Refused.
@@ -313,6 +318,109 @@ try {
     edit(edited);
     assert.notEqual(planDigest(edited), fitsGenerated.planDigest);
   }
+  // D9: the remote network from scenario 3's saved connectivity plan. The VirtualNetwork service tag includes the VPN's
+  // ranges, so the generated NSGs deny Google Cloud's 10.50.0.0/16 and allow only AKS to the Cloud SQL private IP.
+  const scenario3Plan = planConnectivity(scenario3ConnectivityInput());
+  assert.equal(scenario3Plan.status, "ready");
+  writeFileSync(resolve(root, out, "connectivity-plan.json"), `${JSON.stringify(scenario3Plan, null, 2)}\n`);
+  const fitsNetwork = { vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.11.0.0/16" }, reviewedDesign: { ...design, aksNodeRanges: ["10.10.0.0/20"] } };
+  const withRemote = ok(networkBuild("remote-network", fitsNetwork, ["--connectivity-plan", `${out}/connectivity-plan.json`]), "build with the connectivity plan");
+  assert.equal(withRemote.carries.remoteNetwork, "deny 10.50.0.0/16; allow tcp 10.50.8.3/32:5432 from AKS (connectivity plan ready)");
+  assert.deepEqual(withRemote.reviewItems, []);
+  const remoteInput = readJson(`${out}/iac-input-remote-network.json`);
+  assert.deepEqual(remoteInput.deployment.network.remoteNetwork, {
+    connectivityPlanId: "scenario-3-gcp-havpn",
+    connectivityPlanDigest: scenario3Plan.planDigest,
+    connectivityPlanStatus: "ready",
+    prefixes: ["10.50.0.0/16"],
+    allowedOutbound: [{ destination: "10.50.8.3/32", port: 5432, protocol: "tcp" }],
+  });
+  const remoteGenerated = ok(
+    node("startup-iac-plan.mjs", ["generate", "--input", `${out}/iac-input-remote-network.json`, "--provider", "bicep", "--output-dir", `${out}/net-remote`]),
+    "generate with the remote network",
+  );
+  const remoteParameters = (name) =>
+    resolve(root, remoteGenerated.artifacts.find(({ path }) => path.endsWith(`/${name}`)).path);
+  assert.match(readFileSync(remoteParameters("prod-primary.local.bicepparam"), "utf8"), /^param remoteNetworkPrefixes = \[ '10\.50\.0\.0\/16' \]$/m);
+  assert.match(
+    readFileSync(remoteParameters("prod-primary.local.bicepparam"), "utf8"),
+    /^param remoteNetworkAllowedOutbound = \[ \{ destinationPrefix: '10\.50\.8\.3\/32', port: 5432, protocol: 'Tcp' \} \]$/m,
+  );
+  // Non-production (outside the reviewed design) denies the remote network and allows nothing.
+  assert.match(readFileSync(remoteParameters("nonprod-primary.local.bicepparam"), "utf8"), /^param remoteNetworkPrefixes = \[ '10\.50\.0\.0\/16' \]$/m);
+  assert.match(readFileSync(remoteParameters("nonprod-primary.local.bicepparam"), "utf8"), /^param remoteNetworkAllowedOutbound = \[  \]$/m);
+  // The generated files compile against the template, and the NSG rules they produce deny 10.50.0.0/16.
+  for (const [name, expected] of [
+    ["prod-primary.local.bicepparam", ["DenyRemoteNetworkInbound", "AllowRemoteNetworkOutbound1", "DenyRemoteNetworkOutbound"]],
+    ["nonprod-primary.local.bicepparam", ["DenyRemoteNetworkInbound", "DenyRemoteNetworkOutbound"]],
+  ]) {
+    const invocation = azureCliInvocation(["bicep", "build-params", "--file", remoteParameters(name), "--stdout"]);
+    const built = spawnSync(invocation.executable, invocation.arguments, { cwd: root, encoding: "utf8", shell: false, maxBuffer: 64 * 1024 * 1024 });
+    assert.equal(built.status, 0, built.stderr);
+    const { parametersJson, templateJson } = JSON.parse(built.stdout);
+    const parameters = Object.fromEntries(Object.entries(JSON.parse(parametersJson).parameters).map(([key, { value }]) => [key, value]));
+    const networking = JSON.parse(templateJson).resources.networking.properties.template;
+    const rules = toTemplateJson(
+      evaluateString("[variables('remoteNetworkAksRules')]", {
+        parameters: {
+          remoteNetworkPrefixes: parameters.remoteNetworkPrefixes,
+          remoteNetworkAllowedOutbound: parameters.remoteNetworkAllowedOutbound,
+          aksIngressReservedNsgPriorities: parameters.aksIngressReservedNsgPriorities,
+        },
+        variables: networking.variables,
+        evaluateVariable: (variable) => /^remoteNetwork/.test(variable),
+        lambdas: {},
+        copyIndexes: {},
+      }),
+    );
+    assert.deepEqual(rules.map(({ name: rule }) => rule), expected, name);
+    assert.deepEqual(rules[0].properties.sourceAddressPrefixes, ["10.50.0.0/16"]);
+    assert.equal(rules[0].properties.priority, 115);
+    assert.deepEqual(rules.at(-1).properties.destinationAddressPrefixes, ["10.50.0.0/16"]);
+  }
+  // Covered by the plan's integrity check.
+  const remoteModel = rehydrate(remoteGenerated.decisionModel, { tenantId: TENANT, prodSubscriptionId: live.subscriptions.prod, nonprodSubscriptionId: live.subscriptions.nonprod });
+  assert.equal(planDigest(remoteModel), remoteGenerated.planDigest);
+  const editedRemote = structuredClone(remoteModel);
+  editedRemote.regional.network.remoteNetwork.prefixes = ["10.60.0.0/16"];
+  assert.notEqual(planDigest(editedRemote), remoteGenerated.planDigest);
+  // Terraform: the same values, with the flow attributes in the variable's snake_case.
+  ok(
+    networkBuild("remote-terraform", fitsNetwork, ["--connectivity-plan", `${out}/connectivity-plan.json`], {
+      type: "azurerm", subscriptionId: "sslz:prod-subscription", resourceGroupName: "rg-lumora-tfstate", storageAccountName: "lumoratfstate01", containerName: "tfstate", keyPrefix: "lumora",
+    }),
+    "build with the connectivity plan and a Terraform backend",
+  );
+  const terraformGenerated = ok(
+    node("startup-iac-plan.mjs", ["generate", "--input", `${out}/iac-input-remote-terraform.json`, "--provider", "terraform", "--output-dir", `${out}/net-remote-tf`]),
+    "generate Terraform with the remote network",
+  );
+  const tfvars = (environment) =>
+    readFileSync(resolve(root, terraformGenerated.artifacts.find(({ path }) => path.endsWith(`/${environment}-primary.auto.tfvars`)).path), "utf8");
+  assert.match(tfvars("prod"), /^remote_network_prefixes = \["10\.50\.0\.0\/16"\]$/m);
+  assert.match(tfvars("prod"), /^remote_network_allowed_outbound = \[\{"destination_prefix":"10\.50\.8\.3\/32","port":5432,"protocol":"Tcp"\}\]$/m);
+  assert.match(tfvars("nonprod"), /^remote_network_allowed_outbound = \[\]$/m);
+
+  // Without --connectivity-plan nothing changes: no remote parameters.
+  assert.doesNotMatch(fitsParameters("prod-primary.local.bicepparam"), /remoteNetwork/);
+  // Refused: an edited plan, a remote range outside the reviewed design, a remote range overlapping an environment.
+  const editedPlan = structuredClone(scenario3Plan);
+  editedPlan.remoteNetwork.allowedOutbound[0].port = 22;
+  writeFileSync(resolve(root, out, "connectivity-plan-edited.json"), JSON.stringify(editedPlan));
+  const edited = networkBuild("remote-edited", fitsNetwork, ["--connectivity-plan", `${out}/connectivity-plan-edited.json`]);
+  assert.equal(edited.status, 2);
+  assert.match(edited.stderr, /--connectivity-plan was changed after the planner saved it/);
+  const outside = networkBuild("remote-outside", { ...fitsNetwork, reviewedDesign: { ...fitsNetwork.reviewedDesign, remoteRanges: ["10.60.0.0/16"] } }, [
+    "--connectivity-plan", `${out}/connectivity-plan.json`,
+  ]);
+  assert.equal(outside.status, 2);
+  assert.match(outside.stderr, /remote range 10\.50\.0\.0\/16 is outside the reviewed design's remote ranges \(10\.60\.0\.0\/16/);
+  const overlapping = networkBuild("remote-overlap", { vnetAddressPrefixes: { prod: "10.10.0.0/16", nonprod: "10.50.0.0/16" } }, [
+    "--connectivity-plan", `${out}/connectivity-plan.json`,
+  ]);
+  assert.equal(overlapping.status, 2);
+  assert.match(overlapping.stderr, /remote range 10\.50\.0\.0\/16 overlaps the nonprod address space 10\.50\.0\.0\/16/);
+
   // The recovery region, private ranges and the /16 layout, on the generator's range check directly.
   const rangeInput = (prefixes, secondary = "10.2.0.0/16") => ({
     regionalPlan: {

@@ -1131,7 +1131,8 @@ function assertSemanticInput(input, evaluatedAt) {
   }
   // B3-18, B4-1: distinct production and non-production address spaces (the founder's, or derived), fitting the
   // reviewed network design when one is recorded; fails here otherwise.
-  environmentVnetCidrsFor(input);
+  // B4-1 and D9: the address spaces, the reviewed design and the remote network are checked before generation.
+  remoteNetworkFor(input, environmentVnetCidrsFor(input));
   if (
     input.deployment.logDailyQuotaGb !== -1 &&
     input.deployment.logDailyQuotaGb < 1
@@ -1429,6 +1430,47 @@ function environmentVnetCidrsFor(input) {
   return cidrs;
 }
 
+// D9: the remote network from the saved connectivity plan. Its ranges must not overlap either environment, must lie in
+// the reviewed design's remote ranges when one is recorded, and each allowed flow must lead into them.
+function remoteNetworkFor(input, cidrs) {
+  const listed = (ranges) => ranges.join(", ");
+  const remote = input.deployment.network?.remoteNetwork;
+  if (!remote) return null;
+  const design = input.deployment.network.reviewedDesign ?? null;
+  const prefixes = remote.prefixes.map((cidr) => [cidr, parsedCidr(cidr, "A remote network range")]);
+  for (const [cidr, range] of prefixes) {
+    for (const name of ["prod", "nonprod"]) {
+      if (rangesOverlap(range, parsedCidr(cidrs[name], name))) {
+        throw new Error(`The connectivity plan's remote range ${cidr} overlaps the ${name} address space ${cidrs[name]}.`);
+      }
+    }
+    if (design && !design.remoteRanges.some((reviewed) => rangeWithin(range, parsedCidr(reviewed, "A reviewed remote range")))) {
+      throw new Error(
+        `The connectivity plan's remote range ${cidr} is outside the reviewed design's remote ranges (${listed(design.remoteRanges)}, ${design.reference}). Update the reviewed design or the connectivity plan so they agree.`,
+      );
+    }
+  }
+  for (const flow of remote.allowedOutbound) {
+    const destination = parsedCidr(flow.destination, "A remote network flow's destination");
+    if (!prefixes.some(([, range]) => rangeWithin(destination, range))) {
+      throw new Error(`The connectivity plan's allowed flow to ${flow.destination} is outside its remote ranges (${listed(remote.prefixes)}).`);
+    }
+  }
+  return {
+    connectivityPlanId: remote.connectivityPlanId,
+    connectivityPlanDigest: remote.connectivityPlanDigest,
+    connectivityPlanStatus: remote.connectivityPlanStatus,
+    prefixes: [...remote.prefixes].sort(),
+    // The reviewed flows apply to the design's environment (production without a design); every environment denies.
+    allowedOutboundEnvironment: design?.environment ?? "prod",
+    allowedOutbound: remote.allowedOutbound.map(({ destination, port, protocol }) => ({
+      destinationPrefix: destination,
+      port,
+      protocol: protocol === "udp" ? "Udp" : "Tcp",
+    })),
+  };
+}
+
 function assertReviewedDesign(design, cidrs, input, founderRanges) {
   const name = design.environment;
   const vnet = parsedCidr(cidrs[name], `The ${name} address space`);
@@ -1581,6 +1623,8 @@ function buildDecisionModel(input) {
             network: {
               addressSpaces: input.deployment.network.vnetAddressPrefixes ? "founder-settings" : "sslz-defaults",
               reviewedDesign: input.deployment.network.reviewedDesign ?? null,
+              // D9: the remote network the NSGs deny, and the reviewed flows they allow.
+              remoteNetwork: remoteNetworkFor(input, environmentVnetCidrsFor(input)),
             },
           }
         : {}),
@@ -1843,6 +1887,9 @@ function bicepValue(value) {
   if (Array.isArray(value)) {
     return `[ ${value.map((item) => bicepValue(item)).join(", ")} ]`;
   }
+  if (value && typeof value === "object") {
+    return `{ ${Object.entries(value).map(([key, item]) => `${key}: ${bicepValue(item)}`).join(", ")} }`;
+  }
   return String(value);
 }
 
@@ -1953,6 +2000,15 @@ function parameterValues(
       decisionModel.configuration.aksIngressSourcePrefixes,
     aksIngressReservedNsgPriorities:
       decisionModel.configuration.aksIngressReservedNsgPriorities,
+    ...(decisionModel.regional.network?.remoteNetwork
+      ? {
+          remoteNetworkPrefixes: decisionModel.regional.network.remoteNetwork.prefixes,
+          remoteNetworkAllowedOutbound:
+            decisionModel.regional.network.remoteNetwork.allowedOutboundEnvironment === environment.name
+              ? decisionModel.regional.network.remoteNetwork.allowedOutbound
+              : [],
+        }
+      : {}),
     enableDefenderForServers: decisionModel.paidPlans.defenderForServers,
     ...(decisionModel.configuration.defenderForServersPlan
       ? { defenderForServersPlan: decisionModel.configuration.defenderForServersPlan }
@@ -2018,6 +2074,15 @@ function terraformName(name) {
   return name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
 
+// Object keys follow the Terraform variable's snake_case attributes (D9: remote network flows).
+function terraformValue(value) {
+  if (Array.isArray(value)) return value.map(terraformValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [terraformName(key), terraformValue(item)]));
+  }
+  return value;
+}
+
 function renderTerraformVariables(values, previewEligible) {
   return [
     `# ${GENERATED_MARKER}. Review before preview.`,
@@ -2027,7 +2092,7 @@ function renderTerraformVariables(values, previewEligible) {
           "# Secondary foundation representation only; execution is disabled in Phase 7.",
         ]),
     ...Object.entries(values).map(
-      ([name, value]) => `${terraformName(name)} = ${JSON.stringify(value)}`,
+      ([name, value]) => `${terraformName(name)} = ${JSON.stringify(terraformValue(value))}`,
     ),
     "",
   ].join("\n");

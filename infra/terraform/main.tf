@@ -202,6 +202,8 @@ module "networking" {
   aks_ingress_health_probe_source_prefix = var.aks_ingress_health_probe_source_prefix
   aks_ingress_source_prefixes            = var.aks_ingress_source_prefixes
   aks_ingress_reserved_nsg_priorities    = var.aks_ingress_reserved_nsg_priorities
+  remote_network_prefixes                = var.remote_network_prefixes
+  remote_network_allowed_outbound        = var.remote_network_allowed_outbound
   include_container_apps_subnet          = false
   tags                                   = local.tags
 }

@@ -9,6 +9,10 @@
 //   allowed, and each is value-preserving at the defaults: descriptions and template hashes; the new
 //   defenderForServersPlan parameter (default P2) and its pass-through; subPlan 'P2' becoming that parameter; and the
 //   app subnet's delegations wrapped in `if(equals(parameters('appSubnetDelegation'), 'none'), createArray(), …)`.
+// - D9: the remote network parameters (remoteNetworkPrefixes, remoteNetworkAllowedOutbound, both default empty), their
+//   pass-through, type definition, `remoteNetwork*` variables and output. Every expression that refers to them is
+//   evaluated at the defaults (tests/lib/arm-expressions.mjs) and must equal what the base template holds, so each
+//   NSG's `concat(<today's rules>, <remote rules>)` must come out as today's rules.
 //
 // The base is SSLZ_BASE_REF, else origin/main (fetched shallowly when absent, as in CI's single-commit checkout).
 
@@ -19,10 +23,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { azureCliInvocation } from "../scripts/azure-cli-invocation.mjs";
+import { evaluateString, toTemplateJson } from "./lib/arm-expressions.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLASSIC = ["infra/bicep/parameters/prod.bicepparam", "infra/bicep/parameters/nonprod.bicepparam"];
-const NEW_PARAMETERS = { defenderForServersPlan: "P2" };
+const NEW_PARAMETERS = { defenderForServersPlan: "P2", remoteNetworkPrefixes: [], remoteNetworkAllowedOutbound: [] };
+const REMOTE = /remoteNetwork/;
 const DELEGATION_GUARD = "if(equals(parameters('appSubnetDelegation'), 'none'), createArray(), ";
 
 function run(executable, args, options = {}) {
@@ -85,7 +91,7 @@ function normalize(node, { substituteDefaults }) {
       for (const [name, definition] of Object.entries(value)) {
         if (name in NEW_PARAMETERS) {
           // A template parameter definition must default to today's value; a module pass-through must forward it.
-          if ("type" in definition) assert.equal(definition.defaultValue, NEW_PARAMETERS[name], `${name} default`);
+          if ("type" in definition) assert.deepEqual(definition.defaultValue, NEW_PARAMETERS[name], `${name} default`);
           else assert.equal(definition.value, `[parameters('${name}')]`, `${name} pass-through`);
           continue;
         }
@@ -95,6 +101,59 @@ function normalize(node, { substituteDefaults }) {
       continue;
     }
     result[key] = normalize(value, { substituteDefaults });
+  }
+  return result;
+}
+
+// D9: in each template, evaluate the expressions that use the remote network parameters at their defaults, then drop
+// the remote network definitions, variables and outputs. Other parameters and variables stay symbolic.
+function evaluateRemoteNetwork(node, template = null) {
+  if (Array.isArray(node)) return node.map((item) => evaluateRemoteNetwork(item, template));
+  if (typeof node === "string") {
+    if (!template || !REMOTE.test(node)) return node;
+    // A bare pass-through is checked by normalize() (it must forward the parameter unchanged).
+    if (/^\[parameters\('remoteNetwork[A-Za-z]+'\)\]$/.test(node)) return node;
+    const scope = {
+      parameters: Object.fromEntries(Object.entries(NEW_PARAMETERS).filter(([name]) => REMOTE.test(name))),
+      variables: template.variables ?? {},
+      evaluateVariable: (name) => REMOTE.test(name),
+      lambdas: {},
+      copyIndexes: {},
+    };
+    return toTemplateJson(evaluateString(node, scope));
+  }
+  if (!node || typeof node !== "object") return node;
+  const isTemplate = "$schema" in node && "resources" in node;
+  const scopeTemplate = isTemplate ? node : template;
+  const result = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (isTemplate && key === "definitions") {
+      const kept = Object.fromEntries(Object.entries(value).filter(([name]) => name !== "remoteNetworkFlow"));
+      if (Object.keys(kept).length) result[key] = evaluateRemoteNetwork(kept, scopeTemplate);
+      continue;
+    }
+    if (isTemplate && key === "variables") {
+      const kept = {};
+      for (const [name, definition] of Object.entries(value)) {
+        if (REMOTE.test(name)) continue;
+        if (name === "copy") {
+          const loops = definition.filter((entry) => !REMOTE.test(entry.name));
+          if (loops.length) kept.copy = loops;
+          continue;
+        }
+        kept[name] = definition;
+      }
+      result[key] = evaluateRemoteNetwork(kept, scopeTemplate);
+      continue;
+    }
+    if (isTemplate && key === "outputs") {
+      result[key] = evaluateRemoteNetwork(
+        Object.fromEntries(Object.entries(value).filter(([name]) => name !== "remoteNetworkNsgRules")),
+        scopeTemplate,
+      );
+      continue;
+    }
+    result[key] = evaluateRemoteNetwork(value, scopeTemplate);
   }
   return result;
 }
@@ -118,11 +177,16 @@ try {
       assert(!(name in current.parameters.parameters), `${file} must not set the agent-only parameter ${name}.`);
     }
     assert.notEqual(current.parameters.parameters.appSubnetDelegation?.value, "none", `${file} must keep a delegation.`);
+    const evaluated = evaluateRemoteNetwork(current.template);
+    assert(
+      !JSON.stringify(evaluated, (key, value) => (key === "parameters" ? Object.keys(value ?? {}) : value)).includes("remoteNetworkFlow"),
+      "The remote network type must be gone once its parameters are dropped.",
+    );
     assert.deepEqual(
-      normalize(current.template, { substituteDefaults: true }),
+      normalize(evaluated, { substituteDefaults: true }),
       // Both sides: once the base has the new parameters too (after this change merged), its templates carry the
       // same parameters and guards, and substituting the defaults on one side only would make them differ.
-      normalize(base.template, { substituteDefaults: true }),
+      normalize(evaluateRemoteNetwork(base.template), { substituteDefaults: true }),
       `${file}: the compiled template differs from ${ref} beyond the allowed, value-preserving changes.`,
     );
   }

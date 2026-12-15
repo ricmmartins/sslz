@@ -37,8 +37,24 @@ param aksIngressSourcePrefixes string[] = []
 @description('Existing AKS NSG priorities that generated rules must not collide with')
 param aksIngressReservedNsgPriorities int[] = []
 
+@description('Ranges of a remote network reached over a VPN or peering, such as another cloud. The VirtualNetwork service tag includes them, so when set every NSG denies them and only remoteNetworkAllowedOutbound is allowed. Empty (the default) adds no rules.')
+param remoteNetworkPrefixes string[] = []
+
+@description('Reviewed outbound flows from the AKS subnet into the remote network. Requires remoteNetworkPrefixes.')
+param remoteNetworkAllowedOutbound remoteNetworkFlow[] = []
+
 @description('Resource tags')
 param tags object
+
+@description('One reviewed outbound flow from the AKS subnet into the remote network')
+type remoteNetworkFlow = {
+  @description('Destination inside remoteNetworkPrefixes, for example a database private IP as /32')
+  destinationPrefix: string
+  @minValue(1)
+  @maxValue(65535)
+  port: int
+  protocol: 'Tcp' | 'Udp'
+}
 
 // ============================================================================
 // Variables — Subnet address ranges
@@ -232,6 +248,68 @@ var aksSecurityRules = aksIngressMode == 'not-applicable'
     : publicAksRules
 
 // ============================================================================
+// Remote network rules (D9). The VirtualNetwork service tag includes ranges reached over a VPN or peering, so the
+// AllowVNetInbound rules (priority 120) and the default AllowVnetOutBound rule would admit the whole remote network.
+// When remoteNetworkPrefixes is set: deny it inbound at 115 (above AllowVNetInbound), allow only the reviewed outbound
+// flows from the AKS subnet at 200-249, and deny the rest outbound at 300. Empty adds nothing.
+// ============================================================================
+
+var remoteNetworkEnabled = !empty(remoteNetworkPrefixes)
+var remoteNetworkPrefixesValid = length(filter(remoteNetworkPrefixes, prefix => contains(prefix, '.') && contains(prefix, '/'))) == length(remoteNetworkPrefixes) && length(map(remoteNetworkPrefixes, prefix => parseCidr(prefix).netmask)) == length(remoteNetworkPrefixes) && length(union(remoteNetworkPrefixes, remoteNetworkPrefixes)) == length(remoteNetworkPrefixes)
+var remoteNetworkFlowsValid = (remoteNetworkEnabled || empty(remoteNetworkAllowedOutbound)) && length(remoteNetworkAllowedOutbound) <= 50 && length(filter(remoteNetworkAllowedOutbound, flow => contains(flow.destinationPrefix, '.') && contains(flow.destinationPrefix, '/'))) == length(remoteNetworkAllowedOutbound)
+var remoteNetworkPriorities = remoteNetworkEnabled ? concat([115, 300], range(200, length(remoteNetworkAllowedOutbound))) : []
+var remoteNetworkPriorityCollision = length(intersection(remoteNetworkPriorities, aksIngressReservedNsgPriorities)) > 0
+// The guard sits in the remote rule names, so it is evaluated only when there are remote rules; empty adds nothing.
+var remoteNetworkGuard = remoteNetworkPrefixesValid && remoteNetworkFlowsValid && !remoteNetworkPriorityCollision
+  ? ''
+  : fail('Remote network rules need valid, unique CIDR prefixes, at most 50 reviewed outbound flows with CIDR destinations (only with prefixes), and NSG priorities 115, 200-249 and 300 free.')
+var remoteNetworkInboundRules = remoteNetworkEnabled ? [
+  {
+    name: 'DenyRemoteNetworkInbound${remoteNetworkGuard}'
+    properties: {
+      priority: 115
+      direction: 'Inbound'
+      access: 'Deny'
+      protocol: '*'
+      sourceAddressPrefixes: remoteNetworkPrefixes
+      sourcePortRange: '*'
+      destinationAddressPrefix: '*'
+      destinationPortRange: '*'
+    }
+  }
+] : []
+// map() over the indexes, not a for-loop: a variable loop compiles to `copy`, which the approved deployment path refuses.
+var remoteNetworkAksAllowRules = map(range(0, length(remoteNetworkAllowedOutbound)), index => {
+  name: 'AllowRemoteNetworkOutbound${index + 1}${remoteNetworkGuard}'
+  properties: {
+    priority: 200 + index
+    direction: 'Outbound'
+    access: 'Allow'
+    protocol: remoteNetworkAllowedOutbound[index].protocol
+    sourceAddressPrefix: subnets.aks.addressPrefix
+    sourcePortRange: '*'
+    destinationAddressPrefix: remoteNetworkAllowedOutbound[index].destinationPrefix
+    destinationPortRange: string(remoteNetworkAllowedOutbound[index].port)
+  }
+})
+var remoteNetworkOutboundDenyRules = remoteNetworkEnabled ? [
+  {
+    name: 'DenyRemoteNetworkOutbound${remoteNetworkGuard}'
+    properties: {
+      priority: 300
+      direction: 'Outbound'
+      access: 'Deny'
+      protocol: '*'
+      sourceAddressPrefix: '*'
+      sourcePortRange: '*'
+      destinationAddressPrefixes: remoteNetworkPrefixes
+      destinationPortRange: '*'
+    }
+  }
+] : []
+var remoteNetworkAksRules = concat(remoteNetworkInboundRules, remoteNetworkAksAllowRules, remoteNetworkOutboundDenyRules)
+
+// ============================================================================
 // NSGs — One per subnet, deny-all-inbound by default
 // ============================================================================
 
@@ -240,7 +318,7 @@ resource nsgAks 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
   location: location
   tags: tags
   properties: {
-    securityRules: aksSecurityRules
+    securityRules: concat(aksSecurityRules, remoteNetworkAksRules)
   }
 }
 
@@ -249,7 +327,7 @@ resource nsgApp 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
   location: location
   tags: tags
   properties: {
-    securityRules: [
+    securityRules: concat([
       {
         name: 'DenyAllInbound'
         properties: {
@@ -263,7 +341,7 @@ resource nsgApp 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
           destinationPortRange: '*'
         }
       }
-    ]
+    ], remoteNetworkOutboundDenyRules)
   }
 }
 
@@ -272,7 +350,7 @@ resource nsgData 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
   location: location
   tags: tags
   properties: {
-    securityRules: [
+    securityRules: concat([
       {
         name: 'AllowFromAksSubnet'
         properties: {
@@ -312,7 +390,7 @@ resource nsgData 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
           destinationPortRange: '*'
         }
       }
-    ]
+    ], remoteNetworkOutboundDenyRules)
   }
 }
 
@@ -321,7 +399,7 @@ resource nsgShared 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
   location: location
   tags: tags
   properties: {
-    securityRules: [
+    securityRules: concat([
       {
         name: 'DenyAllInbound'
         properties: {
@@ -335,7 +413,7 @@ resource nsgShared 'Microsoft.Network/networkSecurityGroups@2024-01-01' = {
           destinationPortRange: '*'
         }
       }
-    ]
+    ], remoteNetworkOutboundDenyRules)
   }
 }
 
@@ -344,7 +422,7 @@ resource nsgContainerApps 'Microsoft.Network/networkSecurityGroups@2024-01-01' =
   location: location
   tags: tags
   properties: {
-    securityRules: [
+    securityRules: concat([
       {
         name: 'AllowAzureLoadBalancerInbound'
         properties: {
@@ -384,7 +462,7 @@ resource nsgContainerApps 'Microsoft.Network/networkSecurityGroups@2024-01-01' =
           destinationPortRange: '*'
         }
       }
-    ]
+    ], remoteNetworkInboundRules, remoteNetworkOutboundDenyRules)
   }
 }
 
@@ -463,3 +541,4 @@ output containerAppsSubnetId string = includeContainerAppsSubnet
   ? resourceId('Microsoft.Network/virtualNetworks/subnets', vnetName, subnets.containerApps.name)
   : ''
 output aksIngressNsgRules array = aksSecurityRules
+output remoteNetworkNsgRules array = remoteNetworkAksRules

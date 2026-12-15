@@ -283,6 +283,9 @@ jobs:
       - name: Test classic parameter files compile to the same deployment as main
         run: node tests/classic-bicep-params-equivalence.mjs
 
+      - name: Test remote network NSG rules (VirtualNetwork tag exposure)
+        run: node tests/remote-network-bicep-template.mjs
+
       - name: Test compiled Container Apps cool profile guards
         run: az bicep build --file infra/bicep/cool-container-apps.bicep --stdout | node tests/cool-container-apps-bicep-template.mjs
 

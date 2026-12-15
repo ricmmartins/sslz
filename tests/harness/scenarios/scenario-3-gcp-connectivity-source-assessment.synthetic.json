@@ -123,10 +123,10 @@
     "defaultDeny": true,
     "allowlist": [
       {
-        "destination": "10.10.0.0/20",
-        "port": 5432,
+        "destination": "199.36.153.8/30",
+        "port": 443,
         "protocol": "tcp",
-        "reference": "synthetic.egress.gcp.cloudsql-from-aks"
+        "reference": "synthetic.egress.gcp.private-google-apis"
       }
     ],
     "natOrProxyReference": "synthetic.cloudnat.lumora"

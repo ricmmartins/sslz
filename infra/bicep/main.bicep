@@ -85,6 +85,23 @@ param aksIngressSourcePrefixes string[] = []
 @description('Existing AKS NSG priorities that generated ingress rules must not collide with.')
 param aksIngressReservedNsgPriorities int[] = []
 
+@description('Ranges of a remote network reached over a VPN or peering (for example another cloud). The VirtualNetwork service tag includes them; when set, every NSG denies them and only remoteNetworkAllowedOutbound is allowed. Empty (the default) changes nothing.')
+param remoteNetworkPrefixes string[] = []
+
+@description('Reviewed outbound flows from the AKS subnet into the remote network, from the saved connectivity plan.')
+param remoteNetworkAllowedOutbound remoteNetworkFlow[] = []
+
+// The same shape as modules/networking.bicep's remoteNetworkFlow (declared here: the approved path takes no imports).
+@description('One reviewed outbound flow from the AKS subnet into the remote network')
+type remoteNetworkFlow = {
+  @description('Destination inside remoteNetworkPrefixes, for example a database private IP as /32')
+  destinationPrefix: string
+  @minValue(1)
+  @maxValue(65535)
+  port: int
+  protocol: 'Tcp' | 'Udp'
+}
+
 @description('Enable Defender for Servers P2 (recommended for prod)')
 param enableDefenderForServers bool = environment == 'prod'
 
@@ -252,6 +269,8 @@ module networking 'modules/networking.bicep' = if (deployNetworking) {
     aksIngressHealthProbeSourcePrefix: aksIngressHealthProbeSourcePrefix
     aksIngressSourcePrefixes: aksIngressSourcePrefixes
     aksIngressReservedNsgPriorities: aksIngressReservedNsgPriorities
+    remoteNetworkPrefixes: remoteNetworkPrefixes
+    remoteNetworkAllowedOutbound: remoteNetworkAllowedOutbound
     includeContainerAppsSubnet: false
     tags: tags
   }
@@ -343,6 +362,8 @@ output vnetId string = deployNetworking ? networking!.outputs.vnetId : ''
 output vnetName string = deployNetworking ? networking!.outputs.vnetName : ''
 @description('Deterministic AKS ingress NSG rules emitted by the primary networking template')
 output aksIngressNsgRules array = deployNetworking ? networking!.outputs.aksIngressNsgRules : []
+@description('NSG rules for the remote network on the AKS subnet; empty unless remoteNetworkPrefixes is set')
+output remoteNetworkNsgRules array = deployNetworking ? networking!.outputs.remoteNetworkNsgRules : []
 @description('Whether the paid Defender for Storage V2 plan is enabled')
 output defenderForStorageEnabled bool = defender.outputs.defenderForStorageEnabled
 @description('Configured Defender for Storage pricing tier')

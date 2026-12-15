@@ -40,6 +40,11 @@ application/database writes, source-of-truth transfer, cutover, rollback, and fa
 and bind this control plane; live dual-cloud execution remains disabled. Live execution remains disabled for this
 journey.
 
+When the connectivity plan is saved, pass it to the builder with `--connectivity-plan`. The `VirtualNetwork` service tag
+includes the VPN's ranges, so the generated NSGs then deny the remote ranges and allow only the reviewed flows from
+the AKS subnet (the Azure egress allowlist entries into the remote ranges). Without it the builder warns that the
+landing zone would admit the whole remote network.
+
 ## Recording a completed architecture review
 
 A temporary replication link, a VPN or any other cross-cloud link makes the workload plan return

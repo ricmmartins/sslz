@@ -276,6 +276,7 @@ const EXPECTED_BICEP_OUTPUTS = new Map([
       "defenderForStorageTier",
       "logAnalyticsWorkspaceId",
       "logAnalyticsWorkspaceName",
+      "remoteNetworkNsgRules",
       "resourceGroupMonitoring",
       "resourceGroupNetworking",
       "vnetId",
@@ -291,6 +292,7 @@ const EXPECTED_BICEP_OUTPUTS = new Map([
       "appSubnetId",
       "containerAppsSubnetId",
       "dataSubnetId",
+      "remoteNetworkNsgRules",
       "sharedSubnetId",
       "vnetId",
       "vnetName",
@@ -316,6 +318,8 @@ const EXPECTED_BICEP_REFERENCES = new Set([
   "[if(parameters('deployNetworking'), reference('networking').outputs.vnetId.value, '')]",
   "[if(parameters('deployNetworking'), reference('networking').outputs.vnetName.value, '')]",
   "[if(parameters('deployNetworking'), reference('networking').outputs.aksIngressNsgRules.value, createArray())]",
+  // D9: the remote network NSG rules output.
+  "[if(parameters('deployNetworking'), reference('networking').outputs.remoteNetworkNsgRules.value, createArray())]",
   `[if(variables('useExistingLogAnalyticsWorkspace'), ${EXISTING_WORKSPACE_RUNTIME_REFERENCE}, reference('logAnalytics').outputs.workspaceId.value)]`,
   `[if(variables('useExistingLogAnalyticsWorkspace'), createObject('value', ${EXISTING_WORKSPACE_RUNTIME_REFERENCE}), createObject('value', reference('logAnalytics').outputs.workspaceId.value))]`,
   "[if(variables('useExistingLogAnalyticsWorkspace'), last(split(parameters('existingLogAnalyticsWorkspaceId'), '/')), reference('logAnalytics').outputs.workspaceName.value)]",
@@ -1945,6 +1949,17 @@ function planDefenderForServersPlan(plan) {
   return plan.decisionModel.configuration.defenderForServersPlan ?? "P2";
 }
 
+// D9: the remote network parameters, present only when the plan carries a remote network. The reviewed flows apply to
+// one environment; every environment denies the remote ranges.
+function planRemoteNetworkParameters(plan, environmentName) {
+  const remote = plan.decisionModel.regional?.network?.remoteNetwork;
+  if (!remote) return null;
+  return {
+    prefixes: remote.prefixes,
+    allowedOutbound: remote.allowedOutboundEnvironment === environmentName ? remote.allowedOutbound : [],
+  };
+}
+
 function expectedBicepParameters(plan, selection) {
   const configuration = plan.decisionModel.configuration;
   const paidPlans = plan.decisionModel.paidPlans;
@@ -1972,6 +1987,12 @@ function expectedBicepParameters(plan, selection) {
     aksIngressSourcePrefixes: configuration.aksIngressSourcePrefixes,
     aksIngressReservedNsgPriorities:
       configuration.aksIngressReservedNsgPriorities,
+    ...(planRemoteNetworkParameters(plan, selection.target.name)
+      ? {
+          remoteNetworkPrefixes: planRemoteNetworkParameters(plan, selection.target.name).prefixes,
+          remoteNetworkAllowedOutbound: planRemoteNetworkParameters(plan, selection.target.name).allowedOutbound,
+        }
+      : {}),
     enableDefenderForServers: paidPlans.defenderForServers,
     ...(configuration.defenderForServersPlan
       ? { defenderForServersPlan: configuration.defenderForServersPlan }
@@ -2206,6 +2227,14 @@ function expectedTerraformVariables(plan, selection) {
     aks_ingress_source_prefixes: configuration.aksIngressSourcePrefixes,
     aks_ingress_reserved_nsg_priorities:
       configuration.aksIngressReservedNsgPriorities,
+    ...(planRemoteNetworkParameters(plan, selection.target.name)
+      ? {
+          remote_network_prefixes: planRemoteNetworkParameters(plan, selection.target.name).prefixes,
+          remote_network_allowed_outbound: planRemoteNetworkParameters(plan, selection.target.name).allowedOutbound.map(
+            ({ destinationPrefix, port, protocol }) => ({ destination_prefix: destinationPrefix, port, protocol }),
+          ),
+        }
+      : {}),
     enable_defender_for_servers: paidPlans.defenderForServers,
     ...(configuration.defenderForServersPlan
       ? { defender_for_servers_plan: configuration.defenderForServersPlan }

@@ -20,6 +20,7 @@
     "identityBindings",
     "humanConfirmationRequired",
     "safety",
+    "remoteNetwork",
     "planDigest"
   ],
   "properties": {
@@ -260,9 +261,65 @@
         "generatedArtifacts": { "const": "stdout-only" }
       }
     },
+    "remoteNetwork": {
+      "description": "The remote side as the landing zone's network rules need it: the source cloud's ranges (deny them by default; the VirtualNetwork service tag includes VPN and peered ranges) and the reviewed outbound flows from Azure into them, taken from the Azure egress allowlist.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prefixes",
+        "allowedOutbound"
+      ],
+      "properties": {
+        "prefixes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/cidr"
+          }
+        },
+        "allowedOutbound": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "destination",
+              "port",
+              "protocol",
+              "reference"
+            ],
+            "properties": {
+              "destination": {
+                "$ref": "#/$defs/cidr"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "protocol": {
+                "enum": [
+                  "tcp",
+                  "udp"
+                ]
+              },
+              "reference": {
+                "$ref": "#/$defs/reference"
+              }
+            }
+          }
+        }
+      }
+    },
     "planDigest": { "$ref": "#/$defs/digest" }
   },
   "$defs": {
+    "cidr": {
+      "type": "string",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(?:[0-9]|[1-2][0-9]|3[0-2])$"
+    },
     "reference": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9._:/-]{2,159}$"
