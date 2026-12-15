@@ -1,5 +1,5 @@
 # ==============================================================================
-# SaaS Startup Example — Terraform
+# SaaS Startup Example: Terraform
 # Container Apps + Azure SQL Elastic Pool + Redis + Key Vault
 # ==============================================================================
 
@@ -173,7 +173,7 @@ resource "azurerm_container_app_environment" "this" {
 }
 
 # ==============================================================================
-# Container App — API
+# Container App: API
 # ==============================================================================
 
 resource "azurerm_container_app" "api" {
@@ -222,7 +222,7 @@ resource "azurerm_container_app" "api" {
 }
 
 # ==============================================================================
-# Container App — Web
+# Container App: Web
 # ==============================================================================
 
 resource "azurerm_container_app" "web" {
@@ -261,7 +261,7 @@ resource "azurerm_container_app" "web" {
 }
 
 # ==============================================================================
-# Azure SQL — Elastic Pool
+# Azure SQL: Elastic Pool
 # ==============================================================================
 
 resource "azurerm_mssql_server" "this" {
@@ -371,7 +371,7 @@ resource "azurerm_role_assignment" "api_kv_secrets" {
 }
 
 # ==============================================================================
-# Diagnostic Settings — send audit logs to Log Analytics
+# Diagnostic Settings: send audit logs to Log Analytics
 # ==============================================================================
 
 resource "azurerm_monitor_diagnostic_setting" "sql" {

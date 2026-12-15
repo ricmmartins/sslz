@@ -1,5 +1,5 @@
 /* ========================================
-   Startup-Scale Landing Zone — Main JS
+   Startup-Scale Landing Zone: Main JS
    ======================================== */
 
 (function () {

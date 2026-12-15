@@ -142,7 +142,7 @@ resource stagingSlot 'Microsoft.Web/sites/slots@2023-12-01' = if (environment ==
 }
 
 // ============================================================================
-// API Management — Consumption tier
+// API Management: Consumption tier
 // ============================================================================
 
 resource apim 'Microsoft.ApiManagement/service@2024-03-01' = {
@@ -160,7 +160,7 @@ resource apim 'Microsoft.ApiManagement/service@2024-03-01' = {
 }
 
 // ============================================================================
-// Cosmos DB — Serverless (dev) or Autoscale (prod)
+// Cosmos DB: Serverless (dev) or Autoscale (prod)
 // ============================================================================
 
 resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
@@ -184,7 +184,7 @@ resource cosmos 'Microsoft.DocumentDB/databaseAccounts@2024-05-15' = {
     ] : []
     // Public access is disabled for security. In production, deploy a Private
     // Endpoint so App Service can reach Cosmos DB over the VNet. Without a PE,
-    // Cosmos DB is unreachable — add one or change to 'Enabled' with IP rules.
+    // Cosmos DB is unreachable: add one or change to 'Enabled' with IP rules.
     publicNetworkAccess: 'Disabled'
     minimalTlsVersion: 'Tls12'
   }
@@ -241,7 +241,7 @@ resource cosmosRoleAssignmentStaging 'Microsoft.DocumentDB/databaseAccounts/sqlR
 }
 
 // ============================================================================
-// Redis — response caching
+// Redis: response caching
 // Standard C1 for prod (SLA, replication), Basic C0 for nonprod.
 // The app works without cache (just slower), so this is optional.
 // ============================================================================
@@ -306,7 +306,7 @@ resource kvRoleAssignmentStaging 'Microsoft.Authorization/roleAssignments@2022-0
 }
 
 // ============================================================================
-// Diagnostic Settings— send audit logs to Log Analytics
+// Diagnostic Settings: send audit logs to Log Analytics
 // ============================================================================
 
 resource cosmosDiag 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {

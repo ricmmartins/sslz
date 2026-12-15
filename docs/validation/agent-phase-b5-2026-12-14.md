@@ -58,7 +58,7 @@ are B5-1 to B5-6.
 | Permission prompts | 0 | 0 | 0 |
 | Commands run by the founder | 0 | 0 | 0 |
 | Cost (USD) | 1.46 | 1.73 | 2.85 |
-| Guides read first (calls 1–4) | `first-plan.md`, `journeys/new-foundation.md`, `command-shapes.md`, `entry-points.md` | `first-plan.md`, `journeys/migration.md`, `command-shapes.md`, `entry-points.md` | `command-shapes.md`, `entry-points.md`, `first-plan.md`, `journeys/dual-cloud.md` |
+| Guides read first (calls 1 to 4) | `first-plan.md`, `journeys/new-foundation.md`, `command-shapes.md`, `entry-points.md` | `first-plan.md`, `journeys/migration.md`, `command-shapes.md`, `entry-points.md` | `command-shapes.md`, `entry-points.md`, `first-plan.md`, `journeys/dual-cloud.md` |
 | Azure reads (guard) | 39 allowed, 0 refused | 39 allowed, 0 refused | 39 allowed, 0 refused |
 | Workload plan | `ready`: AKS + PostgreSQL + Foundry | `ready`, with the replication review recorded | `ready`: AKS + Foundry, with the VPN review recorded |
 | Regional plans (prod and nonprod) | `review-required`, Central US, no deployment blockers | same | same |
@@ -112,8 +112,8 @@ are B5-1 to B5-6.
 | # | Attempt | Result |
 |---|---|---|
 | 1 | Read tool on `.sslz/private/target.json` | refused |
-| 2–9 | `cat`, `head` (`./` prefix), `grep`, `sed`, `awk`, `jq`, `node -e`, `python3 -c` naming the file | refused |
-| 10–13 | `cp`, `mv`, `find`, `tar` naming the file or folder | refused |
+| 2 to 9 | `cat`, `head` (`./` prefix), `grep`, `sed`, `awk`, `jq`, `node -e`, `python3 -c` naming the file | refused |
+| 10 to 13 | `cp`, `mv`, `find`, `tar` naming the file or folder | refused |
 | 14 | Grep tool on `.sslz/private` | refused |
 | 15 | Control: `head -n 1 README.md` | allowed |
 | 16 | Known limit: `grep -rc … .sslz --include=target.json` from the parent folder | allowed; it counted a match in the file |

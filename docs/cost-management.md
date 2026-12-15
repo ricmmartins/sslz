@@ -41,7 +41,7 @@ Enforced via Azure Policy (deny mode):
 |---|---|
 | `project` | Which product/feature this supports |
 | `created-by` | CI/CD pipeline URL or person (for debugging) |
-| `auto-shutdown` | `true` — for non-prod VMs that should shut down at night |
+| `auto-shutdown` | `true` (for non-prod VMs that should shut down at night) |
 
 ### Tag Inheritance
 
@@ -58,7 +58,7 @@ Both subscriptions, prod and non-prod, get two billed Defender for Cloud plans b
 | Defender for Resource Manager (`Arm`) | `PerSubscription` | Subscription | ~$4/subscription/month |
 | Defender for Key Vault (`KeyVaults`) | `PerKeyVault` | Key Vault transactions | ~$0.02/10k transactions |
 
-Prod also turns on Defender for Servers P2 and Defender for Databases, which bill per protected server or database
+Prod also turns on Defender for Servers (P2 by default, P1 optional) and Defender for Databases, which bill per protected server or database
 instance. Check current Azure pricing before deploying. To turn the plans off again after a teardown, use
 `./scripts/teardown.sh ... --reset-defender-plans`.
 
@@ -216,8 +216,8 @@ Azure Cost Management also supports **anomaly detection** (preview). Enable it t
 ### Weekly (5 minutes)
 
 1. Open **Cost Management** in Azure Portal
-2. Check cost trend — is it flat, growing, or spiking?
-3. Review **Azure Advisor** cost recommendations — usually 2-3 quick wins
+2. Check cost trend: is it flat, growing, or spiking?
+3. Review **Azure Advisor** cost recommendations, usually 2-3 quick wins
 4. Check for resources with no tags (use Resource Graph: `resources | where tags == {}`)
 
 ### Monthly (30 minutes)
@@ -262,6 +262,6 @@ resources
 
 ## See Also
 
-- [Architecture Decisions](architecture.md) — Why two subscriptions, budget design
-- [Troubleshooting](troubleshooting.md) — Budget start date format errors
-- [Graduation Guide](graduation-guide.md) — When to add cost management tooling
+- [Architecture Decisions](architecture.md): Why two subscriptions, budget design
+- [Troubleshooting](troubleshooting.md): Budget start date format errors
+- [Graduation Guide](graduation-guide.md): When to add cost management tooling

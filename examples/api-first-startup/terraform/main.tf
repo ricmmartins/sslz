@@ -1,5 +1,5 @@
 # ==============================================================================
-# API-First Startup Example — Terraform
+# API-First Startup Example: Terraform
 # App Service + API Management (Consumption) + Cosmos DB + Redis + App Insights
 # ==============================================================================
 
@@ -164,7 +164,7 @@ resource "azurerm_linux_web_app_slot" "staging" {
 }
 
 # ==============================================================================
-# API Management — Consumption tier
+# API Management: Consumption tier
 # ==============================================================================
 
 resource "azurerm_api_management" "this" {
@@ -178,7 +178,7 @@ resource "azurerm_api_management" "this" {
 }
 
 # ==============================================================================
-# Cosmos DB — Serverless (nonprod) or Autoscale (prod)
+# Cosmos DB: Serverless (nonprod) or Autoscale (prod)
 # ==============================================================================
 
 resource "azurerm_cosmosdb_account" "this" {
@@ -190,7 +190,7 @@ resource "azurerm_cosmosdb_account" "this" {
   minimal_tls_version = "Tls12"
   # Public access is disabled for security. In production, deploy a Private
   # Endpoint so App Service can reach Cosmos DB over the VNet. Without a PE,
-  # Cosmos DB is unreachable — add one or change to true with IP rules.
+  # Cosmos DB is unreachable: add one or change to true with IP rules.
   public_network_access_enabled = false
   tags                          = local.tags
 
@@ -263,7 +263,7 @@ resource "azurerm_cosmosdb_sql_role_assignment" "staging_cosmos" {
 }
 
 # ==============================================================================
-# Redis — response caching
+# Redis: response caching
 # Standard C1 for prod (SLA, replication), Basic C0 for nonprod.
 # The app works without cache (just slower), so this is optional.
 # ==============================================================================
@@ -321,7 +321,7 @@ resource "azurerm_role_assignment" "staging_kv_secrets" {
 }
 
 # ==============================================================================
-# Diagnostic Settings— send audit logs to Log Analytics
+# Diagnostic Settings: send audit logs to Log Analytics
 # ==============================================================================
 
 resource "azurerm_monitor_diagnostic_setting" "cosmos" {

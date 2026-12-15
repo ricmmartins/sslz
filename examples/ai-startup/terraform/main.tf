@@ -1,5 +1,5 @@
 # ==============================================================================
-# AI Startup Example — Terraform
+# AI Startup Example: Terraform
 # AKS with GPU Spot node pools + Azure OpenAI + Blob Storage + Redis
 # ==============================================================================
 
@@ -96,7 +96,7 @@ resource "azurerm_kubernetes_cluster" "this" {
   }
 }
 
-# GPU Spot node pool — separate resource for independent scaling
+# GPU Spot node pool: separate resource for independent scaling
 resource "azurerm_kubernetes_cluster_node_pool" "gpu" {
   name                  = "gpu"
   kubernetes_cluster_id = azurerm_kubernetes_cluster.this.id
@@ -173,7 +173,7 @@ resource "azurerm_cognitive_account" "openai" {
   custom_subdomain_name = "oai-${var.app_name}-${var.environment}"
   # Public access is disabled for security. In production, deploy a Private
   # Endpoint so AKS pods can reach OpenAI over the VNet. Without a PE,
-  # the service is unreachable — add one or change to true with IP rules.
+  # the service is unreachable: add one or change to true with IP rules.
   public_network_access_enabled = false
   tags                          = local.tags
 }
@@ -195,7 +195,7 @@ resource "azurerm_cognitive_deployment" "gpt4o" {
 }
 
 # ==============================================================================
-# Blob Storage — models, datasets, outputs
+# Blob Storage: models, datasets, outputs
 # ==============================================================================
 
 resource "azurerm_storage_account" "this" {
@@ -240,7 +240,7 @@ resource "azurerm_storage_container" "datasets" {
 }
 
 # ==============================================================================
-# Redis — inference caching
+# Redis: inference caching
 # ==============================================================================
 
 resource "azurerm_redis_cache" "this" {
@@ -257,7 +257,7 @@ resource "azurerm_redis_cache" "this" {
 }
 
 # ==============================================================================
-# Diagnostic Settings — send audit logs to Log Analytics
+# Diagnostic Settings: send audit logs to Log Analytics
 # ==============================================================================
 
 resource "azurerm_monitor_diagnostic_setting" "storage_blob" {

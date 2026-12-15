@@ -341,11 +341,11 @@ if [[ "$TOOL" == "terraform" ]]; then
 
   cd "$TF_DIR"
 
-  # terraform.tfvars must exist — it provides required variables
+  # terraform.tfvars must exist: it provides required variables
   # (subscription_id, company_name, budget_alert_emails, security_contact_email).
   if [[ ! -f "terraform.tfvars" ]]; then
     echo "Error: terraform.tfvars not found in $TF_DIR."
-    echo "This file is required for destroy — it provides subscription_id, company_name, and other required variables."
+    echo "This file is required for destroy: it provides subscription_id, company_name, and other required variables."
     echo "Create it from the example: cp terraform.tfvars.example terraform.tfvars"
     exit 1
   fi
@@ -385,7 +385,7 @@ if [[ "$TOOL" == "terraform" ]]; then
       az group delete --name "$RG" --yes --no-wait
       echo "Backend removal initiated (runs in background)."
     else
-      echo "Backend resource group $RG not found — already removed."
+      echo "Backend resource group $RG not found: already removed."
     fi
   fi
 

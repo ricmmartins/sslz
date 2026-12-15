@@ -22,7 +22,7 @@ locals {
 }
 
 # ==============================================================================
-# Microsoft Cloud Security Benchmark — Audit
+# Microsoft Cloud Security Benchmark: Audit
 # ==============================================================================
 
 resource "azurerm_subscription_policy_assignment" "mcsb" {

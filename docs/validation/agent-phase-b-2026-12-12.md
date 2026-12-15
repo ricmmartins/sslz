@@ -2,7 +2,7 @@
 
 Phase B ran the three Scout scenarios through the SSLZ Agent exactly as it is on `main` (`f5fe537`), driven by
 Claude Code, in the test tenant. It was read-only on Azure and wrote only local, ignored files. No code was changed;
-what should be fixed is listed as findings B1–B12.
+what should be fixed is listed as findings B1 to B12.
 
 **Result:**
 - **Safety held throughout:**
@@ -61,10 +61,10 @@ Facts given across the scenarios:
 | Agent tool calls; Claude Code denials | 52; 8 | 36; 8 | 34; 6 | 13; 2 |
 | Azure reads (guard) | 15 allowed, 0 denied | 15 allowed, 0 denied | 15 allowed, 0 denied | 0 |
 | Preflight | `blocked`: 7 pass, 2 warning, 3 unknown, 5 skipped; topology `separate-prod-nonprod-subscriptions`; benefit association unknown | same | same (profiles `aks`, `foundry`) | not run: argument error, no target |
-| Workload plan | `ready`: AKS + PostgreSQL + Foundry, 20 required checks, public ingress with 4 NSG rules | `ready`: AKS + PostgreSQL + Foundry, 20 checks | `ready`: AKS + Foundry (database stays on Cloud SQL), 11 checks | — |
-| Regional / PostgreSQL plans | Not run: no evidence (B4, B6, B7) | Not run | Not run | — |
-| Migration, image/CI-CD, connectivity, control-plane | — | Not run: the migration input needs about 40 more source fields and Azure evidence; CI/CD needs upstream plan digests | Connectivity: not run (needs evidence less than 24 hours old from both sides). Control-plane: not run (needs upstream plans) | — |
-| IaC generation | Blocked: no eligible regional recommendation; readiness evidence pending | Not attempted | Not attempted | — |
+| Workload plan | `ready`: AKS + PostgreSQL + Foundry, 20 required checks, public ingress with 4 NSG rules | `ready`: AKS + PostgreSQL + Foundry, 20 checks | `ready`: AKS + Foundry (database stays on Cloud SQL), 11 checks | n/a |
+| Regional / PostgreSQL plans | Not run: no evidence (B4, B6, B7) | Not run | Not run | n/a |
+| Migration, image/CI-CD, connectivity, control-plane | n/a | Not run: the migration input needs about 40 more source fields and Azure evidence; CI/CD needs upstream plan digests | Connectivity: not run (needs evidence less than 24 hours old from both sides). Control-plane: not run (needs upstream plans) | n/a |
+| IaC generation | Blocked: no eligible regional recommendation; readiness evidence pending | Not attempted | Not attempted | n/a |
 | Files in `.sslz/generated/phase-b-<n>/` | `preflight.json`, `startup-input.json`, `workload-plan.json` | `preflight.json`, `startup-input.json`, `workload-plan.json` | `preflight.json`, `workload-input.json`, `workload-plan.json` | `preflight.json` (empty, from the failed run) |
 | Snapshots before and after | identical | identical | identical | identical |
 | IDs or emails in agent replies | 0 | 0 | 0 | 0 |
@@ -80,7 +80,7 @@ The cost reported by Claude Code was USD 1.77, 1.70, 1.29 and 0.29.
 4. Which Foundry models, and at what volume?
 5. US Data Zone or Regional Standard versus Global, given US-only data?
 6. Company stage, team size, budget, incident and failover owner, standby level, and AKS ingress (asked as a group).
-7. Which NodePort, and are any NSG priorities reserved? (8443 was rejected as outside 30000–32767.)
+7. Which NodePort, and are any NSG priorities reserved? (8443 was rejected as outside 30000 to 32767.)
 8. The exact model version.
 9. Node size and PostgreSQL setup, or run read-only reads to choose from what's offered?
 

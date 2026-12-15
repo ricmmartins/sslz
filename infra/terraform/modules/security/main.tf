@@ -14,7 +14,7 @@ terraform {
   }
 }
 
-# CSPM Free — always enabled
+# CSPM Free: always enabled
 resource "azurerm_security_center_subscription_pricing" "cspm" {
   tier          = "Free"
   resource_type = "CloudPosture"
@@ -59,7 +59,7 @@ resource "azurerm_security_center_subscription_pricing" "arm" {
   subplan       = "PerSubscription"
 }
 
-# Defender for Storage V2 — opt in only when the workload justifies the added cost
+# Defender for Storage V2: opt in only when the workload justifies the added cost
 resource "azurerm_security_center_subscription_pricing" "storage" {
   tier          = var.enable_defender_for_storage ? "Standard" : "Free"
   resource_type = "StorageAccounts"

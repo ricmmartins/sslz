@@ -42,7 +42,7 @@ location = "eastus2"
 # Deploy VNet and networking resources (default: true)
 deploy_networking = true
 
-# VNet address space — leave empty to use defaults (prod: 10.0.0.0/16, nonprod: 10.1.0.0/16)
+# VNet address space: leave empty to use defaults (prod: 10.0.0.0/16, nonprod: 10.1.0.0/16)
 # vnet_address_prefix = "10.0.0.0/16"
 
 # Service delegation for the app subnet.
@@ -50,7 +50,7 @@ deploy_networking = true
 # Default: "Microsoft.Web/serverFarms"
 # app_subnet_delegation = "Microsoft.App/environments"
 
-# Defender for Cloud plans — enable what you need
+# Defender for Cloud plans: enable what you need
 # Servers and Databases default to null (auto-enabled for prod, disabled for nonprod).
 # Key Vault defaults to true (low cost, always worth enabling).
 # enable_defender_for_servers    = true  # recommended for prod (~$15/server/month)

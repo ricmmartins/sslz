@@ -18,7 +18,7 @@ one short sentence:
 - whether one Azure subscription or an explicit production/nonproduction pair will be used.
 
 Team size alone is not a maturity assessment, workload requirement, or platform-organization recommendation. Use
-headcount as context and to detect the startup planner's 1–50 input boundary, not as the basis for choosing architecture,
+headcount as context and to detect the startup planner's 1 to 50 input boundary, not as the basis for choosing architecture,
 services, or a dedicated platform team.
 
 For an existing Azure environment, ask what is already deployed and what gap the user wants to address before proposing
@@ -29,7 +29,7 @@ Do not infer a service from a company label. "AI SaaS" does not establish model 
 Likewise, a web product does not establish its runtime, database, or Kubernetes requirements. Translate confirmed
 answers into repository inputs only after checking the applicable schema and example. If a required fact is unknown,
 keep it unknown and ask for it; do not map it to `false` or another default to make a planner run. The startup input
-schema accepts engineering teams of 1–50. For larger teams, do not clamp the size or force the input through that
+schema accepts engineering teams of 1 to 50. For larger teams, do not clamp the size or force the input through that
 planner; explain that the startup profile does not cover it and move to broader architecture review. A completed
 review goes in `architecture.review` (who, when, decisions). Never invent a
 recovery objective, owner, subscription mapping, model, GPU SKU, quota, capacity, region, billing benefit, or security

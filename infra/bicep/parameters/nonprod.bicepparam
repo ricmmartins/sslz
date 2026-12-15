@@ -1,4 +1,4 @@
-// ⚠️  EXAMPLE VALUES — copy to nonprod.local.bicepparam and customize before deploying.
+// ⚠️  EXAMPLE VALUES: copy to nonprod.local.bicepparam and customize before deploying.
 using '../main.bicep'
 
 // ============================================================================

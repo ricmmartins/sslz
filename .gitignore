@@ -51,7 +51,7 @@ diagrams/output/*.svg
 *.main.json
 **/main.json
 
-# Terraform lock files — commit these for reproducible builds
+# Terraform lock files: commit these for reproducible builds
 # .terraform.lock.hcl
 
 # Secrets
