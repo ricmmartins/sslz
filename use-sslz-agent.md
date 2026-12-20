@@ -17,6 +17,16 @@ This page provides setup instructions only. It does not receive access to your A
 account, or secrets. You can start without Azure CLI, an Azure subscription, or Azure login. The agent, its planning
 scripts, safety tests, and documentation are all in the repository's `main` branch, which is the default branch.
 
+## See it in action
+
+Two minutes, from a founder's description to compiled landing-zone Bicep in a test tenant: discovery, the read-only
+checks, planning and the generated code. Read-only against Azure; nothing is deployed.
+
+<video class="walkthrough-video" controls preload="none" playsinline poster="{{ '/assets/video/agent/sslz-agent-demo-poster.jpg' | relative_url }}">
+  <source src="{{ '/assets/video/agent/sslz-agent-demo.mp4' | relative_url }}" type="video/mp4">
+  Your browser does not play this video. <a href="{{ '/assets/video/agent/sslz-agent-demo.mp4' | relative_url }}">Download it</a> instead.
+</video>
+
 ## In short
 
 Pick one path. Both run from your terminal, and both are explained below.
