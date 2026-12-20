@@ -43,7 +43,7 @@ function validateLauncher(markdown) {
   for (const required of [
     "without Azure CLI, an Azure subscription, or Azure login",
     "Sign in to Copilot with a GitHub account that has Copilot access",
-    "PowerShell 6 or later",
+    "Windows PowerShell 5.1 also works",
     "Node.js 22 or later",
     "This page provides setup instructions only",
     "profile and its implementation live together on `main`",
