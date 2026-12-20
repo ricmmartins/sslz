@@ -88,15 +88,14 @@ node --version
 ```
 
 The initial conversation does not require Azure CLI, an Azure subscription, or Azure login. Only the read-only preflight
-and the launcher script (Path B) need Azure CLI and `az login` to the tenant that owns your subscriptions. Local JSON
-planning uses synthetic inputs and does not need Azure access.
+and the launcher script (Path B) need Azure CLI and `az login` to the tenant that owns your subscriptions.
 
 The website's [Quick Start]({{ '/' | relative_url }}#quick-start) is a separate, direct operator deployment path with
 different prerequisites and approval responsibilities.
 
 ## Both paths: clone the repository
 
-The agent profile and its implementation live together on `main`. The profile is the agent's instruction file. Clone the repository into a parent directory where
+The agent profile and its implementation live together on `main`. Clone the repository into a parent directory where
 `sslz-agent` does not already exist, using `sslz-agent` as the clone folder. Git will refuse to clone over a nonempty
 directory; do not delete or overwrite an existing checkout to follow this guide.
 
@@ -153,15 +152,11 @@ command and review its output when you need a planner result.
 
 ## Path B: add the read-only Azure preflight (launcher)
 
-Use this path when you want the agent to check your Azure setup. Use Bash, WSL, macOS or Linux; on Windows PowerShell, see
-[Windows and PowerShell](#windows-and-powershell). Start from `bash scripts/start-sslz-agent.sh` instead of
-`copilot --agent sslz-agent`. The launcher checks the tools (Node.js and Copilot CLI are required), lists the enabled
-subscriptions in your current tenant by name, lets you pick the production and non-production subscriptions by number,
-and then starts the same interactive agent in that shell. It never prints the tenant ID, a subscription ID or your
-account. It only reads your account list and never changes Azure. If the tenant has exactly one enabled subscription,
-it offers one-subscription mode (the same subscription for both environments). If Azure CLI is missing, you are not
-signed in, or the tenant has no enabled subscription, it does not stop: it starts the agent in planning-only mode
-instead. Add `--client claude` or `--client codex` to start Claude Code or Codex with the same checks.
+Use this path when you want the agent to check your Azure setup. Use Bash, WSL, macOS or Linux; on Windows, see
+[Windows and PowerShell](#windows-and-powershell). Start with `bash scripts/start-sslz-agent.sh` instead of
+`copilot --agent sslz-agent`: it asks which subscriptions to use and starts the same interactive agent (details below).
+It only reads your account list and never changes Azure. Add `--client claude` or `--client codex` to start Claude Code
+or Codex the same way.
 
 Before you run the launcher, prepare these once:
 
@@ -180,8 +175,9 @@ rest in the same terminal, so you never leave Copilot to set anything up:
 1. It reads your current Azure login. It does not sign you in, and it never stores a token or a password. Without a
    login, it switches to planning-only mode and skips the next steps.
 2. It lists only the enabled subscriptions in your current tenant, by name. It never prints the tenant ID, the
-   subscription IDs or your account.
-3. You type two numbers: first the production subscription, then the non-production one.
+   subscription IDs or your account. If the tenant has no enabled subscription, it starts in planning-only mode.
+3. You type two numbers: first the production subscription, then the non-production one. If the tenant has exactly one
+   enabled subscription, it offers to use it for both environments instead.
 4. It saves them in `.sslz/private/target.json` (git-ignored, readable only by you) and keeps them out of the agent's
    environment. The SSLZ scripts read that file; the agent is told never to read it, and everything it sees names the
    subscriptions by role (`sslz:prod-subscription`, `sslz:nonprod-subscription`), never by ID.
@@ -205,10 +201,9 @@ The agent is a planner, not a deployer. Neither path creates anything in Azure.
 
 Everything under `.sslz/` is git-ignored, so these files are never committed.
 
-The generated files are local review inputs under `.sslz/generated`. Without readiness evidence the plan is a local
-review plan: its approval stays pending and the agent's deployment path refuses it. Deploying is a separate, approved
-step: the classic workflows in the [CI/CD guide]({{ '/docs/ci-cd-setup' | relative_url }}) or the Quick Start, or the agent's
-deployment path once the readiness gate passes and you sign an approval. The plan lists what is still missing.
+Deploying is a separate step: the classic workflows in the [CI/CD guide]({{ '/docs/ci-cd-setup' | relative_url }}) or
+the Quick Start, or the agent's own deployment path once the [readiness gate](#what-to-expect-on-a-real-run) passes and
+you sign an approval. The generated plan lists what is still missing.
 
 If your workload connects to another cloud or an office over a VPN or peering, give the agent the saved connectivity
 plan. The `VirtualNetwork` service tag includes those ranges, so the generated parameters make every NSG deny the remote
@@ -271,9 +266,6 @@ For Codex:
 codex "Read agent/adapters/codex-sslz-agent.md and follow it as SSLZ Agent for this session."
 ```
 
-To use one subscription for both environments, set `SSLZ_STARTUP_SUBSCRIPTION_ID` instead of the pair. The preflight
-accepts that mode only when the tenant has exactly one enabled subscription.
-
 The copies live in `.claude/agents/sslz-agent.md` and `agent/adapters/codex-sslz-agent.md`. Do not edit them by hand:
 they are generated from `.github/agents/sslz-agent.agent.md` and CI fails if they drift. All three are the short core
 profile with the safety boundary. The core sends the agent to the files under `agent/guide/` (entry points, command
@@ -286,9 +278,7 @@ shapes, first plan, journeys) before each step, so every client reads the same g
 Use the interactive form so you can review individual permission requests. Do not use prompt mode as an unattended
 launcher; if the host cannot request an approval, the agent must report that action as blocked. Approve only the
 specific tool, command, local path, or official documentation URL needed for the next step. Keep the profile
-interactive and never launch this profile with `--allow-all`. GitHub also documents
-`--agent sslz-agent --prompt "..."` for programmatic invocation. This walkthrough uses an interactive session so you can
-answer questions and review tool requests; do not add blanket permissions to make an unattended prompt run.
+interactive and never launch this profile with `--allow-all`.
 
 Keep Copilot CLI's normal permission prompts enabled. The custom-agent `execute` capability is broad; the profile does
 not create an operating-system shell allowlist. Reject commands outside the documented repository entry points. Never
@@ -296,11 +286,8 @@ use `--allow-all`, `--allow-all-tools`, `--allow-all-paths`, `--allow-all-urls`,
 not paste credentials, tokens, billing records, signing keys, customer data, tenant IDs, or subscription IDs into chat
 or tracked files.
 
-Only when you choose a specific live read should the agent explain the exact read-only repository command, target,
-required permissions, and information it will read. Then install
-[Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) if needed and authenticate locally for that
-approved scope. Review the active account and subscription before allowing the inspection. Azure authentication is not
-consent to subsequent reads or writes.
+Before any live read, the agent names the exact read-only command, the target and what it will read. Review the active
+account and subscription before you approve it. Azure authentication is not consent to subsequent reads or writes.
 
 Local artifact generation and live preview need separate review and approval. Provider registration and deployment
 remain guarded by their operation-specific contracts; provider apply is disabled in this profile. Migration and
@@ -346,16 +333,11 @@ For macOS/Linux:
 node scripts/startup-workload-plan.mjs plan --input agent/examples/startup-input.json --output json
 ```
 
-The first command checks static profile and journey contracts. The second runs a local workload planner on a synthetic
-example and prints JSON. Neither proves readiness, quota, available capacity, startup-credit eligibility, or health in
-your tenant. The full greenfield journey is a different check that writes local artifacts and requires additional
-tooling; it is not part of this no-Azure smoke check.
-
-The full journey deletes and recreates `.sslz/generated/greenfield-journey` and creates and removes the
-process-specific replay store `.sslz/remediation-state/greenfield-${process.pid}`. Use an isolated checkout to preserve
-existing reports, and approve both local write targets before running that command through the agent.
-Generated `.bicepparam` and `.tfvars` files can require separate read-only confirmations. If a confirmation is
-unavailable, the agent must report that readback as blocked; generation alone does not verify the file contents.
+The first command checks the profile and journey contracts. The second runs the workload planner on a sample input and
+prints JSON. Neither says anything about readiness, quota, capacity, credits or health in your tenant. The full
+greenfield journey (`scripts/validate-greenfield-journey.mjs`) is a different, longer check: it deletes and recreates
+`.sslz/generated/greenfield-journey` and uses `.sslz/remediation-state/greenfield-${process.pid}`, so run it in a
+separate checkout.
 
 ### Current documentation (optional)
 
@@ -372,19 +354,19 @@ agent falls back to approved fetches of `learn.microsoft.com` pages, or to local
 
 ### Windows and PowerShell
 
-The commands in this guide use Bash syntax. On Windows, use WSL for the launcher and the preflight, and run `az login`
-inside WSL, because the Windows login is not shared with it. Cloud Shell also works.
+The launcher and the preflight need Bash. On Windows, run them in WSL, and run `az login` inside WSL, because the Windows
+login is not shared with it. Cloud Shell also works. The clone and the plain `copilot` commands work in PowerShell.
 
 To skip the launcher's subscription questions, set the IDs in the terminal first. In Bash or WSL, run
 `export SSLZ_PROD_SUBSCRIPTION_ID="<prod-subscription-id>"` and
 `export SSLZ_NONPROD_SUBSCRIPTION_ID="<nonprod-subscription-id>"`, then start the agent with the launcher from that same
-terminal. It saves them and removes them from the agent's environment. If you start `copilot` directly instead, the
+terminal. It saves them and removes them from the agent's environment. To use one subscription for both environments,
+set `SSLZ_STARTUP_SUBSCRIPTION_ID` instead of the pair. If you start `copilot` directly instead of the launcher, the
 scripts still read the variables, but the agent can see them.
 
-If the agent is already running, exit it (`/exit` or Ctrl+C twice), export the variables, and start it again. A new
-`copilot` session does not see variables you set in another terminal. To check the target without printing the IDs, run
-`node scripts/startup-status.mjs`. It makes no Azure call. The preflight reads the target itself.
-You can also run the preflight yourself in another terminal and keep the JSON file.
+If the agent is already running, exit it (`/exit` or Ctrl+C twice) and start it again through the launcher; a session does
+not see variables set in another terminal. To check the target without printing the IDs, run
+`node scripts/startup-status.mjs` (no Azure call).
 
 ### What to expect on a real run
 
@@ -398,9 +380,9 @@ three founder turns and about four minutes:
 2. **You answer and approve the read-only checks.** The agent runs the preflight, writes your answers to
    `startup-input.json` and runs the workload planner. It then collects regional evidence (read-only) and runs the
    regional planner for both environments, saving each plan as JSON in the folder you name, for example
-   `.sslz/generated/<name>/`. The preflight's `planningGate` came back `continue`: planning goes on, and deployment stays
-   blocked by three must-fix items (a second administrator, and Microsoft for Startups confirming the credits apply to
-   these exact subscriptions). The agent then asked its PostgreSQL questions.
+   `.sslz/generated/<name>/`. The preflight's `planningGate` came back `continue`: planning goes on, while deployment stays
+   blocked until a second administrator exists and Microsoft for Startups confirms the credits apply to these exact
+   subscriptions. The agent then asked its PostgreSQL questions.
 3. **You answer and say go ahead.** The agent plans PostgreSQL, writes your settings, builds the generator input and
    generates the Bicep: one parameter file per environment, `plan-summary.json`, and `workload-handover.json`, which
    specifies the AKS cluster, the database and the models for your own templates. SSLZ does not generate those workload
@@ -446,8 +428,8 @@ against a test tenant. In GitHub Copilot CLI, the greenfield scenario ran end to
 dual-cloud scenarios have not run there yet. Codex has not had a validation run. Reports are in `docs/validation/`.
 
 The `main` branch includes adoption conversation guidance, documentation grounding when the required tools are exposed,
-local contract checks, and fixture-based planning. Checks on sample data are not evidence that the agent ran the planner, and an external planner invocation and a CLI
-response do not prove that the agent ran the planner itself. This guide does not establish an autonomous
-conversation-to-deployment flow or real tenant readiness. Record a remotely available revision when you need repeatable
-evidence. See the [SSLZ Agent capability and evidence guide]({{ '/agent/' | relative_url }}) for links to
+local contract checks, and fixture-based planning. A check on sample data is not evidence that the agent ran the
+planner, and an external planner invocation or a CLI response do not prove that the agent ran the planner itself. This
+guide does not establish an autonomous conversation-to-deployment flow or real tenant readiness. For repeatable
+evidence, record a remotely available revision (a pushed commit). See the [SSLZ Agent capability and evidence guide]({{ '/agent/' | relative_url }}) for links to
 the SSLZ files that implement or plan each capability.
