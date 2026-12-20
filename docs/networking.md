@@ -42,7 +42,7 @@ Use `10.x.0.0/16` ranges. They're private (RFC 1918), rarely conflict with corpo
 vnet-<co>-prod 10.0.0.0/16
 │
 ├── snet-aks           10.0.0.0/20    (4,091 usable IPs)
-│   └── For AKS nodes + Azure CNI pods (pod IPs come from the subnet)
+│   └── For AKS nodes (+ pod IPs with flat Azure CNI; not with CNI Overlay)
 │
 ├── snet-app           10.0.16.0/22   (1,019 usable IPs)
 │   └── App Service / Container Apps VNet integration
@@ -51,10 +51,10 @@ vnet-<co>-prod 10.0.0.0/16
 │   └── Private Endpoints for SQL, Redis, Storage, Key Vault
 │
 └── snet-shared        10.0.24.0/24   (251 usable IPs)
-    └── CI/CD agents, jump boxes, Bastion subnet
+    └── CI/CD agents, jump boxes (Bastion and VPN gateways need their own subnets)
 ```
 
-**Why `/20` for AKS?** With Azure CNI, pods consume IPs from the subnet. A modest cluster with 10 nodes and 30 pods each is ~300 pod IPs. Add headroom for upgrades (surge nodes), system components, and future node pools. A /20 gives ~4k usable IPs (Azure reserves 5 per subnet), a reasonable default for most startup-scale clusters. If you expect a much larger cluster (high node count, multiple pools, high max-pods), bump AKS to `/19` or `/18`.
+**Why `/20` for AKS?** With flat Azure CNI (the `networkPlugin: 'azure'` setting the AI Startup example uses), pods consume IPs from the subnet. With Azure CNI Overlay, pods get IPs from a private overlay range and only nodes use subnet IPs, so a `/20` is generous. A modest cluster with 10 nodes and 30 pods each is ~300 pod IPs. Add headroom for upgrades (surge nodes), system components, and future node pools. A /20 gives ~4k usable IPs (Azure reserves 5 per subnet), a reasonable default for most startup-scale clusters. If you expect a much larger cluster (high node count, multiple pools, high max-pods), bump AKS to `/19` or `/18`.
 
 **Why `/22` for data?** Each Private Endpoint uses one IP. You'll have 5-20 Private Endpoints in a typical startup. `/22` gives you 1,019 usable IPs, far more than you need, but subnets are free and resizing them later is painful.
 
@@ -69,44 +69,53 @@ Some subnets need delegation to specific Azure services:
 | `snet-data` | None | Private Endpoints don't require delegation |
 | `snet-shared` | None | General purpose |
 
-If using Container Apps with VNet integration, delegate to `Microsoft.App/environments` instead.
+`snet-app` takes its delegation from `appSubnetDelegation` (Terraform: `app_subnet_delegation`). Set it to
+`Microsoft.App/environments` for a Container Apps environment, or `none` if nothing in the subnet needs a delegation.
+A subnet holds one delegation, so App Service integration and a Container Apps environment can't share `snet-app`.
+
+Azure Bastion, VPN Gateway and Azure Firewall each need a dedicated, specially named subnet (`AzureBastionSubnet`,
+`GatewaySubnet`, `AzureFirewallSubnet`) and can't go in `snet-shared`. Add them when you build a hub (see below).
 
 ## Network Security Groups (NSGs)
 
-### Default Rules
+### What the Landing Zone Deploys
 
-Every subnet gets an NSG with these custom rules:
+Each subnet gets its own NSG. These are the custom rules SSLZ deploys, before you add anything. Azure's built-in
+default rules (`AllowVnetInBound` 65000, `AllowAzureLoadBalancerInBound` 65001, `DenyAllInBound` 65500 and their
+outbound counterparts) still sit underneath, but the custom `DenyAllInbound` at 4096 wins first.
+
+| NSG | Priority | Rule | Source | Ports | Why |
+|---|---|---|---|---|---|
+| `nsg-snet-aks` | 110 | `AllowAzureLoadBalancerInbound` | `AzureLoadBalancer` | `*` | LB health probes reach the nodes |
+| `nsg-snet-aks` | 120 | `AllowVNetInbound` | `VirtualNetwork` | `*` | Node-to-node and in-VNet traffic |
+| `nsg-snet-data` | 110 | `AllowFromAksSubnet` | `snet-aks` CIDR | 1433, 5432, 6380, 443 | SQL, PostgreSQL, Redis TLS, Storage/HTTPS |
+| `nsg-snet-data` | 120 | `AllowFromAppSubnet` | `snet-app` CIDR | 1433, 5432, 6380, 443 | Same ports, from App Service integration |
+| all four | 4096 | `DenyAllInbound` | `*` | `*` | Everything else is denied |
+
+`nsg-snet-app` and `nsg-snet-shared` have only the `DenyAllInbound` rule. App Service VNet integration is outbound
+only, so the app subnet never needs inbound rules.
+
+The AKS rows above are the default, `aksIngressMode = 'not-applicable'` (Terraform: `aks_ingress_mode`).
+The other two modes change them:
+
+- `private`: drops the load balancer rule and keeps only `AllowVNetInbound` 120 and `DenyAllInbound` 4096.
+- `public-azure-load-balancer`: replaces the open load balancer rule with `AllowAzureLoadBalancerHealthProbe` (100)
+  and `AllowApprovedPublicIngress` (110), both limited to the one backend NodePort (30000-32767) and, for 110, to the
+  approved source prefixes. The template refuses the deploy if those priorities collide with yours.
+
+The exact rule table, with every field, is in the [Resource Inventory](resource-inventory.md#nsg-rules).
+
+### Rules You Add Yourself
+
+Nothing below is deployed. Add a rule only when the workload exists, and scope the source as tightly as you can.
 
 ```
-Priority  Direction  Action  Source              Destination        Port
-4096      Inbound    Deny    *                   *                  *
+# SSH to a jump box in snet-shared (prefer Azure Bastion or Entra ID login over open SSH)
+110  Inbound  Allow  <admin-prefix>  snet-shared  22
 ```
 
-Inbound is denied by default. Add explicit allow rules for what you need.
-
-### Common Allow Rules
-
-**For AKS subnet:**
-```
-110  Inbound  Allow  AzureLoadBalancer  snet-aks  *          (health probes)
-120  Inbound  Allow  Internet           snet-aks  80,443     (if using LoadBalancer service)
-```
-
-**For App Service subnet (VNet integration: outbound only):**
-```
-No inbound rules needed: VNet integration is outbound only.
-```
-
-**For data subnet:**
-```
-110  Inbound  Allow  snet-aks    snet-data  1433,5432,6380,443  (SQL, PostgreSQL, Redis, Storage)
-120  Inbound  Allow  snet-app    snet-data  1433,5432,6380,443
-```
-
-**For shared subnet:**
-```
-110  Inbound  Allow  VirtualNetwork  snet-shared  22  (SSH to jump box, if needed)
-```
+Avoid `VirtualNetwork` as a source for admin ports such as 22 or 3389. As the next section explains, that tag also
+covers VPN and peered ranges.
 
 ### The VirtualNetwork Tag Includes VPN and Peered Ranges
 
@@ -225,7 +234,15 @@ Start with NSGs. They're free, they cover most use cases, and they're per-subnet
 
 ### Default Outbound Access Retirement
 
-Azure [retired default outbound internet access](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access) for new VMs and subnets in September 2025. This means new VMs deployed into a subnet without an explicit outbound path (NAT Gateway, Load Balancer outbound rules, or public IP) will have **no internet connectivity**.
+Azure is [retiring default outbound access](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access),
+the implicit public IP a VM gets when its subnet has no explicit outbound path. The change is tied to the API version:
+virtual networks created with an API version released after March 31, 2026 default to **private subnets**, where a VM
+has no internet access until you add a NAT Gateway, Load Balancer outbound rules, or a public IP. Existing virtual
+networks are not changed.
+
+SSLZ pins an earlier network API version in Bicep and keeps the azurerm default
+(`default_outbound_access_enabled = true`) in Terraform, so today's deployments still give VMs default outbound access. Don't build on it: the IP is Microsoft-owned, can change without notice, has no filtering, and Azure Advisor flags
+it. Plan an explicit path for any VM, and expect private-by-default subnets when the templates move to a newer API.
 
 ### How This Affects the Landing Zone
 

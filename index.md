@@ -48,7 +48,7 @@ description: "A compact Azure landing zone sample and reference implementation f
       </div>
       <div class="tldr-line">
         <span class="tldr-prompt">4</span>
-        <div><strong>Set budget alerts at 50%, 80%, and 100% of your monthly burn.</strong> Tag everything with <code>environment</code> and <code>team</code>. No exceptions.</div>
+        <div><strong>Set budget alerts at 50%, 80%, and 100% of your monthly burn, plus a forecast alert at 100%.</strong> Tag everything with <code>environment</code> and <code>team</code>. No exceptions.</div>
       </div>
       <div class="tldr-line">
         <span class="tldr-prompt">5</span>
@@ -80,7 +80,7 @@ description: "A compact Azure landing zone sample and reference implementation f
     <div class="card">
       <div class="card-icon">&#128176;</div>
       <h3>Cost Aware</h3>
-      <p>Budget alerts at 50/80/100%, tag enforcement, and reservation guidance built in.</p>
+      <p>Budget alerts at 50/80/100% actual plus a 100% forecast, tag enforcement, and reservation guidance built in.</p>
     </div>
   </div>
 </section>
@@ -475,7 +475,7 @@ az network nsg list --query "[].name" -o tsv</code></pre>
       <span class="check-icon">&#10003;</span>
       <div>
         <h3>Cost Management</h3>
-        <p>Budget alerts at 50/80/100%, tagging enforcement</p>
+        <p>Budget alerts at 50/80/100% actual plus a 100% forecast, tag enforcement</p>
       </div>
     </div>
     <div class="included-card">

@@ -33,7 +33,7 @@ tests, and Azure tooling is needed only for later operations that explicitly req
 - **One management group, two subscriptions** (Prod + Non-Prod) is all you need to start. Don't over-engineer your hierarchy.
 - **Skip the hub network, Azure Firewall, and dedicated Connectivity subscription** until you actually have hybrid/on-prem requirements or 10+ workloads.
 - **Enable Defender for Cloud CSPM (free) + Defender for Servers on prod only (P2 by default, P1 optional).** Defender for Resource Manager and Key Vault (both low-cost, billed) are on in both subscriptions. Turn on diagnostic settings to a single Log Analytics workspace. That's your security baseline.
-- **Set budget alerts at 50%, 80%, and 100% of your monthly burn.** Tag everything with `environment` and `team`. No exceptions.
+- **Set budget alerts at 50%, 80%, and 100% of your monthly burn, plus a forecast alert at 100%.** Tag everything with `environment` and `team`. No exceptions.
 - **Use the Bicep or Terraform implementations as a reviewable starting point.** Validate every change in a
   non-production environment, then graduate to full ALZ as team size, regional scope, or compliance needs increase.
 
@@ -489,7 +489,7 @@ take up to 24 hours. Do not treat a budget or anomaly alert as a hard spending c
 | **Networking** | VNet + subnets per subscription, NSGs with deny-all-inbound default |
 | **Monitoring** | Log Analytics workspace, Activity Log forwarding, diagnostic settings policy |
 | **Security** | Defender for Cloud CSPM, Defender for Servers on prod (P2 by default, P1 optional), MFA via Security Defaults |
-| **Cost Management** | Budget alerts at 50/80/100%, tagging enforcement |
+| **Cost Management** | Budget alerts at 50/80/100% actual plus a 100% forecast, tag enforcement |
 | **CI/CD** | GitHub Actions workflows for Bicep and Terraform |
 
 ## What's NOT Included (By Design)

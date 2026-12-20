@@ -176,16 +176,17 @@ Tenant Root Group
 
 ## Cost of Full ALZ
 
-Full ALZ adds these monthly costs:
+Full ALZ adds these monthly costs (US list prices, pay-as-you-go, one region; check the
+[Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/) for your region and agreement):
 
 | Component | Estimated Monthly Cost |
 |---|---|
 | Azure Firewall (Standard) | $912 + data processing |
 | VPN Gateway (VpnGw1) | $138 |
 | ExpressRoute Gateway | $146+ |
-| Azure Bastion (Standard) | $276 |
+| Azure Bastion (Standard) | ~$212 + outbound data |
 | Management subscription resources | $200-500 |
-| Microsoft Sentinel | $2.46/GB ingested |
+| Microsoft Sentinel | Per GB ingested, on top of Log Analytics ingestion |
 | Entra ID P2 | $9/user/month |
 | **Total platform overhead** | **$1,500-3,000/month** |
 

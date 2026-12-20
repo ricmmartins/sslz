@@ -216,18 +216,30 @@ az deployment sub create \
 
 ### Emergency Policy Override
 
-If a Deny policy is blocking a critical deployment:
+If a Deny policy is blocking a critical deployment, use the narrowest option that unblocks it. The assignment names
+below assume the default empty `policyAssignmentPrefix`; add your prefix if you set one.
 
-1. **Temporary exemption:** Create a policy exemption (preferred: auditable and time-limited)
+1. **Temporary exemption (preferred).** Exempt one resource group from one assignment, with a real expiry. The
+   exemption is auditable and Azure stops honoring it at `--expires-on`, so nobody has to remember to clean up.
    ```bash
+   SUB_ID=$(az account show --query id -o tsv)
    az policy exemption create \
-     --name "emergency-deploy-$(date +%Y%m%d)" \
+     --name "emergency-deploy-$(date -u +%Y%m%d%H%M)" \
+     --resource-group "<blocked-resource-group>" \
      --policy-assignment "/subscriptions/$SUB_ID/providers/Microsoft.Authorization/policyAssignments/allowed-locations" \
      --exemption-category Waiver \
-     --description "Emergency deployment: expires in 24h"
+     --expires-on "$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%SZ)" \
+     --description "Emergency deployment, expires in 24h. Ticket: <link>"
    ```
-2. **Switch to Audit:** Change the policy assignment's `enforce` mode from `true` to `false`, which converts Deny to Audit temporarily
-3. **Never delete the policy assignment**: you'll lose compliance history and audit trail
+   On macOS, replace the `date -d` expression with `date -u -v+24H +%Y-%m-%dT%H:%M:%SZ`.
+2. **Stop enforcement on the assignment (wider blast radius).** `DoNotEnforce` keeps the assignment and its compliance
+   evaluation, but Deny no longer blocks and Modify/DeployIfNotExists no longer remediate, for the whole subscription:
+   ```bash
+   az policy assignment update --name allowed-locations --enforcement-mode DoNotEnforce
+   ```
+   The next IaC deployment sets it back to `Default`, which is what you want. Redeploy as soon as the emergency is over.
+3. **Never delete the policy assignment.** You lose compliance history, and for the Modify and DeployIfNotExists
+   assignments you also orphan their managed identity role assignments.
 
 ## Multi-Region and Disaster Recovery
 
