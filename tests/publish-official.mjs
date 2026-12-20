@@ -237,6 +237,9 @@ try {
     }
     // The core profile routes to agent/guide/; the guide must travel with it, never without it.
     assert.doesNotMatch(copy, /^  agent\//m, "No agent/ file is published.");
+    // The agent demo video lives with the agent page, which is not published.
+    assert.doesNotMatch(copy, /^  assets\/video\/agent\//m, "The agent demo video is not published.");
+    assert.match(copy, /^  assets\/video\/sslz-walkthrough\.mp4$/m, "The classic walkthrough video is published.");
     const guide = git(repoRoot, "ls-files", "agent/guide").split("\n").filter(Boolean);
     for (const path of guide) assert.match(kept, new RegExp(`^  ${path.replace(/\./g, "\\.")}$`, "m"), path);
   });
