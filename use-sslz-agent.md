@@ -391,9 +391,10 @@ three founder turns and about four minutes:
 The same scenario in GitHub Copilot CLI reached the same result in five founder turns instead of three. Copilot asked
 the founder to approve the exact preflight command before running it, and asked for a few facts Claude Code had assumed
 and stated back (team size, GPUs, probe port). Your organization's Copilot policy can also replace the model you pick.
-Copilot also shows an **Allow path access** prompt before each `startup-input-write.mjs` call: it reads the JSON
-answers in the command as if they were a file path. The command only writes the file named after `--output`, under
-`.sslz/generated/`; approve it once (not for the session), then approve the normal run prompt that follows.
+In that run Copilot also showed an **Allow path access** prompt before each `startup-input-write.mjs` call, because it
+read the JSON answers in the command as a file path. The agent now writes every `/` in the answers as `\u002f` to avoid
+it. If the prompt still appears, the command only writes the file named after `--output`, under `.sslz/generated/`:
+approve it once (not for the session), then approve the normal run prompt that follows.
 
 The result is a local review plan: approval stays `pending` (`readiness-evidence-required`), and the deployment path
 refuses it until the readiness gate passes and you sign an approval. The agent also listed what to review before

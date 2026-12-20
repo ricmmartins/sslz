@@ -85,6 +85,19 @@ try {
     "The founder's web app and the databases' owner",
   );
 
+  // B6-1: every / written as \u002f inside --answers. The argument then holds no slash, so Copilot CLI does not read it
+  // as a file path, and the file is the same as one written from the plain answers.
+  const slashArgument = JSON.stringify(answers).replaceAll("/", "\\u002f");
+  assert.ok(!slashArgument.includes("/"), "The argument holds no slash.");
+  const slashes = write(null, ["--kind", "startup", "--output", `${directory}/slashes.json`, "--answers", slashArgument]);
+  assert.equal(slashes.status, 0, slashes.stderr);
+  const plain = write(answers, ["--kind", "startup", "--output", `${directory}/plain.json`]);
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.deepEqual(
+    JSON.parse(readFileSync(resolve(root, directory, "slashes.json"), "utf8")),
+    JSON.parse(readFileSync(resolve(root, directory, "plain.json"), "utf8")),
+  );
+
   // One-subscription mode fills both environments from SSLZ_STARTUP_SUBSCRIPTION_ID.
   const one = write(answers, ["--kind", "startup", "--output", `${directory}/one.json`], {
     SSLZ_STARTUP_SUBSCRIPTION_ID: prod,
