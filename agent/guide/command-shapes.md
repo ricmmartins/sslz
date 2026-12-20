@@ -29,6 +29,10 @@ combination, never from an entry point run alone.
   `\u0027` (`"the databases\u0027 owner"`); the writer stores it as `'`. Never shorten, reword or drop a character to fit
   a command. Use `--answers-file <path>` only for answers the founder already has in a file (copied under
   `.sslz/generated/<name>/source/`).
+- **Slashes as `\u002f`.** Inside `--answers`, also write every `/` as the JSON escape `\u002f`
+  (`"\u002fhealthz"`, `".sslz\u002fgenerated\u002f<name>\u002fstartup-input.json"`); the writer stores it as `/`. With
+  no `/` in the argument, GitHub Copilot CLI does not mistake the answers for a file path and ask for path access. Keep
+  `--output` and `--preflight` as plain paths.
 - **Regional input by reference.** Give the regional input the saved files, not their contents:
   `"startupInputFile": ".sslz/generated/<name>/startup-input.json"` and `"workloadPlanFile":
   ".sslz/generated/<name>/workload-plan.json"`. The writer reads both and records them.
