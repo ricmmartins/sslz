@@ -161,6 +161,8 @@ assert.match(guides["agent/guide/command-shapes.md"].replace(/\s+/g, " "), /To r
 assert.match(guides["agent/guide/entry-points.md"], /add `--replace` to rebuild it/);
 // B4-6, B5: apostrophes as \u0027 inside --answers, never edited to fit a command; --answers-file for existing files.
 assert.match(guides["agent/guide/command-shapes.md"], /\*\*Apostrophes as `\\u0027`\.\*\*/);
+// B6-1: slashes as \u002f inside --answers, so Copilot CLI does not ask for path access.
+assert.match(guides["agent/guide/command-shapes.md"], /\*\*Slashes as `\\u002f`\.\*\*/);
 assert.match(guides["agent/guide/command-shapes.md"], /Never shorten, reword or drop a character/);
 assert.match(guides["agent/guide/command-shapes.md"], /`--answers-file <path>` only for answers the founder already has in a file/);
 // B4-9: the new-foundation journey explains the per-subscription Defender workspace.
