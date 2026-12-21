@@ -16,14 +16,14 @@ Most recommendations here are free or cost far less than recovering from a compr
 | Plan | Enable? | Cost | Why |
 |---|---|---|---|
 | CSPM (Free) | Both subs | Free | Secure Score, recommendations, asset inventory. No reason to skip. |
-| Defender for Servers (P2 by default, P1 optional) | Prod only | ~$15/server/month | EDR via Defender for Endpoint, vulnerability assessment, JIT VM access, adaptive application controls. Set `defenderForServersPlan` (Terraform: `defender_for_servers_plan`) to `P1` for the lower-cost plan. |
+| Defender for Servers (P2 by default, P1 optional) | Prod only | ~$15/server/month (P2), ~$5 (P1) | P1: Defender for Endpoint EDR and agent-based vulnerability scanning. P2 adds agentless vulnerability scanning, JIT VM access, file integrity monitoring, network-layer threat detection, Defender for DNS alerts and 500 MB/day of free Log Analytics ingestion per server. Set `defenderForServersPlan` (Terraform: `defender_for_servers_plan`) to `P1` for the lower-cost plan. |
 | Defender for Containers | If running AKS | ~$7/vCPU/month | Runtime threat detection, image vulnerability scanning, Kubernetes audit log monitoring. |
 | Defender for Databases | Prod only | Varies | SQL/Postgres threat detection: alerts on SQL injection, anomalous access, brute force. |
 | Defender for Key Vault | Both subs | ~$0.02/10k transactions | Alerts on unusual access patterns to secrets. Cheap. Enabled by default in this landing zone. |
 | Defender for ARM | Both subs | ~$4/sub/month | Detects suspicious control-plane operations (mass deletions, privilege escalation). Enabled by default in this landing zone. |
 | Defender for Storage V2 | Explicit opt-in | Paid; review current Azure pricing | Advanced threat protection for storage. Enable only when the workload and cost review justify it. |
 | Defender for App Service | No | ~$15/month per instance | Limited value compared to other plans. Revisit later. |
-| Defender for DNS | No | ~$0.70/million queries | Niche. Only if you suspect DNS exfiltration (you don't). |
+| Defender for DNS | Not a separate plan | Included in Servers P2 | New subscriptions can't enable it standalone. DNS alerts come with Defender for Servers P2. |
 
 `enableDefenderForStorage` in Bicep and `enable_defender_for_storage` in Terraform both default to `false`.
 The default deployment sets the subscription `StorageAccounts` pricing resource to `Free` and omits a paid subplan,

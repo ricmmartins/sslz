@@ -140,7 +140,7 @@ description: "Visual diagrams of the landing zone architecture"
 <div class="viz-net-nsg">
 <strong>NSG: snet-data</strong>
 <span>Deny all inbound (default)</span>
-<span>Allow snet-aks, snet-app only</span>
+<span>Allow snet-aks, snet-app on 1433, 5432, 6380, 443</span>
 </div>
 </div>
 <div class="viz-net-vnet">
@@ -150,8 +150,8 @@ description: "Visual diagrams of the landing zone architecture"
 <div class="viz-net-subnet-head"><strong>snet-shared</strong><code>10.0.24.0/24</code></div>
 <span class="viz-net-ip-count">251 IPs</span>
 <div class="viz-net-svc-list">
-<span>Azure Bastion</span>
-<span>VPN Gateway (if needed)</span>
+<span>Jump boxes, CI/CD agents</span>
+<span>Bastion/VPN use their own subnets</span>
 </div>
 </div>
 <div class="viz-net-subnet-card viz-blue-top">
@@ -159,7 +159,7 @@ description: "Visual diagrams of the landing zone architecture"
 <span class="viz-net-ip-count">4,091 IPs</span>
 <div class="viz-net-svc-list">
 <span>AKS Nodes + Pods</span>
-<span>Azure CNI assigns pod IPs here</span>
+<span>Pod IPs here with flat Azure CNI</span>
 </div>
 </div>
 <div class="viz-net-subnet-card viz-green-top">
@@ -185,7 +185,7 @@ description: "Visual diagrams of the landing zone architecture"
 </div>
 </div>
 
-> **Note:** All subnets have a default deny-all-inbound NSG rule. The `/20` AKS subnet is intentionally large because Azure CNI allocates one IP per pod.
+> **Note:** Every subnet's NSG ends with a deny-all-inbound rule at priority 4096. The `/20` AKS subnet is intentionally large because flat Azure CNI allocates one subnet IP per pod (CNI Overlay doesn't).
 
 ## Security Model
 
@@ -197,7 +197,7 @@ description: "Visual diagrams of the landing zone architecture"
 <div class="viz-sec-card">
 <strong>Global Admin</strong>
 <span>Break-glass account</span>
-<span>MFA enforced, no PIM</span>
+<span>FIDO2 key, permanent (no PIM)</span>
 <span class="viz-sec-badge viz-badge-red">Emergency only</span>
 </div>
 <div class="viz-sec-card">
@@ -229,7 +229,7 @@ description: "Visual diagrams of the landing zone architecture"
 </div>
 <div class="viz-sec-card">
 <strong>Containers</strong>
-<span>On (if AKS)</span>
+<span>Off (opt-in for AKS)</span>
 </div>
 <div class="viz-sec-card">
 <strong>Key Vault</strong>
@@ -255,7 +255,7 @@ description: "Visual diagrams of the landing zone architecture"
 </div>
 <div class="viz-sec-card">
 <strong>Allowed Locations</strong>
-<span>eastus2, centralus</span>
+<span>Deploy region by default</span>
 </div>
 </div>
 </div>

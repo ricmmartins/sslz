@@ -48,9 +48,12 @@ description: "Common deployment errors and fixes"
 **Cause:** The remote backend requires an Azure Storage account. If the storage account doesn't exist or credentials are misconfigured, Terraform can't initialize.
 
 **Fix:**
-1. Run `scripts/bootstrap-backend.sh` to create the storage account
-2. Uncomment the `backend "azurerm"` block in `infra/terraform/main.tf` and set your storage account name
-3. Run `terraform init -migrate-state` to move existing state to the remote backend
+1. Run `scripts/bootstrap-backend.sh -s <storage-account> -S <subscription>` to create the storage account
+2. Point `terraform init` at it: `terraform init -backend-config="storage_account_name=<storage-account>" -backend-config="use_azuread_auth=true"`.
+   In CI, set the `SSLZ_STATE_STORAGE_ACCOUNT` repository variable instead (see the [CI/CD guide](ci-cd-setup.md#automate-the-classic-direct-operator-path)).
+3. If you started with a local `backend_override.tf`, delete it and add `-migrate-state` to the `init` above to move the
+   existing state into the storage account
+4. For a throwaway local run with no shared state, copy `local-backend.tf.example` to `backend_override.tf` instead
 
 ### Policy Assignment Conflicts
 
@@ -72,13 +75,13 @@ description: "Common deployment errors and fixes"
 
 **Context:** Defender plans are billed per-resource:
 - **Servers:** ~$15/server/month on P2 (the default); P1 costs less (`defenderForServersPlan`)
-- **Containers:** ~$7/vCore/month
+- **Containers:** ~$7/vCore/month (off by default)
 - **Key Vault:** ~$0.02/10K transactions
-- **Databases:** ~$15/server/month
+- **Databases:** ~$15/server/month (prod only by default)
 - **ARM:** ~$4/subscription/month (always enabled)
 
 **Fix:**
-- Review which plans are enabled: check `enable_defender_for_*` variables
+- Review which plans are enabled: check the `enableDefenderFor*` parameters (Bicep) or `enable_defender_for_*` variables (Terraform)
 - For cost-sensitive environments, only enable Key Vault (low cost) and ARM (always on)
 - Disable unused plans: set the corresponding variable to `false`, or turn existing ones off with `./scripts/teardown.sh ... --reset-defender-plans` (sets the plans this project manages back to Free)
 
@@ -90,11 +93,15 @@ description: "Common deployment errors and fixes"
 
 **Fix:**
 ```bash
-az provider register --namespace Microsoft.Insights
-az provider register --namespace Microsoft.Security
-az provider register --namespace Microsoft.PolicyInsights
+for ns in Microsoft.Network Microsoft.OperationalInsights Microsoft.Insights Microsoft.Security \
+          Microsoft.PolicyInsights Microsoft.Consumption; do
+  az provider register --namespace "$ns"
+done
+# Only if you use the cool profile or Container Apps:
 az provider register --namespace Microsoft.App
 ```
+
+Registration is per subscription, so run it in both prod and nonprod. `az provider show -n <namespace> --query registrationState` shows when it reaches `Registered`.
 
 Or run `scripts/validate-prerequisites.sh` to check all required providers.
 

@@ -24,8 +24,8 @@ The **Actions** tab lists nine workflows. Only two of them deploy infrastructure
 | **Bicep Classic** | `bicep-classic.yml` | `what-if` on pull requests, deploy on `main` after approval | PRs touching `infra/bicep/**`, push to `main`, manual | **Yes, if you use Bicep.** |
 | **Agent Deploy (Terraform)** | `deploy-terraform.yml` | Applies a plan that the SSLZ Agent approved and signed | Manual only | No. Agent path only. It needs a self-hosted runner labeled `sslz-deployment` and a signed approval. | <!-- sslz:agent-only:line -->
 | **Agent Deploy (Bicep)** | `deploy-bicep.yml` | Same as above, for Bicep | Manual only | No. Agent path only. | <!-- sslz:agent-only:line -->
-| **Validate IaC** | `validate.yml` | Builds, lints and runs contract tests. No Azure login. | Every pull request | Runs by itself. |
-| **Validate Commit Attribution** | `validate-commit-attribution.yml` | Rejects commit messages with AI co-author trailers | Every pull request | Runs by itself. |
+| **Validate IaC** | `validate.yml` | Builds, lints and runs contract tests. No Azure login. | Pull requests to `main` that touch IaC, docs, agent or workflow files, and manual | Runs by itself. |
+| **Validate Commit Attribution** | `validate-commit-attribution.yml` | Rejects commit messages with AI co-author trailers | Pull requests and push to `main` | Runs by itself. |
 | **Validate website launcher** | `validate-website.yml` | Checks the site launcher and the agent page | Pull requests and push to `main` | Runs by itself. | <!-- sslz:agent-only:line -->
 | **Deploy to GitHub Pages** and **pages-build-deployment** | `github-pages.yml` | Publish the documentation site | Push to `main` | Only if you publish the site from your fork. |
 | **Integration Test** | `integration-test.yml` | Project maintainers' end-to-end test of the nonprod stack | Weekly, and manual | No. It needs the `AZURE_SUBSCRIPTION_ID_INTEGRATION` secret. Disable it in your fork. |
@@ -107,7 +107,7 @@ az ad app federated-credential create --id "$APP_ID" --parameters '{
 }'
 ```
 
-A job that sets `environment:` sends the `environment:<name>` subject instead of the branch or pull request subject. The bundled deploy workflows set it, so add these credentials if you use them or Step 7 environments:
+A job that sets `environment:` sends the `environment:<name>` subject instead of the branch or pull request subject. The apply and deploy jobs in `terraform-classic.yml` and `bicep-classic.yml` run in the `prod` environment, so you need at least the `prod` credential below. Add `nonprod` too if you point a workflow at that environment:
 
 ```bash
 # Credential for nonprod environment
@@ -226,7 +226,11 @@ mistake; `scripts/teardown.sh --tool terraform --remove-backend` removes it befo
 `-g` to `bootstrap-backend.sh`, pass the same name to teardown with `--backend-resource-group <name>`; without it,
 teardown removes `rg-terraform-state`.
 
-`infra/terraform/main.tf` ships with the placeholder `storage_account_name = "yourStorageAccount"`. Replace it with `$STATE_SA` (and `resource_group_name` if you passed `-g`), then commit the change. Without this, `terraform init` in CI fails to find the backend.
+`infra/terraform/main.tf` ships with the placeholder `storage_account_name = "yourStorageAccount"`. You don't need to
+edit it for CI: `terraform-classic.yml` passes the real name with
+`-backend-config="storage_account_name=..."` from the `SSLZ_STATE_STORAGE_ACCOUNT` variable (Step 8). Edit the file only
+if you passed `-g` (the workflow does not override `resource_group_name`), or pass the same `-backend-config` flags
+when you run `terraform init` against the shared state from your laptop.
 
 Next, grant the CI/CD service principal access to the state storage:
 

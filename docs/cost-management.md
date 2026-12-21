@@ -47,6 +47,29 @@ Enforced via Azure Policy (deny mode):
 
 Azure Policy can auto-inherit tags from resource groups to child resources. Deploy the built-in policy `Inherit a tag from the resource group` for `environment` and `team`. This way you only need to tag the resource group, and resources inside automatically get tagged.
 
+## Log Analytics Ingestion
+
+Log Analytics is usually the first surprise on a startup bill, because you pay per GB ingested. SSLZ sets two guards on
+each workspace:
+
+| Setting | Default | Input (Bicep / Terraform) |
+|---|---|---|
+| Retention | 90 days | `logRetentionInDays` / `log_retention_in_days` |
+| Daily cap | 5 GB/day (`-1` = no cap) | `logDailyQuotaGb` / `log_daily_quota_gb` |
+
+The first 31 days of retention are included in the ingestion price, so 90 days costs a little extra and lowering it
+below 31 saves nothing. The daily cap is a safety net, not a budget: when the workspace hits it, **collection stops
+until the cap resets**, and you are blind to new logs and log-based alerts for the rest of that day. Size it well
+above your normal daily volume, and alert when it is reached:
+
+```kusto
+_LogOperation
+| where Category == "Ingestion" and Detail has "Data collection"
+```
+
+To cut volume, filter what you send (diagnostic categories, data collection rules, ingestion-time transformations)
+instead of leaning on the cap.
+
 ## Common Startup Cost Mistakes
 
 ### Defender plans on by default
